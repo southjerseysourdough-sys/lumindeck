@@ -27,6 +27,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Device soak, WASAPI shared, SteelSeries Sonar, 96 kHz, 960-frame device buffer, ~31 ms latency:
   - First 10-minute run (heavy compiles running at the same time): 0 overruns, 0 xruns,
     0 errors, 3 late callbacks. Worst gap was not measured yet.
-  - Clean run after adding the worst-gap stat: first 280 s showed 0 overruns, 0 late, 0 xruns,
-    0 errors, worst gap 11.9 ms against 31 ms queued. **The full 30-minute run still has to be
+  - Clean run after adding the worst-gap stat: stopped early at 550 s, before it could print a
+    verdict. Up to then: 0 overruns, 0 late callbacks, 0 xruns, 0 errors, worst gap 12.4 ms
+    against about 31 ms queued, peak load 20.8 %. **The full 30-minute run still has to be
     completed and recorded here before tagging.**
