@@ -1,6 +1,7 @@
-//! Long-run timing of the render path against the real-time deadline. Run it in release
-//! (`cargo test --release -p lumindeck-engine --test deadline -- --nocapture`) for real numbers.
+//! Long-run timing of the optimized render path against the real-time deadline.
+//! Run with `cargo test --release -p lumindeck-engine --test deadline -- --nocapture`.
 
+#![cfg(not(debug_assertions))]
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test helpers may fail loudly
 
 use std::sync::Arc;

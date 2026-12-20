@@ -37,6 +37,8 @@ merge and tag.
 - Zustand selectors must not return a new object per call (`?? {...}` fallback caused an infinite
   render loop). Use a module-level constant or `useShallow`. A render test now covers it.
 - `assert_no_alloc` compiles out of release builds; allocation tests are debug only.
+- The deadline benchmark runs only in release. The initial macOS CI run reported nine deadline
+  misses while running it in the debug workspace suite.
 - WASAPI shared mode ignores the requested buffer size (device period is used).
 - Testing Library needs an explicit `cleanup()` in `afterEach` (Vitest globals are off).
 - The engine stats reset clears dropout diagnostics and peak load. The callback total keeps

@@ -316,10 +316,10 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
   `productName`, not a `consts.rs` constant.
 - `crates/dsp` is not created yet; phase 1 has no DSP beyond gain ramps and interpolation, which
   live in the engine. It arrives with the EQ in phase 2.
-- The headless dropout test (`crates/engine/tests/deadline.rs`) renders 10 minutes of two playing
-  decks in 256-frame blocks: average 3.3 µs per block against a 5.33 ms deadline, worst 40.5 µs,
-  0 missed (release build, dev machine). `crates/engine/tests/realtime.rs` proves the callback and
-  every command are allocation free (debug build).
+- The release-only headless dropout test (`crates/engine/tests/deadline.rs`) renders 10 minutes of
+  two playing decks in 256-frame blocks: average 3.3 µs per block against a 5.33 ms deadline,
+  worst 40.5 µs, 0 missed (dev machine). The debug benchmark missed deadlines on the macOS runner.
+  `crates/engine/tests/realtime.rs` checks the callback and commands for allocations in debug.
 - The 30-minute WASAPI device soak passed on SteelSeries Sonar Gaming at 96 kHz. It recorded
   zero overruns, driver xruns, stream errors and late callbacks, with a worst gap of 13.9 ms
   against 31.4 ms queued. See [CHANGELOG.md](CHANGELOG.md) for the full verdict.

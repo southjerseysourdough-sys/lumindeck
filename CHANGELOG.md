@@ -24,6 +24,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - ESLint skips the Cargo `target/` directory so generated Tauri assets no longer break lint.
 - The accessible seek slider clears the previous track's position on eject and updates its
   duration when a replacement track has the same elapsed time.
+- The render deadline benchmark runs in the dedicated release CI step. The debug workspace suite
+  still exercises the audio allocation guard.
 
 ### Dropout proof
 
