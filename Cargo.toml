@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["src-tauri", "crates/engine", "tools/fixtures"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[workspace.dependencies]
+cpal = "0.18.2"
+symphonia = { version = "0.6.1", default-features = false }
+rubato = "5.1.1"
+rtrb = "0.4.1"
+assert_no_alloc = "1.1.2"
+thiserror = "2.0.21"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+hound = "3.5.1"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "warn"
+panic = "warn"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

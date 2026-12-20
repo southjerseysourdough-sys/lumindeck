@@ -1,0 +1,401 @@
+//! File decoding on a worker thread: probe, decode, mix to stereo, resample to the engine rate,
+//! and stream the result into a [`TrackBuffer`] so playback can start before decoding finishes.
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+
+use rubato::audioadapter_buffers::direct::InterleavedSlice;
+use rubato::{Fft, FixedSync, Indexing, Resampler};
+use serde::Serialize;
+use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::errors::Error as SymphoniaError;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::MetadataOptions;
+
+use crate::track::{STORED_CHANNELS, TrackBuffer, TrackWriter};
+
+/// Frames fed to the resampler per call.
+const RESAMPLE_CHUNK: usize = 1024;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DecodeError {
+    #[error("could not open {path}: {source}")]
+    Open {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("unsupported or unrecognised audio format")]
+    UnsupportedFormat,
+    #[error("the file has no audio track")]
+    NoAudioTrack,
+    #[error("the audio track does not state its sample rate")]
+    UnknownSampleRate,
+    #[error("the audio track has no channels")]
+    NoChannels,
+    #[error("no decoder for this codec: {0}")]
+    UnsupportedCodec(String),
+    #[error("could not set up resampling from {from} Hz to {to} Hz: {reason}")]
+    Resampler { from: u32, to: u32, reason: String },
+    #[error("could not start the decode thread: {0}")]
+    Thread(std::io::Error),
+}
+
+/// What is known about a file right after probing.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackInfo {
+    pub path: PathBuf,
+    /// File name without extension. Tag reading comes with the library (phase 5).
+    pub title: String,
+    pub source_sample_rate: u32,
+    pub source_channels: usize,
+    /// Duration in seconds if the container states it.
+    pub duration_seconds: Option<f64>,
+}
+
+/// A track whose decoding has started.
+#[derive(Debug)]
+pub struct LoadedTrack {
+    pub info: TrackInfo,
+    pub buffer: Arc<TrackBuffer>,
+    pub worker: JoinHandle<()>,
+}
+
+struct Probed {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn AudioDecoder>,
+    track_id: u32,
+    info: TrackInfo,
+    frames: Option<u64>,
+}
+
+fn probe(path: &Path) -> Result<Probed, DecodeError> {
+    let file = File::open(path).map_err(|source| DecodeError::Open {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let format = symphonia::default::get_probe()
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|_| DecodeError::UnsupportedFormat)?;
+
+    let track = format
+        .default_track(TrackType::Audio)
+        .ok_or(DecodeError::NoAudioTrack)?;
+    let params = track
+        .codec_params
+        .as_ref()
+        .and_then(|p| p.audio())
+        .ok_or(DecodeError::NoAudioTrack)?;
+    let sample_rate = params.sample_rate.ok_or(DecodeError::UnknownSampleRate)?;
+    let channels = params.channels.as_ref().map_or(0, |c| c.count());
+    if channels == 0 {
+        return Err(DecodeError::NoChannels);
+    }
+    let decoder = symphonia::default::get_codecs()
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
+        .map_err(|e| DecodeError::UnsupportedCodec(e.to_string()))?;
+    let track_id = track.id;
+    let frames = track.num_frames;
+
+    let title = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let info = TrackInfo {
+        path: path.to_path_buf(),
+        title,
+        source_sample_rate: sample_rate,
+        source_channels: channels,
+        duration_seconds: frames.map(|f| f as f64 / f64::from(sample_rate)),
+    };
+    Ok(Probed {
+        format,
+        decoder,
+        track_id,
+        info,
+        frames,
+    })
+}
+
+/// Probes `path` on the calling thread, then decodes it on a new worker thread into a buffer at
+/// `engine_rate`. Returns as soon as the file is known to be decodable.
+pub fn load_track(path: &Path, engine_rate: u32) -> Result<LoadedTrack, DecodeError> {
+    let probed = probe(path)?;
+    let source_rate = probed.info.source_sample_rate;
+    let estimate = probed.frames.map_or(0, |f| {
+        (f as f64 * f64::from(engine_rate) / f64::from(source_rate)).ceil() as usize
+    });
+    let buffer = Arc::new(TrackBuffer::new(engine_rate, estimate));
+    let mut resampler = if source_rate == engine_rate {
+        None
+    } else {
+        Some(
+            Fft::<f32>::new(
+                source_rate as usize,
+                engine_rate as usize,
+                RESAMPLE_CHUNK,
+                STORED_CHANNELS,
+                FixedSync::Input,
+            )
+            .map_err(|e| DecodeError::Resampler {
+                from: source_rate,
+                to: engine_rate,
+                reason: e.to_string(),
+            })?,
+        )
+    };
+    let info = probed.info.clone();
+    let writer = TrackWriter::new(buffer.clone());
+    let worker = std::thread::Builder::new()
+        .name("lumindeck-decode".into())
+        .spawn(move || decode_into(probed, writer, resampler.as_mut()))
+        .map_err(DecodeError::Thread)?;
+    Ok(LoadedTrack {
+        info,
+        buffer,
+        worker,
+    })
+}
+
+/// Decodes a whole file synchronously. Used by tests and offline tools.
+pub fn decode_file(path: &Path, engine_rate: u32) -> Result<Arc<TrackBuffer>, DecodeError> {
+    let loaded = load_track(path, engine_rate)?;
+    // A panicking worker leaves the buffer marked incomplete; callers check `is_complete`.
+    let _ = loaded.worker.join();
+    Ok(loaded.buffer)
+}
+
+/// Stereo frames waiting for the resampler.
+struct Pipeline<'a> {
+    writer: TrackWriter,
+    resampler: Option<&'a mut Fft<f32>>,
+    pending: Vec<f32>,
+    out: Vec<f32>,
+    /// Resampler startup delay still to discard, in frames.
+    skip: usize,
+    /// Source frames pushed in, used to compute the exact output length.
+    source_frames: u64,
+    ratio: f64,
+    full: bool,
+}
+
+impl Pipeline<'_> {
+    fn push(&mut self, stereo: &[f32]) {
+        self.source_frames += (stereo.len() / STORED_CHANNELS) as u64;
+        match self.resampler.as_deref_mut() {
+            None => {
+                if !self.writer.push_interleaved(stereo) {
+                    self.full = true;
+                }
+            }
+            Some(resampler) => {
+                self.pending.extend_from_slice(stereo);
+                while self.pending.len() / STORED_CHANNELS >= resampler.input_frames_next() {
+                    let needed = resampler.input_frames_next();
+                    let produced =
+                        run_resampler(resampler, &self.pending, needed, None, &mut self.out);
+                    self.pending.drain(..needed * STORED_CHANNELS);
+                    if let Some(frames) = produced {
+                        Self::emit(
+                            &mut self.writer,
+                            &mut self.skip,
+                            &mut self.full,
+                            &self.out[..frames * STORED_CHANNELS],
+                            usize::MAX,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Writes resampled frames, discarding the startup delay and never exceeding `limit` frames
+    /// in total.
+    fn emit(
+        writer: &mut TrackWriter,
+        skip: &mut usize,
+        full: &mut bool,
+        mut frames: &[f32],
+        limit: usize,
+    ) {
+        if *skip > 0 {
+            let drop = (*skip * STORED_CHANNELS).min(frames.len());
+            frames = &frames[drop..];
+            *skip -= drop / STORED_CHANNELS;
+        }
+        let room = limit
+            .saturating_sub(writer.frames_written())
+            .saturating_mul(STORED_CHANNELS);
+        let frames = &frames[..frames.len().min(room)];
+        if !frames.is_empty() && !writer.push_interleaved(frames) {
+            *full = true;
+        }
+    }
+
+    /// Flushes the resampler so the output has exactly `source_frames * ratio` frames.
+    fn finish(mut self) -> TrackWriter {
+        if let Some(resampler) = self.resampler.as_deref_mut() {
+            let expected = (self.source_frames as f64 * self.ratio).round() as usize;
+            let mut guard = 0;
+            while self.writer.frames_written() < expected && guard < 64 {
+                guard += 1;
+                let available = self.pending.len() / STORED_CHANNELS;
+                let needed = resampler.input_frames_next();
+                let take = available.min(needed);
+                let produced =
+                    run_resampler(resampler, &self.pending, take, Some(take), &mut self.out);
+                self.pending.drain(..take * STORED_CHANNELS);
+                if let Some(frames) = produced {
+                    Self::emit(
+                        &mut self.writer,
+                        &mut self.skip,
+                        &mut self.full,
+                        &self.out[..frames * STORED_CHANNELS],
+                        expected,
+                    );
+                } else {
+                    break;
+                }
+            }
+        }
+        self.writer
+    }
+}
+
+/// Runs one resampler step; returns the number of output frames written into `out`.
+fn run_resampler(
+    resampler: &mut Fft<f32>,
+    input: &[f32],
+    frames: usize,
+    partial: Option<usize>,
+    out: &mut Vec<f32>,
+) -> Option<usize> {
+    let needed = resampler.input_frames_next();
+    let out_frames = resampler.output_frames_max();
+    out.resize(out_frames * STORED_CHANNELS, 0.0);
+    // The adapter must expose `needed` frames even for a partial final chunk.
+    let mut scratch;
+    let source: &[f32] = if input.len() >= needed * STORED_CHANNELS {
+        &input[..needed * STORED_CHANNELS]
+    } else {
+        scratch = input[..frames * STORED_CHANNELS].to_vec();
+        scratch.resize(needed * STORED_CHANNELS, 0.0);
+        &scratch
+    };
+    let adapter_in = InterleavedSlice::new(source, STORED_CHANNELS, needed).ok()?;
+    let mut adapter_out = InterleavedSlice::new_mut(out, STORED_CHANNELS, out_frames).ok()?;
+    let indexing = Indexing {
+        input_offset: 0,
+        output_offset: 0,
+        partial_len: partial,
+        active_channels_mask: None,
+    };
+    resampler
+        .process_into_buffer(&adapter_in, &mut adapter_out, Some(&indexing))
+        .ok()
+        .map(|(_, written)| written)
+}
+
+fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut Fft<f32>>) {
+    let source_rate = f64::from(probed.info.source_sample_rate);
+    let engine_rate = f64::from(writer.buffer().sample_rate());
+    let skip = resampler.as_ref().map_or(0, |r| r.output_delay());
+    let mut pipeline = Pipeline {
+        writer,
+        resampler,
+        pending: Vec::with_capacity((RESAMPLE_CHUNK * 4) * STORED_CHANNELS),
+        out: Vec::new(),
+        skip,
+        source_frames: 0,
+        ratio: engine_rate / source_rate,
+        full: false,
+    };
+    let mut interleaved: Vec<f32> = Vec::new();
+    let mut stereo: Vec<f32> = Vec::new();
+    let mut failed = false;
+
+    loop {
+        if pipeline.writer.buffer().is_cancelled() || pipeline.full {
+            break;
+        }
+        let packet = match probed.format.next_packet() {
+            Ok(Some(packet)) => packet,
+            Ok(None) => break,
+            Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                break;
+            }
+            Err(_) => {
+                failed = true;
+                break;
+            }
+        };
+        if packet.track_id != probed.track_id {
+            continue;
+        }
+        match probed.decoder.decode(&packet) {
+            Ok(audio) => {
+                let channels = audio.spec().channels().count().max(1);
+                interleaved.resize(audio.samples_interleaved(), 0.0);
+                audio.copy_to_slice_interleaved(&mut interleaved);
+                to_stereo(&interleaved, channels, &mut stereo);
+                pipeline.push(&stereo);
+            }
+            // A corrupt frame: skip it, as players do.
+            Err(SymphoniaError::DecodeError(_)) => continue,
+            Err(_) => {
+                failed = true;
+                break;
+            }
+        }
+    }
+
+    let cancelled = pipeline.writer.buffer().is_cancelled();
+    let writer = pipeline.finish();
+    if failed && !cancelled {
+        writer.fail();
+    } else {
+        writer.finish();
+    }
+}
+
+/// Mono is duplicated to both sides; more than two channels keep the first two (front L/R).
+fn to_stereo(interleaved: &[f32], channels: usize, out: &mut Vec<f32>) {
+    out.clear();
+    match channels {
+        1 => out.extend(interleaved.iter().flat_map(|&s| [s, s])),
+        2 => out.extend_from_slice(interleaved),
+        n => out.extend(
+            interleaved
+                .chunks_exact(n)
+                .flat_map(|frame| [frame[0], frame[1]]),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mono_is_duplicated_and_surround_keeps_front_pair() {
+        let mut out = Vec::new();
+        to_stereo(&[0.1, 0.2], 1, &mut out);
+        assert_eq!(out, vec![0.1, 0.1, 0.2, 0.2]);
+        to_stereo(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 6, &mut out);
+        assert_eq!(out, vec![1.0, 2.0]);
+    }
+}

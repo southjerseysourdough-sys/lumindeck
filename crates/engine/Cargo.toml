@@ -1,0 +1,29 @@
+[package]
+name = "lumindeck-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal.workspace = true
+symphonia = { workspace = true, features = ["wav", "pcm", "aiff", "flac", "mp3", "aac", "alac", "isomp4", "ogg", "vorbis", "adpcm", "id3v1", "id3v2", "ape", "opt-simd"] }
+rubato.workspace = true
+rtrb.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+assert_no_alloc = { workspace = true, optional = true }
+
+[features]
+default = []
+# Panics (debug) when the audio callback allocates. Needs the AllocDisabler global allocator
+# installed in the final binary, see src-tauri/src/main.rs.
+alloc-guard = ["dep:assert_no_alloc"]
+
+[dev-dependencies]
+lumindeck-fixtures = { path = "../../tools/fixtures" }
+assert_no_alloc.workspace = true
+hound.workspace = true
+
+[lints]
+workspace = true

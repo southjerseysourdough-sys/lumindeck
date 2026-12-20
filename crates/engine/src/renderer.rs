@@ -1,0 +1,607 @@
+//! The audio-thread side of the engine.
+//!
+//! Everything in this module that runs per callback follows the real-time rules: no allocation,
+//! no locks, no I/O, no logging, no panics. The only way in is the command queue; the only ways
+//! out are the seqlock deck states, atomic counters and the garbage queue (which carries replaced
+//! tracks back to a normal thread to be freed).
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Instant;
+
+use crate::state::{DeckSnapshot, DeckState, EngineCounters};
+use crate::track::TrackBuffer;
+
+/// Decks the engine is sized for. Phase 1 shows one; the mixer phase shows two.
+pub const MAX_DECKS: usize = 4;
+/// Largest block rendered in one pass; bigger callbacks are split.
+pub const MAX_BLOCK_FRAMES: usize = 4096;
+/// Fade length for play, pause and seek, in frames (about 5 ms at 48 kHz).
+const RAMP_FRAMES: f32 = 256.0;
+const COMMAND_CAPACITY: usize = 256;
+const GARBAGE_CAPACITY: usize = 64;
+
+/// Messages from control threads to the audio thread.
+#[derive(Debug)]
+pub enum EngineCommand {
+    Load {
+        deck: usize,
+        track: Arc<TrackBuffer>,
+    },
+    Unload {
+        deck: usize,
+    },
+    Play {
+        deck: usize,
+    },
+    Pause {
+        deck: usize,
+    },
+    /// Moves the playhead to a frame position (engine rate).
+    Seek {
+        deck: usize,
+        frame: f64,
+    },
+    ResetCounters,
+}
+
+/// State shared between the audio thread and everyone else.
+#[derive(Debug)]
+pub struct Shared {
+    pub decks: [DeckState; MAX_DECKS],
+    pub counters: EngineCounters,
+    pub start: Instant,
+}
+
+impl Shared {
+    fn new() -> Self {
+        Self {
+            decks: std::array::from_fn(|_| DeckState::default()),
+            counters: EngineCounters::default(),
+            start: Instant::now(),
+        }
+    }
+
+    /// Nanoseconds from engine start to `at`.
+    pub fn nanos_since_start(&self, at: Instant) -> u64 {
+        u64::try_from(at.saturating_duration_since(self.start).as_nanos()).unwrap_or(u64::MAX)
+    }
+}
+
+#[derive(Debug, Default)]
+struct Deck {
+    track: Option<Arc<TrackBuffer>>,
+    position: f64,
+    /// The user wants this deck playing.
+    intent: bool,
+    /// The playhead is moving (true during a fade-out after pause).
+    running: bool,
+    gain: f32,
+    target: f32,
+    pending_seek: Option<f64>,
+}
+
+impl Deck {
+    fn play(&mut self) {
+        if self.track.is_none() {
+            return;
+        }
+        self.intent = true;
+        self.running = true;
+        if self.pending_seek.is_none() {
+            self.target = 1.0;
+        }
+    }
+
+    fn pause(&mut self) {
+        self.intent = false;
+        self.target = 0.0;
+        if self.gain <= 0.0 {
+            self.running = false;
+        }
+    }
+
+    fn seek(&mut self, frame: f64) {
+        let frame = frame.max(0.0);
+        if self.running && self.gain > 0.0 {
+            self.pending_seek = Some(frame);
+            self.target = 0.0;
+        } else {
+            self.position = frame;
+            self.pending_seek = None;
+        }
+    }
+
+    /// Adds this deck into `out` (interleaved stereo).
+    fn render_add(&mut self, out: &mut [f32]) {
+        let Some(track) = self.track.as_deref() else {
+            return;
+        };
+        if !self.running {
+            return;
+        }
+        let ready = track.frames_ready();
+        let complete = track.is_complete();
+        let step = 1.0 / RAMP_FRAMES;
+        for frame in out.chunks_exact_mut(2) {
+            if !self.running {
+                break;
+            }
+            let pos = self.position;
+            if pos >= ready as f64 {
+                if complete {
+                    // End of track.
+                    self.position = ready as f64;
+                    self.intent = false;
+                    self.running = false;
+                    self.gain = 0.0;
+                    self.target = 0.0;
+                    break;
+                }
+                // Decoder has not caught up yet: hold position, output silence.
+                continue;
+            }
+            let [l, r] = cubic(track, pos, ready);
+            frame[0] += l * self.gain;
+            frame[1] += r * self.gain;
+            self.position = pos + 1.0;
+
+            if self.gain < self.target {
+                self.gain = (self.gain + step).min(self.target);
+            } else if self.gain > self.target {
+                self.gain = (self.gain - step).max(self.target);
+                if self.gain <= 0.0 {
+                    if let Some(seek) = self.pending_seek.take() {
+                        self.position = seek;
+                        if self.intent {
+                            self.target = 1.0;
+                        }
+                    }
+                    if !self.intent {
+                        self.running = false;
+                    }
+                }
+            }
+        }
+    }
+
+    fn snapshot(&self, engine_time_ns: u64, sample_rate: u32) -> DeckSnapshot {
+        match self.track.as_deref() {
+            None => DeckSnapshot {
+                engine_time_ns,
+                sample_rate,
+                ..DeckSnapshot::default()
+            },
+            Some(t) => DeckSnapshot {
+                track_id: t.id(),
+                playing: self.intent,
+                position: self.pending_seek.unwrap_or(self.position),
+                rate: if self.running && self.pending_seek.is_none() {
+                    1.0
+                } else {
+                    0.0
+                },
+                frames_ready: t.frames_ready() as u64,
+                frames_total: t.frames_estimate() as u64,
+                loading: !t.is_complete(),
+                engine_time_ns,
+                sample_rate,
+            },
+        }
+    }
+}
+
+/// Catmull-Rom interpolation between frames around `pos`.
+#[inline]
+fn cubic(track: &TrackBuffer, pos: f64, ready: usize) -> [f32; 2] {
+    let base = pos.floor();
+    let t = (pos - base) as f32;
+    let i = base as isize;
+    let p0 = track.frame(i - 1, ready);
+    let p1 = track.frame(i, ready);
+    let p2 = track.frame(i + 1, ready);
+    let p3 = track.frame(i + 2, ready);
+    let mut out = [0.0; 2];
+    for c in 0..2 {
+        let a = -0.5 * p0[c] + 1.5 * p1[c] - 1.5 * p2[c] + 0.5 * p3[c];
+        let b = p0[c] - 2.5 * p1[c] + 2.0 * p2[c] - 0.5 * p3[c];
+        let d = -0.5 * p0[c] + 0.5 * p2[c];
+        out[c] = ((a * t + b) * t + d) * t + p1[c];
+    }
+    out
+}
+
+/// Owned by the audio callback.
+#[derive(Debug)]
+pub struct Renderer {
+    decks: [Deck; MAX_DECKS],
+    commands: rtrb::Consumer<EngineCommand>,
+    garbage: rtrb::Producer<Arc<TrackBuffer>>,
+    shared: Arc<Shared>,
+    sample_rate: u32,
+    /// Tracks waiting for room in the garbage queue (normally always empty).
+    parked: [Option<Arc<TrackBuffer>>; 4],
+}
+
+/// Control-side ends of the queues.
+#[derive(Debug)]
+pub struct EngineLink {
+    pub commands: rtrb::Producer<EngineCommand>,
+    pub garbage: rtrb::Consumer<Arc<TrackBuffer>>,
+    pub shared: Arc<Shared>,
+}
+
+/// Creates a renderer and its control link. Allocates everything up front.
+pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
+    let shared = Arc::new(Shared::new());
+    let (cmd_tx, cmd_rx) = rtrb::RingBuffer::new(COMMAND_CAPACITY);
+    let (gc_tx, gc_rx) = rtrb::RingBuffer::new(GARBAGE_CAPACITY);
+    shared
+        .counters
+        .sample_rate
+        .store(sample_rate, Ordering::Relaxed);
+    let renderer = Renderer {
+        decks: std::array::from_fn(|_| Deck::default()),
+        commands: cmd_rx,
+        garbage: gc_tx,
+        shared: shared.clone(),
+        sample_rate,
+        parked: Default::default(),
+    };
+    let link = EngineLink {
+        commands: cmd_tx,
+        garbage: gc_rx,
+        shared,
+    };
+    (renderer, link)
+}
+
+impl Renderer {
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// Hands a track back for freeing on a normal thread. `apply_commands` only pops a command
+    /// when the garbage queue has free slots, so this push cannot fail in practice; if it ever
+    /// did, the track is parked in `self.parked` rather than dropped on the audio thread.
+    fn retire(&mut self, track: Arc<TrackBuffer>) {
+        if let Err(rtrb::PushError::Full(track)) = self.garbage.push(track) {
+            if let Some(slot) = self.parked.iter_mut().find(|s| s.is_none()) {
+                *slot = Some(track);
+            } else {
+                // Out of every safe option: leak rather than free on the audio thread.
+                std::mem::forget(track);
+            }
+        }
+    }
+
+    fn flush_parked(&mut self) {
+        for i in 0..self.parked.len() {
+            if self.garbage.slots() == 0 {
+                return;
+            }
+            if let Some(track) = self.parked[i].take() {
+                self.retire(track);
+            }
+        }
+    }
+
+    fn apply_commands(&mut self) {
+        self.flush_parked();
+        loop {
+            // Every command may retire at most one track; only proceed when there is room.
+            if self.garbage.slots() < 2 {
+                return;
+            }
+            let Ok(command) = self.commands.pop() else {
+                return;
+            };
+            match command {
+                EngineCommand::Load { deck, track } => {
+                    let Some(d) = self.decks.get_mut(deck) else {
+                        self.retire(track);
+                        continue;
+                    };
+                    let old = d.track.replace(track);
+                    *d = Deck {
+                        track: d.track.take(),
+                        ..Deck::default()
+                    };
+                    if let Some(old) = old {
+                        self.retire(old);
+                    }
+                }
+                EngineCommand::Unload { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        let old = d.track.take();
+                        *d = Deck::default();
+                        if let Some(old) = old {
+                            self.retire(old);
+                        }
+                    }
+                }
+                EngineCommand::Play { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.play();
+                    }
+                }
+                EngineCommand::Pause { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.pause();
+                    }
+                }
+                EngineCommand::Seek { deck, frame } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.seek(frame);
+                    }
+                }
+                EngineCommand::ResetCounters => self.shared.counters.reset(),
+            }
+        }
+    }
+
+    /// Renders interleaved stereo into `out` (length = frames * 2, at most
+    /// [`MAX_BLOCK_FRAMES`] frames). `heard_at_ns` is when the first frame reaches the speakers,
+    /// in nanoseconds since engine start; it timestamps the published deck states.
+    pub fn process(&mut self, out: &mut [f32], heard_at_ns: u64) {
+        self.apply_commands();
+        out.fill(0.0);
+        for deck in &mut self.decks {
+            deck.render_add(out);
+        }
+        // Phase 2 replaces this with the master limiter.
+        for s in out.iter_mut() {
+            *s = s.clamp(-1.0, 1.0);
+        }
+        let frames = (out.len() / 2) as u64;
+        let block_ns = frames * 1_000_000_000 / u64::from(self.sample_rate.max(1));
+        for (deck, state) in self.decks.iter().zip(&self.shared.decks) {
+            // Positions are published as of the end of this block.
+            state.publish(&deck.snapshot(heard_at_ns + block_ns, self.sample_rate));
+        }
+    }
+}
+
+/// Measures each callback against its real-time deadline.
+#[derive(Debug, Default)]
+pub struct CallbackTimer {
+    last_start: Option<Instant>,
+    last_period_ns: u64,
+}
+
+impl CallbackTimer {
+    /// Call at the end of each callback with its start time and frame count.
+    #[inline]
+    pub fn record(&mut self, counters: &EngineCounters, start: Instant, frames: usize, rate: u32) {
+        let r = Ordering::Relaxed;
+        let period_ns = (frames as u64 * 1_000_000_000) / u64::from(rate.max(1));
+        let busy_ns = u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        counters.callbacks.fetch_add(1, r);
+        counters
+            .last_buffer_frames
+            .store(u32::try_from(frames).unwrap_or(u32::MAX), r);
+        if period_ns > 0 {
+            let load = busy_ns as f32 / period_ns as f32;
+            if busy_ns > period_ns {
+                counters.overruns.fetch_add(1, r);
+            }
+            let peak = f32::from_bits(counters.peak_load.load(r));
+            if load > peak {
+                counters.peak_load.store(load.to_bits(), r);
+            }
+            let avg = f32::from_bits(counters.average_load.load(r));
+            counters
+                .average_load
+                .store((avg * 0.99 + load * 0.01).to_bits(), r);
+        }
+        if let Some(prev) = self.last_start {
+            let gap =
+                u64::try_from(start.saturating_duration_since(prev).as_nanos()).unwrap_or(u64::MAX);
+            // Allow 50 % jitter plus 2 ms of scheduler slack before calling it late.
+            if self.last_period_ns > 0 && gap > self.last_period_ns * 3 / 2 + 2_000_000 {
+                counters.late_callbacks.fetch_add(1, r);
+            }
+        }
+        self.last_start = Some(start);
+        self.last_period_ns = period_ns;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::track::TrackWriter;
+
+    const RATE: u32 = 48_000;
+
+    fn constant_track(frames: usize, value: f32) -> Arc<TrackBuffer> {
+        let buffer = Arc::new(TrackBuffer::new(RATE, frames));
+        let mut w = TrackWriter::new(buffer.clone());
+        w.push_interleaved(&vec![value; frames * 2]);
+        w.finish();
+        buffer
+    }
+
+    fn render(r: &mut Renderer, frames: usize) -> Vec<f32> {
+        let mut out = vec![0.0; frames * 2];
+        r.process(&mut out, 0);
+        out
+    }
+
+    #[test]
+    fn empty_engine_outputs_silence() {
+        let (mut r, _link) = create(RATE);
+        assert!(render(&mut r, 512).iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
+    fn play_fades_in_then_runs_at_unity_and_advances() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(48_000, 0.5),
+            })
+            .unwrap();
+        link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
+        let out = render(&mut r, 1024);
+        assert!(out[0] < 0.01, "first sample should be faded: {}", out[0]);
+        // After the ramp the constant signal comes through at full level (interior frames).
+        assert!((out[2 * 600] - 0.5).abs() < 1e-6);
+        let s = link.shared.decks[0].snapshot();
+        assert!(s.playing);
+        assert_eq!(s.position, 1024.0);
+        assert_eq!(s.rate, 1.0);
+        assert_eq!(s.frames_total, 48_000);
+    }
+
+    #[test]
+    fn pause_fades_out_without_a_click_and_stops() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(48_000, 0.8),
+            })
+            .unwrap();
+        link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
+        let _ = render(&mut r, 1024);
+        link.commands
+            .push(EngineCommand::Pause { deck: 0 })
+            .unwrap();
+        let out = render(&mut r, 1024);
+        let max_step = out
+            .chunks_exact(2)
+            .zip(out.chunks_exact(2).skip(1))
+            .map(|(a, b)| (a[0] - b[0]).abs())
+            .fold(0.0, f32::max);
+        assert!(max_step < 0.01, "step {max_step} would click");
+        assert_eq!(out[out.len() - 2], 0.0);
+        let s = link.shared.decks[0].snapshot();
+        assert!(!s.playing);
+        assert_eq!(s.rate, 0.0);
+        let paused_at = s.position;
+        let _ = render(&mut r, 1024);
+        assert_eq!(link.shared.decks[0].snapshot().position, paused_at);
+    }
+
+    #[test]
+    fn seek_while_playing_lands_on_target() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(96_000, 0.3),
+            })
+            .unwrap();
+        link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
+        let _ = render(&mut r, 1024);
+        link.commands
+            .push(EngineCommand::Seek {
+                deck: 0,
+                frame: 50_000.0,
+            })
+            .unwrap();
+        // The fade-out takes RAMP_FRAMES, after which the jump happens.
+        let _ = render(&mut r, 1024);
+        let pos = link.shared.decks[0].snapshot().position;
+        let expected = 50_000.0 + (1024.0 - RAMP_FRAMES as f64);
+        assert!(
+            (pos - expected).abs() <= 1.0,
+            "pos {pos} expected {expected}"
+        );
+    }
+
+    #[test]
+    fn seek_while_paused_is_immediate() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(96_000, 0.3),
+            })
+            .unwrap();
+        link.commands
+            .push(EngineCommand::Seek {
+                deck: 0,
+                frame: 1234.0,
+            })
+            .unwrap();
+        let _ = render(&mut r, 64);
+        assert_eq!(link.shared.decks[0].snapshot().position, 1234.0);
+    }
+
+    #[test]
+    fn playback_stops_at_end_of_track() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(1000, 0.3),
+            })
+            .unwrap();
+        link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
+        let out = render(&mut r, 2048);
+        let s = link.shared.decks[0].snapshot();
+        assert!(!s.playing);
+        assert_eq!(s.position, 1000.0);
+        assert!(out[2 * 1500..].iter().all(|&x| x == 0.0));
+    }
+
+    #[test]
+    fn replaced_tracks_go_to_the_garbage_queue() {
+        let (mut r, mut link) = create(RATE);
+        let first = constant_track(100, 0.1);
+        let first_id = first.id();
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: first,
+            })
+            .unwrap();
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 0,
+                track: constant_track(100, 0.2),
+            })
+            .unwrap();
+        let _ = render(&mut r, 64);
+        let retired = link.garbage.pop().unwrap();
+        assert_eq!(retired.id(), first_id);
+        link.commands
+            .push(EngineCommand::Unload { deck: 0 })
+            .unwrap();
+        let _ = render(&mut r, 64);
+        assert!(link.garbage.pop().is_ok());
+        assert_eq!(link.shared.decks[0].snapshot().track_id, 0);
+    }
+
+    #[test]
+    fn out_of_range_deck_commands_are_ignored() {
+        let (mut r, mut link) = create(RATE);
+        link.commands
+            .push(EngineCommand::Load {
+                deck: 99,
+                track: constant_track(10, 0.1),
+            })
+            .unwrap();
+        link.commands
+            .push(EngineCommand::Play { deck: 99 })
+            .unwrap();
+        let _ = render(&mut r, 64);
+        assert!(link.garbage.pop().is_ok());
+    }
+
+    #[test]
+    fn interpolation_is_exact_on_integer_positions() {
+        let buffer = Arc::new(TrackBuffer::new(RATE, 8));
+        let mut w = TrackWriter::new(buffer.clone());
+        w.push_interleaved(&[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]);
+        w.finish();
+        let ready = buffer.frames_ready();
+        assert_eq!(cubic(&buffer, 2.0, ready), [2.0, 2.0]);
+        // Catmull-Rom reproduces a linear ramp between interior points.
+        let mid = cubic(&buffer, 1.5, ready);
+        assert!((mid[0] - 1.5).abs() < 1e-6);
+    }
+}
