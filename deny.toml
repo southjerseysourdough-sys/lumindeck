@@ -1,0 +1,41 @@
+# cargo-deny: license and source policy. Run `cargo deny check`.
+# Allowed licenses follow the Lumindeck license rule (see PLAN.md section 3.3).
+
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "MPL-2.0",
+  # BSD family (assert_no_alloc, a debug/test allocation guard).
+  "BSD-1-Clause",
+  # Unicode data license used by the ICU and unicode-ident crates in Tauri's dependency tree.
+  # Permissive, but not on the original list: awaiting owner approval (PLAN.md section 6).
+  # Tauri cannot be built without it.
+  "Unicode-3.0",
+]
+
+[licenses.private]
+# Lumindeck's own crates are unpublished and have no license yet (decision deferred).
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+yanked = "deny"
