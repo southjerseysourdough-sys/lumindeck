@@ -3,7 +3,7 @@
 Living document. Updated at the end of every phase and whenever a decision changes. The spec is
 [BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-20 (phase 1 built; see 4.1 for what changed from this plan).
+Last updated: 2026-12-20 (phase 1 verified locally, see 4.1).
 
 ---
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-20 (phase 1 built; see 4.1 for what changed from this plan
 | ---------------- | -------------------------------------------------------- | ---------------------------- |
 | Rust             | rustup with stable 1.100.1 in `%USERPROFILE%\.cargo\bin` | **Action needed, see below** |
 | Old Rust MSI     | 1.94.1 in `C:\Program Files\Rust stable MSVC 1.94`       | Shadows rustup on PATH       |
-| rustfmt / clippy | Present (1.94 MSI); check under rustup after fix         | OK                           |
+| rustfmt / clippy | Verified through rustup with Rust 1.100.1                | OK                           |
 | Node / npm       | 24.22.1 LTS / 11.19.1                                    | OK                           |
 | Git              | 2.53.0.windows.2, user.name and user.email set           | OK                           |
 | GitHub CLI       | 2.90.0, logged in as `southjerseysourdough-sys`          | OK (confirm account, see 9)  |
@@ -321,10 +321,13 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
   decks in 256-frame blocks: average 3.3 µs per block against a 5.33 ms deadline, worst 40.5 µs,
   0 missed (release build, dev machine). `crates/engine/tests/realtime.rs` proves the callback and
   every command are allocation free (debug build).
-- Device soak: `cargo run --release -p lumindeck-engine --example soak -- 30`. Results are in
-  CHANGELOG.md. The engine counts overruns, late callbacks (jitter), the worst gap between
-  callbacks, driver xruns and stream errors; it judges a dropout likely only if a gap exceeds the
-  audio queued in the device (`EngineStats::healthy`, mirrored in the UI).
+- The 30-minute WASAPI device soak passed on SteelSeries Sonar Gaming at 96 kHz. It recorded
+  zero overruns, driver xruns, stream errors and late callbacks, with a worst gap of 13.9 ms
+  against 31.4 ms queued. See [CHANGELOG.md](CHANGELOG.md) for the full verdict.
+- Use the release deadline test for routine verification. Reserve a full device soak for a
+  required phase gate or a change that could affect dropout behavior on the device.
+- Windows Tauri smoke test with the allocation guard verified fixture load, play, pause, seek,
+  eject and the engine stats panel.
 - CI cannot run until the GitHub repo exists, so v0.1.0 is not merged or tagged yet.
 
 ### Phase 2: Two decks and mixer (`phase-2-mixer`, v0.2.0)

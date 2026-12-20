@@ -4,27 +4,21 @@ Rolling status note between agents (Claude Code and Codex). Replace the "Current
 the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), decisions in
 [PLAN.md](PLAN.md).
 
-## Current state (2026-12-20, written by Claude Code)
+## Current state (2026-12-20, written by Codex)
 
-**Phase:** phase 1 (Foundation) is built and committed on branch `phase-1-foundation`. It is
-**not merged or tagged**: the merge rule needs green CI, and CI needs a GitHub repo the owner has
-not approved yet.
+**Phase:** Phase 1 (Foundation) is verified locally on `phase-1-foundation`. A private GitHub
+repo and push approval are pending. Green CI and owner approval are required for merge and tag.
 
-**What works**
+**Verified on Windows with Rust 1.100.1**
 
-- One deck: load (file dialog or drag and drop), eject, play/pause, return to start, seek by
-  click, drag or arrow keys. Click-free gain ramps on every transport change.
-- Engine (`crates/engine`): cpal output on the default device, rtrb command queue, chunked track
-  buffer that plays while decoding, symphonia decode plus rubato resample on a worker, Arcs freed
-  on a gc thread, seqlock deck snapshots, callback timing counters and a health rule
-  (`EngineStats::healthy`).
-- Tauri shell (`src-tauri`): commands, a 60 Hz state channel, IPC contract
-  (`src/lib/ipc-contract.json`, regenerate with `UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck`).
-- UI (`src`): React 19, Tailwind v4, shadcn primitives, tokens from DESIGN.md v0, engine status
-  dot and stats panel.
-- Fixture generator: `npm run fixtures` writes tones, click tracks and chord progressions to
-  `fixtures/audio/` (git ignored).
-- CI workflow in `.github/workflows/ci.yml` (Windows and macOS, plus cargo-deny). Not run yet.
+- Formatting, lint, typecheck, frontend tests, workspace Rust tests, clippy and release
+  deadline test passed.
+- The 30-minute default-device soak passed with zero overruns, xruns, errors and late callbacks.
+  Worst gap was 13.9 ms against 31.4 ms queued. The final line is in [CHANGELOG.md](CHANGELOG.md).
+- `npm run tauri:dev` with `fixtures/audio/click_120bpm.wav` verified native file pick, play,
+  pause, seek, eject and live stats, including resetting the dropout diagnostics.
+- Fixed ESLint traversing Cargo output and the accessible seek slider keeping a stale value after
+  eject. The seek slider regression test also covers track replacement.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -32,8 +26,9 @@ not approved yet.
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - `cargo test --workspace --all-features`
 - `cargo test --release -p lumindeck-engine --test deadline -- --nocapture`
-- `cargo run --release -p lumindeck-engine --example soak -- 30` (device soak, plays silence)
-- `npm run tauri:dev` (debug build with the allocation guard)
+- `npm run fixtures`, then `npm run tauri:dev` (manual smoke test with the allocation guard)
+- `cargo run --release -p lumindeck-engine --example soak -- 30` (plays silence). Run the
+  full soak for a required phase gate or a change that could affect device dropouts.
 
 **Gotchas found this session**
 
@@ -42,6 +37,9 @@ not approved yet.
 - `assert_no_alloc` compiles out of release builds; allocation tests are debug only.
 - WASAPI shared mode ignores the requested buffer size (device period is used).
 - Testing Library needs an explicit `cleanup()` in `afterEach` (Vitest globals are off).
+- The engine stats reset clears dropout diagnostics and peak load. The callback total keeps
+  counting from app startup.
+- To regenerate the IPC contract, run `UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck` in bash.
 
 **Blocked on the owner (do not work around these)**
 
@@ -53,15 +51,16 @@ not approved yet.
 
 ## Next steps
 
-1. After the repo is approved: push `main` and `phase-1-foundation`, fix anything CI finds, merge,
-   tag `v0.1.0`.
-2. Phase 2 (`phase-2-mixer`): second deck, `crates/dsp` with EQ and filters, mixer, crossfader,
-   headphone cue, WASAPI exclusive mode for low buffers. See PLAN.md section 4.
+1. After the owner approves private repo creation and pushing, push `main` and
+   `phase-1-foundation` and verify green CI. Get owner approval before merging or tagging
+   `v0.1.0`.
+2. Wait for owner approval to start phase 2 (`phase-2-mixer`). See PLAN.md section 4.
 
 ## Session log
 
-| Date       | Agent       | Summary                                                              |
-| ---------- | ----------- | -------------------------------------------------------------------- |
-| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.    |
-| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.        |
-| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses. |
+| Date       | Agent       | Summary                                                                               |
+| ---------- | ----------- | ------------------------------------------------------------------------------------- |
+| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                     |
+| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                         |
+| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                  |
+| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility. |

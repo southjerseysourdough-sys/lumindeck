@@ -19,6 +19,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - CI workflow for Windows and macOS with cargo-deny license checks; THIRD_PARTY_LICENSES.md.
 - DESIGN.md v0 tokens.
 
+### Fixed
+
+- ESLint skips the Cargo `target/` directory so generated Tauri assets no longer break lint.
+- The accessible seek slider clears the previous track's position on eject and updates its
+  duration when a replacement track has the same elapsed time.
+
 ### Dropout proof
 
 - Headless deadline test, 10 minutes of two playing decks in 256-frame blocks (release build):
@@ -29,5 +35,9 @@ versions follow [Semantic Versioning](https://semver.org/).
     0 errors, 3 late callbacks. Worst gap was not measured yet.
   - Clean run after adding the worst-gap stat: stopped early at 550 s, before it could print a
     verdict. Up to then: 0 overruns, 0 late callbacks, 0 xruns, 0 errors, worst gap 12.4 ms
-    against about 31 ms queued, peak load 20.8 %. **The full 30-minute run still has to be
-    completed and recorded here before tagging.**
+    against about 31 ms queued, peak load 20.8 %.
+  - Full 30-minute run on 2026-12-20 with builds and tests idle:
+
+    ```text
+    Done: 180266 callbacks in 30.0 minutes. overruns 0, xruns 0, errors 0, late 0, worst gap 13.9 ms vs 31.4 ms queued: PASS
+    ```
