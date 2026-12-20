@@ -1,0 +1,123 @@
+//! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
+//! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
+
+use lumindeck_engine::{DeckSnapshot, EngineStats, OutputInfo, TrackInfo};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    /// Product name from `tauri.conf.json`: the single source of the app name.
+    pub name: String,
+    pub version: String,
+    pub output: Option<OutputInfo>,
+    /// Why the engine could not start, if it did not.
+    pub engine_error: Option<String>,
+    pub deck_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedTrackDto {
+    pub deck: usize,
+    pub track_id: u64,
+    pub info: TrackInfo,
+    /// Engine sample rate the track was decoded to.
+    pub sample_rate: u32,
+}
+
+/// Sent about 60 times a second on the engine channel.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineEvent {
+    /// Engine clock (ns since start) when this event was sent; the UI uses it to map engine
+    /// timestamps onto `performance.now()`.
+    pub sent_at_ns: u64,
+    pub decks: Vec<DeckSnapshot>,
+    /// Included about four times a second.
+    pub stats: Option<EngineStats>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn contract_path() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../src/lib/ipc-contract.json")
+    }
+
+    fn sample() -> serde_json::Value {
+        let deck = DeckSnapshot {
+            track_id: 3,
+            playing: true,
+            position: 4800.5,
+            rate: 1.0,
+            frames_ready: 96_000,
+            frames_total: 480_000,
+            loading: true,
+            engine_time_ns: 1_000_000,
+            sample_rate: 48_000,
+        };
+        let stats = EngineStats {
+            callbacks: 10,
+            overruns: 0,
+            late_callbacks: 0,
+            worst_gap_ms: 10.4,
+            backend_xruns: 0,
+            peak_load: 0.25,
+            average_load: 0.125,
+            buffer_frames: 256,
+            requested_buffer_frames: 256,
+            output_latency_ms: 10.5,
+            sample_rate: 48_000,
+            channels: 2,
+            stream_errors: 0,
+        };
+        let output = OutputInfo {
+            host: "WASAPI".into(),
+            device: "Speakers".into(),
+            sample_rate: 48_000,
+            channels: 2,
+            sample_format: "f32".into(),
+            requested_buffer_frames: Some(256),
+        };
+        let info = TrackInfo {
+            path: PathBuf::from("music/track.flac"),
+            title: "track".into(),
+            source_sample_rate: 44_100,
+            source_channels: 2,
+            duration_seconds: Some(240.0),
+        };
+        serde_json::json!({
+            "appInfo": AppInfo {
+                name: "Lumindeck".into(),
+                version: "0.1.0".into(),
+                output: Some(output),
+                engine_error: None,
+                deck_count: 1,
+            },
+            "loadedTrack": LoadedTrackDto { deck: 0, track_id: 3, info, sample_rate: 48_000 },
+            "engineEvent": EngineEvent { sent_at_ns: 2_000_000, decks: vec![deck], stats: Some(stats) },
+        })
+    }
+
+    /// Fails if a Rust IPC type changes shape without the contract (and therefore the TS types)
+    /// being updated. Regenerate with `UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck`.
+    #[test]
+    fn ipc_types_match_the_contract() {
+        let actual = serde_json::to_string_pretty(&sample()).unwrap() + "\n";
+        let path = contract_path();
+        if std::env::var_os("UPDATE_IPC_CONTRACT").is_some() {
+            std::fs::write(&path, &actual).unwrap();
+            return;
+        }
+        let expected = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
+        assert_eq!(
+            expected, actual,
+            "IPC contract changed: update src/lib/engine/types.ts, then run with UPDATE_IPC_CONTRACT=1"
+        );
+    }
+}
