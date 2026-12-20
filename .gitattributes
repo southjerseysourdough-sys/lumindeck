@@ -1,0 +1,35 @@
+* text=auto eol=lf
+
+# Windows scripts keep CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Audio
+*.mp3  binary
+*.wav  binary
+*.aif  binary
+*.aiff binary
+*.flac binary
+*.m4a  binary
+*.aac  binary
+*.ogg  binary
+*.opus binary
+
+# Images and icons
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.avif binary
+*.bmp  binary
+*.ico  binary
+*.icns binary
+
+# Fonts
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.eot   binary

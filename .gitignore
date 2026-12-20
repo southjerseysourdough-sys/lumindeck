@@ -1,0 +1,81 @@
+# ---------- Node / frontend ----------
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- Rust / Tauri ----------
+target/
+src-tauri/target/
+src-tauri/gen/schemas/
+**/*.rs.bk
+*.pdb
+
+# ---------- OS files ----------
+Thumbs.db
+ehthumbs.db
+desktop.ini
+.DS_Store
+._*
+$RECYCLE.BIN/
+
+# ---------- Editors (keep shared VS Code settings) ----------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.swp
+*~
+
+# ---------- Secrets ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+src-tauri/*.key
+src-tauri/*.key.pub
+
+# ---------- Local library, caches, recordings, logs ----------
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+analysis-cache/
+.cache/
+recordings/
+*.log
+logs/
+
+# ---------- Audio: only generated test fixtures are allowed, and they are generated, not committed ----------
+*.mp3
+*.wav
+*.aif
+*.aiff
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.alac
+# The fixture generator writes here; output is regenerated, so it stays ignored too.
+fixtures/audio/

@@ -1,0 +1,15 @@
+# Pre-commit: format and lint staged files only.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: prettier
+      glob: '*.{ts,tsx,js,jsx,mjs,cjs,json,css,md,yml,yaml,html}'
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: eslint
+      glob: '*.{ts,tsx}'
+      run: npx eslint --max-warnings=0 {staged_files}
+    - name: rustfmt
+      glob: '*.rs'
+      run: rustfmt --edition 2024 {staged_files}
+      stage_fixed: true

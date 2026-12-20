@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+target
+src-tauri/target
+src-tauri/gen
+package-lock.json
+THIRD_PARTY_LICENSES.md
+BRIEF.md
+CLAUDE.md
