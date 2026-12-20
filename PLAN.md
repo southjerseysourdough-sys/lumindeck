@@ -3,7 +3,7 @@
 Living document. Updated at the end of every phase and whenever a decision changes. The spec is
 [BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-20 (pre phase 1).
+Last updated: 2026-12-20 (pre phase 1; J0SHstudio decision added).
 
 ---
 
@@ -132,6 +132,27 @@ signatures, so the IPC surface cannot drift. Generated file is committed and CI 
 | Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                           |
 | Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                 |
 
+### 2.6 Relationship to J0SHstudio (decided 2026-12-20)
+
+Josh's other project, J0SHstudio (its own repository), is a native C++ DAW on
+Tracktion Engine and JUCE, AGPL-3.0, for personal use. We considered adding DJ features to it
+instead of building Lumindeck. **Decision: Lumindeck stays a separate app, built fresh.**
+
+Why:
+
+- Tracktion is built around one timeline and one transport. DJ decks need independent,
+  constantly changing speed, position and direction, plus scratching, which Tracktion does not do.
+- Most of Lumindeck's work (scratch engine, sync, hot cues, loops, analysis, library, DJ FX) is new
+  either way; the reusable parts (device selection, mixer, meters) are small and covered by cpal
+  and our own DSP.
+- J0SHstudio's UI is native JUCE; Lumindeck's design direction is web based (React, shadcn).
+- J0SHstudio's docs note its engine has not passed a real time allocation/lock audit.
+- Building on Tracktion/JUCE would make Lumindeck AGPL and rule out selling it.
+
+**No code is copied from J0SHstudio** (it is AGPL and depends on GPL/AGPL code). Patterns worth
+reusing as ideas only: the output stall watchdog and device-loss handling, save plus periodic
+recovery checkpoints, and verifying audio output with an independent decoder in tests.
+
 ---
 
 ## 3. Dependencies
@@ -218,7 +239,7 @@ license), `bpm-key` (too young).
 | **Steinberg ASIO SDK**                                                       | Dual: Steinberg proprietary license agreement (free, accept online) or GPLv3 (since 2025)                                  | **Yes, under the proprietary license only.** We never take it under GPLv3. The SDK is not committed or redistributed in source; the developer downloads it, accepts Steinberg's terms, and sets `CPAL_ASIO_DIR`. Shipping an ASIO build requires the Steinberg agreement and their logo/trademark guidelines. Default builds do not include ASIO. |
 | **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. Needs your OK. Fallback: polling rescan with walkdir.                                                                                                                                                                                                                                              |
 | Transitive licenses                                                          | Tauri's tree normally includes `Unicode-3.0` (ICU crates), `BSL-1.0`, `CDLA-Permissive-2.0` (webpki roots), `0BSD`         | All permissive. Needs your OK to add them to the `cargo-deny` allowlist; otherwise Tauri cannot be used at all.                                                                                                                                                                                                                                   |
-| Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE.                                                                                                                                                                                                                                                                                                                            |
+| Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE. See 2.6.                                                                                                                                                                                                                                                                                                                   |
 | JUCE                                                                         | AGPLv3 (or paid commercial)                                                                                                | **No.**                                                                                                                                                                                                                                                                                                                                           |
 | Rubber Band, Mixxx, aubio, Essentia, libKeyFinder (incl. `libkeyfinder-sys`) | GPL family                                                                                                                 | **No.** Reading for ideas only, never copying.                                                                                                                                                                                                                                                                                                    |
 

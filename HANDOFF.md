@@ -19,6 +19,8 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 - Commit 1: `chore: project brief and repo setup`.
 - PLAN.md written: architecture, dependency licenses (checked on crates.io/npm 2026-12-20),
   phase plan, risks, open questions. AGENTS.md and this file added.
+- Decision: Lumindeck stays separate from J0SHstudio and is built fresh; no code is copied
+  from J0SHstudio (AGPL). Reasons and reusable patterns are in PLAN.md section 2.6.
 
 **Blocked on the owner (do not work around these)**
 
@@ -51,3 +53,4 @@ Phase 1 on branch `phase-1-foundation`, in the order listed in PLAN.md section 4
 | Date       | Agent       | Summary                                                           |
 | ---------- | ----------- | ----------------------------------------------------------------- |
 | 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files. |
+| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.     |
