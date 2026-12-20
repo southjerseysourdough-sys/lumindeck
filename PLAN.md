@@ -5,6 +5,9 @@ Living document. Updated at the end of every phase and whenever a decision chang
 
 Last updated: 2026-12-20 (phase 1 verified locally, see 4.1).
 
+Windows is the sole target for development, testing, and releases, per the owner's 2026-12-20
+decision. This supersedes the macOS target in the original brief.
+
 ---
 
 ## 1. Environment (checked 2026-12-20)
@@ -119,7 +122,7 @@ identifier: `com.lumindae.lumindeck`.
 
 ### 2.4 Audio output
 
-- cpal with WASAPI on Windows (shared by default, exclusive selectable) and CoreAudio on macOS.
+- cpal with WASAPI on Windows (shared by default, exclusive selectable).
 - **Measured in phase 1:** WASAPI shared mode ignores the requested buffer and uses the device
   period (960 frames at 96 kHz, about 31 ms reported output latency on the dev machine). Low
   buffers on Windows need exclusive mode, which is phase 2 work.
@@ -304,7 +307,7 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
 7. Short DESIGN.md v0 (palette tokens, type scale, spacing) so the first UI uses real tokens.
    Refero MCP is not connected in this environment; design research is done from first principles
    and published references, original visuals only.
-8. CI: GitHub Actions on windows-latest and macos-latest (fmt, clippy -D warnings, cargo test,
+8. CI: GitHub Actions on windows-latest (fmt, clippy -D warnings, cargo test,
    eslint, tsc, vitest, cargo-deny, `tauri build --no-bundle` check), cached Cargo and npm.
 9. Dropout proof: a headless test that runs the engine render loop for 10 minutes of audio at a
    256 frame buffer with timing assertions, plus a manual 30 minute playback run with the
@@ -384,7 +387,7 @@ hidden, empty states, app icon, accessibility (focus order, contrast, labels).
 
 ### Phase 9: Ship (`phase-9-ship`, v0.9.0 then v1.0.0)
 
-NSIS installer for Windows and .dmg for macOS, release workflow on version tags, code signing
+NSIS installer for Windows, release workflow on version tags, code signing
 notes, updater configured but disabled until a signing key exists, README.
 
 ---
@@ -400,7 +403,6 @@ notes, updater configured but disabled until a signing key exists, README.
 | R5  | `signalsmith-stretch` Rust wrapper is low activity (last publish 2025-09) | Thin wrapper over an MIT C++ header library; we can vendor and maintain our own `cc` bindings if it stalls.                                                                                                                    |
 | R6  | BPM/key accuracy on real music below expectations                         | Fixture gates plus a manual test set of the user's own tracks (never committed); stratum-dsp vs own implementation chosen by measured accuracy.                                                                                |
 | R7  | AAC/M4A patents (not a code license issue)                                | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
-| R8  | macOS buildability drifts while developing on Windows                     | macOS job in CI from phase 1; no Windows-only APIs outside cfg-gated audio host code.                                                                                                                                          |
 | R9  | Clock drift if cue goes to a second device                                | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
 | R10 | Transitive licenses outside the allowlist                                 | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 (notify) is pending.                                                                                                                                 |
 

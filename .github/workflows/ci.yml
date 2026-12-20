@@ -25,12 +25,8 @@ jobs:
           command: check
 
   build:
-    name: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: windows-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -45,7 +41,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.os }}
+          key: windows-latest
 
       - name: Install npm dependencies
         run: npm ci

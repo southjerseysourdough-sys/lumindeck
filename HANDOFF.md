@@ -8,7 +8,7 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 **Phase:** Phase 1 (Foundation) is verified locally on `phase-1-foundation`. The private
 GitHub repo hosts `main` and `phase-1-foundation`. Green CI and owner approval are required for
-merge and tag.
+merge and tag. Windows is the release target and the app build job in CI.
 [Phase 1 CI runs](https://github.com/southjerseysourdough-sys/lumindeck/actions?query=branch%3Aphase-1-foundation)
 
 **Verified on Windows with Rust 1.100.1**
@@ -67,3 +67,4 @@ merge and tag.
 | 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                     |
 | 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.    |
 | 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval. |
+| 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                        |

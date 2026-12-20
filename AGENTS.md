@@ -46,8 +46,10 @@ React 19 + TypeScript + Tailwind v4 + shadcn/ui frontend.
 - A lefthook pre-commit hook runs Prettier, ESLint and rustfmt on staged files. Do not bypass it
   with `--no-verify`.
 
-## Environment notes (Windows primary, macOS must stay buildable)
+## Environment notes (Windows)
 
+- Windows is the sole target for development, testing, and releases. The platform decision in
+  [PLAN.md](PLAN.md) supersedes the original brief's macOS target.
 - Use rustup's toolchain (stable, pinned by `rust-toolchain.toml` from phase 1). An old Rust MSI
   may still shadow it on PATH; run `rustc --version` and expect 1.100 or newer.
 - TypeScript is pinned to 6.0.x because typescript-eslint does not support 7 yet.

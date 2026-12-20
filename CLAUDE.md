@@ -16,6 +16,11 @@ Professional desktop DJ app: Tauri 2, a Rust real time audio engine, and a React
 * Branch per phase (`phase-N-name`), small Conventional Commits, merge into main only when tests pass and CI is green, then tag the version.
 * Ask before creating a GitHub repo, pushing, force pushing, rewriting history or deleting branches. The GitHub repo must stay private.
 
+## Environment
+
+Windows is the sole target for development, testing, and releases. The platform decision in
+[PLAN.md](PLAN.md) supersedes the original brief's macOS target.
+
 ## Before ending a work session
 
 Run formatting, lint, typecheck and tests. Update CHANGELOG.md and PLAN.md if anything changed, commit, and tell me what is done and what is next.

@@ -16,7 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   xruns, stream errors, buffer, latency.
 - Fixture generator for test audio (tones, click tracks at 90/120/128/174 BPM, chord
   progressions in known keys).
-- CI workflow for Windows and macOS with cargo-deny license checks; THIRD_PARTY_LICENSES.md.
+- CI workflow for Windows with cargo-deny license checks and THIRD_PARTY_LICENSES.md.
 - DESIGN.md v0 tokens.
 
 ### Fixed
