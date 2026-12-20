@@ -57,6 +57,7 @@ merge and tag. Windows is the release target and the app build job in CI.
 1. Verify the phase branch's latest CI run is green and get owner approval before merging or
    tagging `v0.1.0`.
 2. Wait for owner approval to start phase 2 (`phase-2-mixer`). See PLAN.md section 4.
+   The crossfader and scratch proposals and source candidates are in PLAN.md sections 3.2 and 4.
 
 ## Session log
 
@@ -68,3 +69,4 @@ merge and tag. Windows is the release target and the app build job in CI.
 | 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.    |
 | 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval. |
 | 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                        |
+| 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                 |

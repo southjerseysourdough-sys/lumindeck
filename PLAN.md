@@ -263,6 +263,22 @@ tar 8.1.10, glob 15.0.9 and minimatch 11.0.19; `npm audit` is clean and the tool
 The shadcn CLI tried to add `next-themes` and an unrelated npm package named `cn`; both were
 removed (toasts use a fixed dark theme, `cn` lives in `src/lib/utils.ts`).
 
+#### UI reuse candidates (reviewed 2026-12-20)
+
+| UI surface                                       | Reuse                                                                                                                                                                                                                                                                                                                                   | License and maintenance                                                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Crossfader, pitch and channel faders             | Use the shadcn Radix Slider source with the existing `radix-ui` package. It handles pointer and keyboard input and supports both orientations. Keep Lumindeck's layout, center mark and gain curves. [Slider](https://ui.shadcn.com/docs/components/radix/slider)                                                                       | MIT, already in the dependency tree.                                                                                                                      |
+| Curve and jog mode selectors, channel assignment | Use Radix Toggle Group and Select with existing Lumindeck buttons, icons and tooltips. [Toggle Group](https://www.radix-ui.com/primitives/docs/components/toggle-group) · [Select](https://www.radix-ui.com/primitives/docs/components/select)                                                                                          | MIT, already in the dependency tree.                                                                                                                      |
+| Jog platter                                      | Evaluate adapting MixCN's pointer capture and continuous angle tracking. Feed timestamped pointer deltas to the Rust engine and render an original platter from engine state. Its UI currently calls a browser deck engine. [Jog source](https://github.com/melromyeah/MixCN/blob/main/components/dj/jog-wheel.tsx)                     | [Apache-2.0](https://github.com/melromyeah/MixCN/blob/main/LICENSE), pushed July 2026, no release. Adapt the relevant source as a small, attributed unit. |
+| Trim, EQ, filter knobs and level meters          | Evaluate audiocn's controlled Knob and Level Meter. Use Rust parameter values and level snapshots. The registry items include shared hooks, so inspect their dependency graph before adopting the components. [Knob](https://www.audiocn.dev/docs/components/knob) · [Level Meter](https://www.audiocn.dev/docs/components/level-meter) | [MIT component code](https://github.com/audiocn/ui/blob/main/license.md), pushed December 2026. Third-party demo media has separate terms.                |
+| Knob and meter alternative                       | Ouest Labs audio/ui offers headless controls and meters with direct values or a live value source. Evaluate its registry items if the audiocn dependency graph is a poor fit. [Primitives](https://www.audio-ui.dev/docs/primitives) · [Meter](https://www.audio-ui.dev/docs/components/base/meter)                                     | [MIT](https://github.com/ouestlabs/audio-ui/blob/main/LICENSE), pushed December 2026.                                                                     |
+
+Use the existing Radix controls for standard inputs. MixCN is the starting point for the
+platter gesture because it follows continuous rotation across the angle seam. The browser UI
+sends control values and reads engine state. Rust owns scratch playback, the crossfader curve,
+gain ramps and meter measurements. Review the exact source, notices and dependencies before
+adding anything, and record what ships in THIRD_PARTY_LICENSES.md.
+
 ### 3.3 Unusual terms and rejected code
 
 | Item                                                                         | Terms                                                                                                                      | Our use allowed?                                                                                                                                                                                                                                                                                                                                  |
@@ -343,6 +359,14 @@ limiter, cue bus with 4 channel and split mono routing, device/driver/buffer set
 exclusive, optional ASIO feature. DSP unit tests: EQ magnitude response, filter, crossfader curves,
 limiter ceiling.
 
+**Crossfader UI proposal.** Put one horizontal fader below the mixer channel faders, with A and
+B at the endpoints and a visible center mark. In the default assignment, either endpoint solos
+its deck. Start with an equal-power Blend curve for mixing and a sharp Cut curve for scratching.
+Keep the curve and channel assignment beside the fader. Use drag and keyboard adjustment, with
+a visible focus ring and an accessible value that describes the active blend. Leave center
+free of snapping so a fast move across the fader stays continuous. The engine applies the
+curve and gain ramps.
+
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 
 Analysis crate: waveform summary with 3 band energy, BPM, beat grid, key (Camelot plus standard,
@@ -359,6 +383,20 @@ vinyl without zipper noise. Motor model for brake, spinback and release-to-play.
 at full rate are coalesced into the command queue. Hot cues (8, colored, saved), loops (1/8 to 32,
 in/out, halve/double, roll, saved), beat jump, sync with leader deck (tempo and phase). Most time in
 this phase goes to the scratch feel, with listening tests recorded in CHANGELOG.
+
+**Scratch UI proposal.** Give each deck a platter with a clear Vinyl/CDJ mode control and a
+position marker driven by the engine. In Vinyl mode, pressing the platter face holds the audio.
+Clockwise and counterclockwise drags scrub it forward and backward from its current position.
+The outer rim nudges playback, as does the face in CDJ mode. Choose the gesture at press time
+and capture the pointer so moving across the rim keeps the same gesture. Preserve the deck's
+prior play or pause state when the gesture ends. Release the gesture on cancellation or focus
+loss.
+
+Prototype momentary keyboard cuts so one hand can scratch with the mouse while the other
+cuts the crossfader. A held key moves the fader to an endpoint. Release restores its previous
+position. Verify forward and reverse strokes, release-to-play, rim nudges and quick cuts against
+synthesized fixtures before tuning the feel on an audio device. Full shortcut remapping and
+MIDI learn remain in phase 7.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

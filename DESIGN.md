@@ -45,9 +45,8 @@ color-mix(in oklab, var(--lumen) 35%, transparent)`, exposed as the `shadow-glow
 
 ## Type
 
-System fonts only (no font files to license or ship): Segoe UI Variable / Segoe UI on Windows,
-SF Pro on macOS. Numbers that change while playing use `tabular-nums`; time readouts use the
-monospace stack (Cascadia Mono / SF Mono).
+Use Segoe UI Variable with Segoe UI as a fallback. Numbers that change while playing use
+`tabular-nums`. Time readouts use Cascadia Mono with the system monospace fallback.
 
 | Step        | Size / line height | Use                 |
 | ----------- | ------------------ | ------------------- |
@@ -72,6 +71,16 @@ Labels are uppercase with `tracking-wider` only at 11 to 12 px.
 - Standard controls come from shadcn/ui (Radix), themed only through the tokens above.
 - Transport buttons: 56 px round, `--surface-2` at rest; when active (playing), filled
   `--lumen` with dark text and the glow.
+- Mixer knobs: matte `--surface-2` caps with a thin rim, a high-contrast position mark, and a
+  value below the label. Centered controls such as EQ and filter get a neutral mark. Keep the
+  dial visible at arm's length and its hit area at least 36 px. Use amber or blue to show deck
+  identity and keep labels readable without color.
+- Crossfader: a shallow inset track, wide raised grip and visible center mark. Label the left
+  and right stops A and B and color them with the deck accents. Keep the rail legible in a
+  dim room and the entire strip easy to grab. Use the same grip and rail in Blend and Cut modes.
+- Jog platter: a matte face with a position mark and a distinct rim. Use the marker to give
+  immediate feedback while grabbing or nudging. Show the Vinyl/CDJ mode next to the platter.
+  See the gesture and reuse decisions in [PLAN.md](PLAN.md#4-phase-plan).
 - Status pills: 24 px tall, `--surface-2`, coloured dot for state.
 - Every control has a visible focus ring (`--lumen`, 2 px, offset 2 px) and an accessible name.
 
