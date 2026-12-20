@@ -7,7 +7,17 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'build', 'coverage', 'src-tauri/target', 'src-tauri/gen', 'node_modules'] },
+  {
+    ignores: [
+      'dist',
+      'build',
+      'coverage',
+      'target',
+      'src-tauri/target',
+      'src-tauri/gen',
+      'node_modules',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
