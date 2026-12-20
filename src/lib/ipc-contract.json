@@ -1,0 +1,59 @@
+{
+  "appInfo": {
+    "deckCount": 1,
+    "engineError": null,
+    "name": "Lumindeck",
+    "output": {
+      "channels": 2,
+      "device": "Speakers",
+      "host": "WASAPI",
+      "requestedBufferFrames": 256,
+      "sampleFormat": "f32",
+      "sampleRate": 48000
+    },
+    "version": "0.1.0"
+  },
+  "engineEvent": {
+    "decks": [
+      {
+        "engineTimeNs": 1000000,
+        "framesReady": 96000,
+        "framesTotal": 480000,
+        "loading": true,
+        "playing": true,
+        "position": 4800.5,
+        "rate": 1.0,
+        "sampleRate": 48000,
+        "trackId": 3
+      }
+    ],
+    "sentAtNs": 2000000,
+    "stats": {
+      "averageLoad": 0.125,
+      "backendXruns": 0,
+      "bufferFrames": 256,
+      "callbacks": 10,
+      "channels": 2,
+      "lateCallbacks": 0,
+      "outputLatencyMs": 10.5,
+      "overruns": 0,
+      "peakLoad": 0.25,
+      "requestedBufferFrames": 256,
+      "sampleRate": 48000,
+      "streamErrors": 0,
+      "worstGapMs": 10.4
+    }
+  },
+  "loadedTrack": {
+    "deck": 0,
+    "info": {
+      "durationSeconds": 240.0,
+      "path": "music/track.flac",
+      "sourceChannels": 2,
+      "sourceSampleRate": 44100,
+      "title": "track"
+    },
+    "sampleRate": 48000,
+    "trackId": 3
+  }
+}

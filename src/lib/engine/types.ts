@@ -1,0 +1,74 @@
+/**
+ * IPC types. They mirror the Rust structs in `src-tauri/src/ipc.rs` and
+ * `crates/engine/src/state.rs`; `ipc-contract.test.ts` checks them against the JSON contract that
+ * a Rust test generates, so the two sides cannot drift silently.
+ */
+
+export interface OutputInfo {
+  host: string;
+  device: string;
+  sampleRate: number;
+  channels: number;
+  sampleFormat: string;
+  requestedBufferFrames: number | null;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  output: OutputInfo | null;
+  engineError: string | null;
+  deckCount: number;
+}
+
+export interface TrackInfo {
+  path: string;
+  title: string;
+  sourceSampleRate: number;
+  sourceChannels: number;
+  durationSeconds: number | null;
+}
+
+export interface LoadedTrack {
+  deck: number;
+  trackId: number;
+  info: TrackInfo;
+  sampleRate: number;
+}
+
+export interface DeckSnapshot {
+  trackId: number;
+  playing: boolean;
+  /** Playhead in engine frames at `engineTimeNs`. */
+  position: number;
+  /** Frames per output frame (1 = normal speed, 0 when stopped). */
+  rate: number;
+  framesReady: number;
+  framesTotal: number;
+  loading: boolean;
+  /** Engine clock (ns since start) at which `position` is heard. */
+  engineTimeNs: number;
+  sampleRate: number;
+}
+
+export interface EngineStats {
+  callbacks: number;
+  overruns: number;
+  lateCallbacks: number;
+  worstGapMs: number;
+  backendXruns: number;
+  peakLoad: number;
+  averageLoad: number;
+  bufferFrames: number;
+  requestedBufferFrames: number;
+  outputLatencyMs: number;
+  sampleRate: number;
+  channels: number;
+  streamErrors: number;
+}
+
+export interface EngineEvent {
+  sentAtNs: number;
+  decks: DeckSnapshot[];
+  stats: EngineStats | null;
+}

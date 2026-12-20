@@ -9,3 +9,6 @@ package-lock.json
 THIRD_PARTY_LICENSES.md
 BRIEF.md
 CLAUDE.md
+src/lib/ipc-contract.json
+src-tauri/icons
+about.hbs

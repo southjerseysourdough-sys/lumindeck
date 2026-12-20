@@ -1,0 +1,38 @@
+import { Channel, invoke } from '@tauri-apps/api/core';
+import type { AppInfo, EngineEvent, LoadedTrack } from './types';
+
+/** Typed wrappers for the Rust commands in `src-tauri/src/commands.rs`. */
+export const engine = {
+  appInfo: () => invoke<AppInfo>('app_info'),
+  loadTrack: (deck: number, path: string) => invoke<LoadedTrack>('load_track_cmd', { deck, path }),
+  unloadTrack: (deck: number) => invoke<null>('unload_track', { deck }),
+  play: (deck: number) => invoke<null>('play', { deck }),
+  pause: (deck: number) => invoke<null>('pause', { deck }),
+  seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
+  resetStats: () => invoke<null>('reset_stats'),
+  subscribe: (onEvent: (event: EngineEvent) => void) => {
+    const channel = new Channel<EngineEvent>();
+    channel.onmessage = onEvent;
+    return invoke<null>('subscribe_engine', { channel });
+  },
+};
+
+/** Extensions the decoder handles, for the file picker. */
+export const AUDIO_EXTENSIONS = [
+  'mp3',
+  'wav',
+  'aif',
+  'aiff',
+  'flac',
+  'm4a',
+  'aac',
+  'mp4',
+  'ogg',
+  'oga',
+];
+
+export function errorMessage(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  return 'Something went wrong';
+}

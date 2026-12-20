@@ -1,0 +1,83 @@
+# Lumindeck design system (v0)
+
+Phase 1 baseline so the first screens use real tokens. The full pass, with motion and the splash
+and onboarding work, is phase 8. Visuals are original: layout ideas may follow common DJ software
+conventions (decks either side, mixer in the middle, library below), but no branding, layouts or
+assets are copied. Refero is not connected in this environment, so this is written from first
+principles for a dim booth.
+
+## Principles
+
+1. **Light in a dark room.** Deep warm near-black surfaces, one luminous warm accent.
+2. **Glow means something.** Glow only on: playing state, playheads, meters, focus rings.
+   Never decorative.
+3. **Readable at arm's length in the dark.** High contrast text, large tabular numbers for time,
+   BPM and key.
+4. **Big targets.** Every control hit area is at least 36 px; transport controls 56 px.
+5. **The performance screen is quiet.** No decorative effects or WebGL there; the GPU budget goes
+   to waveforms.
+
+## Colour tokens
+
+Defined in `src/index.css` as CSS variables and mapped to Tailwind and shadcn names.
+
+| Token            | Value     | Use                                  |
+| ---------------- | --------- | ------------------------------------ |
+| `--bg`           | `#0c0b0a` | App background                       |
+| `--surface-1`    | `#141210` | Panels (decks, mixer)                |
+| `--surface-2`    | `#1c1915` | Raised controls, inputs              |
+| `--surface-3`    | `#26221d` | Hover, pressed                       |
+| `--line`         | `#2e2924` | Hairlines, panel borders             |
+| `--line-strong`  | `#423a32` | Control outlines                     |
+| `--fg`           | `#f4ede4` | Primary text (17:1 on `--bg`)        |
+| `--fg-muted`     | `#b0a597` | Secondary text (8:1)                 |
+| `--fg-subtle`    | `#7d7368` | Tertiary labels, 12 px+ only (4.5:1) |
+| `--lumen`        | `#ffb347` | Brand accent, deck A, playing state  |
+| `--lumen-bright` | `#ffd38a` | Accent highlights, playhead core     |
+| `--lumen-deep`   | `#ff8a3d` | Accent gradients, pressed accent     |
+| `--deck-b`       | `#5cc8ff` | Deck B identity (phase 2)            |
+| `--ok`           | `#6fdc8c` | Healthy status                       |
+| `--warn`         | `#ffcc4d` | Attention                            |
+| `--danger`       | `#ff6464` | Errors, dropouts, clipping           |
+
+Glow: `0 0 0 1px color-mix(in oklab, var(--lumen) 60%, transparent), 0 0 18px
+color-mix(in oklab, var(--lumen) 35%, transparent)`, exposed as the `shadow-glow` utility.
+
+## Type
+
+System fonts only (no font files to license or ship): Segoe UI Variable / Segoe UI on Windows,
+SF Pro on macOS. Numbers that change while playing use `tabular-nums`; time readouts use the
+monospace stack (Cascadia Mono / SF Mono).
+
+| Step        | Size / line height | Use                 |
+| ----------- | ------------------ | ------------------- |
+| `text-2xs`  | 11 / 14            | Dense labels, units |
+| `text-xs`   | 12 / 16            | Labels, captions    |
+| `text-sm`   | 13 / 18            | Default UI text     |
+| `text-base` | 15 / 22            | Track titles        |
+| `text-lg`   | 18 / 24            | Panel headings      |
+| `text-2xl`  | 24 / 30            | Secondary readouts  |
+| `text-4xl`  | 36 / 40            | Time readouts       |
+
+Labels are uppercase with `tracking-wider` only at 11 to 12 px.
+
+## Spacing and shape
+
+- 4 px grid. Panel padding 16 px, gaps 12 px, dense groups 8 px.
+- Radius: 6 px controls, 10 px panels, full for pills and round transport buttons.
+- Borders are 1 px `--line`; raised controls add a 1 px top highlight instead of shadows.
+
+## Components
+
+- Standard controls come from shadcn/ui (Radix), themed only through the tokens above.
+- Transport buttons: 56 px round, `--surface-2` at rest; when active (playing), filled
+  `--lumen` with dark text and the glow.
+- Status pills: 24 px tall, `--surface-2`, coloured dot for state.
+- Every control has a visible focus ring (`--lumen`, 2 px, offset 2 px) and an accessible name.
+
+## Motion
+
+- UI state changes: 120 ms ease-out (colour, opacity). Panels: 180 ms.
+- Nothing that represents audio animates with CSS or Anime.js; audio-synced visuals are drawn
+  with `requestAnimationFrame` from interpolated engine time.
+- `prefers-reduced-motion`: disable non-essential transitions.
