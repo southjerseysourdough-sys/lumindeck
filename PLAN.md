@@ -3,25 +3,26 @@
 Living document. Updated at the end of every phase and whenever a decision changes. The spec is
 [BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-20 (pre phase 1; J0SHstudio decision added).
+Last updated: 2026-12-20 (phase 1 built; see 4.1 for what changed from this plan).
 
 ---
 
 ## 1. Environment (checked 2026-12-20)
 
-| Tool             | Found                                                    | Status                                           |
-| ---------------- | -------------------------------------------------------- | ------------------------------------------------ |
-| Rust             | rustup with stable 1.100.1 in `%USERPROFILE%\.cargo\bin` | **Action needed, see below**                     |
-| Old Rust MSI     | 1.94.1 in `C:\Program Files\Rust stable MSVC 1.94`       | Shadows rustup on PATH                           |
-| rustfmt / clippy | Present (1.94 MSI); check under rustup after fix         | OK                                               |
-| Node / npm       | 24.22.1 LTS / 11.19.1                                    | OK                                               |
-| Git              | 2.53.0.windows.2, user.name and user.email set           | OK                                               |
-| GitHub CLI       | 2.90.0, logged in as `southjerseysourdough-sys`          | OK (confirm account, see 9)                      |
-| MSVC Build Tools | VS Build Tools 2022 17.14, MSVC 14.44                    | OK                                               |
-| Windows SDK      | 10.0.26100.0                                             | OK                                               |
-| WebView2         | 159.0.4402.72                                            | OK                                               |
-| cargo-about      | Not installed                                            | Install in phase 1 (`cargo install cargo-about`) |
-| lefthook         | 2.3.3 as an npm devDependency, hook installed            | OK                                               |
+| Tool             | Found                                                    | Status                       |
+| ---------------- | -------------------------------------------------------- | ---------------------------- |
+| Rust             | rustup with stable 1.100.1 in `%USERPROFILE%\.cargo\bin` | **Action needed, see below** |
+| Old Rust MSI     | 1.94.1 in `C:\Program Files\Rust stable MSVC 1.94`       | Shadows rustup on PATH       |
+| rustfmt / clippy | Present (1.94 MSI); check under rustup after fix         | OK                           |
+| Node / npm       | 24.22.1 LTS / 11.19.1                                    | OK                           |
+| Git              | 2.53.0.windows.2, user.name and user.email set           | OK                           |
+| GitHub CLI       | 2.90.0, logged in as `southjerseysourdough-sys`          | OK (confirm account, see 9)  |
+| MSVC Build Tools | VS Build Tools 2022 17.14, MSVC 14.44                    | OK                           |
+| Windows SDK      | 10.0.26100.0                                             | OK                           |
+| WebView2         | 159.0.4402.72                                            | OK                           |
+| cargo-about      | 0.9.3 (`cargo install cargo-about --features cli`)       | OK                           |
+| cargo-deny       | 0.22.3                                                   | OK                           |
+| lefthook         | 2.3.3 as an npm devDependency, hook installed            | OK                           |
 
 **Rust PATH problem.** The machine PATH lists the old MSI Rust (1.94.1) before the user PATH entry
 for `%USERPROFILE%\.cargo\bin`, so `rustc --version` still prints 1.94.1 even though rustup has
@@ -59,14 +60,18 @@ and CI toolchains match; it only takes effect through rustup.
                                               MIDI thread: midir input → same command queue
 ```
 
-- **Audio thread** owns all engine state outright. It only reads commands from one queue and writes
-  events to another. No allocation, locks, I/O, logging or `unwrap`. Enforced in debug and test
-  builds with `assert_no_alloc` wrapped around the callback.
+- **Audio thread** owns all engine state outright. It reads commands from one rtrb queue and
+  publishes deck state through a per-deck seqlock (`DeckState`, fixed size, never blocks the
+  writer) and atomic counters (`EngineCounters`). No allocation, locks, I/O, logging or `unwrap`. Enforced in debug and test
+  builds with `assert_no_alloc` wrapped around the callback (Cargo feature `alloc-guard`; the
+  crate compiles itself out of release builds, so the check is debug only).
 - **Track memory.** A loaded track is decoded on a worker into a preallocated, chunked `f32`
   stereo buffer at the engine sample rate (rubato resamples). Chunks are published as they fill, so
   playback starts before decoding finishes. The buffer handle is an `Arc` sent to the audio thread
-  through the command queue; when a track is unloaded the audio thread sends the `Arc` back on the
-  event queue so the drop (deallocation) happens on the publisher thread, never on the audio thread.
+  through the command queue; when a track is unloaded the audio thread sends the `Arc` back on a
+  garbage queue so the drop (deallocation) happens on the `lumindeck-gc` thread, never on the
+  audio thread. Commands that could retire a track are only applied while the garbage queue has
+  room, so the audio thread never has to drop one itself.
 - **Why full decode into RAM:** scratching, reverse, backspin and loop roll need instant random
   access in both directions. Streaming decode cannot seek backward fast enough. Cost is about
   23 MB per stereo minute at 48 kHz (`f32`); see risk R4.
@@ -100,12 +105,24 @@ and the stress test can run them without a window.
 
 ### 2.3 Type sharing
 
-`tauri-specta` (MIT) generates TypeScript types and typed command wrappers from the Rust command
-signatures, so the IPC surface cannot drift. Generated file is committed and CI checks it is fresh.
+**Changed in phase 1.** `tauri-specta` only supports Tauri 2 in release candidates
+(2.0.0-rc.x), which we do not ship on. Instead, a Rust test in `src-tauri/src/ipc.rs` serializes a
+sample of every IPC type to `src/lib/ipc-contract.json` and fails if the committed file differs;
+`src/lib/engine/ipc-contract.test.ts` checks that file against the hand-written TypeScript types
+with `satisfies`, so a field added or renamed on either side fails a test. Regenerate with
+`UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck`. Revisit tauri-specta when it reaches a stable
+release for Tauri 2.
+
+**App name** lives in one place: `productName` in `src-tauri/tauri.conf.json`. Rust sets the window
+title from `package_info().name`; the frontend reads it through the `app_info` command. Bundle
+identifier: `com.lumindae.lumindeck`.
 
 ### 2.4 Audio output
 
 - cpal with WASAPI on Windows (shared by default, exclusive selectable) and CoreAudio on macOS.
+- **Measured in phase 1:** WASAPI shared mode ignores the requested buffer and uses the device
+  period (960 frames at 96 kHz, about 31 ms reported output latency on the dev machine). Low
+  buffers on Windows need exclusive mode, which is phase 2 work.
 - Buffer 128 or 256 frames at 44.1 or 48 kHz, user adjustable. Measured output latency
   (buffer plus the device latency cpal reports) is shown in Settings.
 - Headphone cue: if the device has 4 or more outputs, master goes to 1/2 and cue to 3/4. On a
@@ -168,7 +185,7 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | tauri-plugin-dialog          | 2.9.0             | MIT OR Apache-2.0                      | 2026-11           | File and folder pickers                                | 1     |
 | tauri-plugin-log             | 2.10.2            | MIT OR Apache-2.0                      | 2026-11           | Non real time logging                                  | 1     |
 | tauri-plugin-updater         | 2.14.1            | MIT OR Apache-2.0                      | 2026-10           | Updater (disabled until signing key)                   | 9     |
-| specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                    | 2026-12           | TS bindings for commands                               | 1     |
+| specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                    | 2026-12           | **Not used** (Tauri 2 support is RC only, see 2.3)     | -     |
 | cpal                         | 0.18.2            | Apache-2.0                             | 2026-08           | Audio output, devices                                  | 1     |
 | asio-sys (via cpal)          | 0.4.0             | Apache-2.0                             | 2026-08           | Optional ASIO feature                                  | 2     |
 | symphonia                    | 0.6.1             | MPL-2.0                                | 2026-08           | Decode MP3, WAV, AIFF, FLAC, AAC/M4A, OGG              | 1     |
@@ -199,6 +216,12 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | flacenc                      | 0.5.1             | Apache-2.0                             | 2025-12           | FLAC recording export                                  | 6     |
 | midir                        | 0.11.2            | MIT                                    | 2026-11           | MIDI controllers                                       | 7     |
 | cargo-about (tool)           | 0.9.3             | MIT OR Apache-2.0                      | 2026-10           | THIRD_PARTY_LICENSES.md                                | 1     |
+| cargo-deny (tool, CI)        | 0.22.3            | MIT OR Apache-2.0                      | 2026              | License, advisory and source checks                    | 1     |
+
+**Added in phase 1:** tauri, tauri-build, tauri-plugin-dialog, cpal, symphonia, rubato, rtrb,
+assert_no_alloc (dev and `alloc-guard` feature only), thiserror, serde, serde_json, hound.
+**Deferred** because phase 1 did not need them: tauri-plugin-log, tracing, atomic_float, anyhow,
+crossbeam-channel. Each is added in the phase that first uses it.
 
 Considered and not chosen: `ringbuf` (fine, but rtrb is simpler for SPSC), `triple_buffer` (MPL,
 not needed with snapshot queues), `basedrop` (low activity; our return-the-Arc pattern covers it),
@@ -229,6 +252,13 @@ license), `bpm-key` (too young).
 | prettier                                                                                                                       | 3.10.3                  | MIT               | 2026-12           | Format                                 |
 | lefthook                                                                                                                       | 2.3.3                   | MIT               | 2026-12           | Pre-commit hook                        |
 | generate-license-file                                                                                                          | 4.2.5                   | ISC               | 2026-08           | npm side of THIRD_PARTY_LICENSES.md    |
+| @tauri-apps/plugin-dialog                                                                                                      | 2.9.0                   | MIT OR Apache-2.0 | 2026-11           | File picker (phase 1)                  |
+
+**npm overrides (phase 1):** `generate-license-file` pulls old `tar`, `glob` and `minimatch`
+versions with known advisories (1 high, 4 moderate, dev only). `package.json` overrides them to
+tar 8.1.10, glob 15.0.9 and minimatch 11.0.19; `npm audit` is clean and the tool still works.
+The shadcn CLI tried to add `next-themes` and an unrelated npm package named `cn`; both were
+removed (toasts use a fixed dark theme, `cn` lives in `src/lib/utils.ts`).
 
 ### 3.3 Unusual terms and rejected code
 
@@ -242,6 +272,11 @@ license), `bpm-key` (too young).
 | Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE. See 2.6.                                                                                                                                                                                                                                                                                                                   |
 | JUCE                                                                         | AGPLv3 (or paid commercial)                                                                                                | **No.**                                                                                                                                                                                                                                                                                                                                           |
 | Rubber Band, Mixxx, aubio, Essentia, libKeyFinder (incl. `libkeyfinder-sys`) | GPL family                                                                                                                 | **No.** Reading for ideas only, never copying.                                                                                                                                                                                                                                                                                                    |
+
+**Phase 1 allowlist status:** `deny.toml` allows the original list plus `BSD-1-Clause`
+(assert_no_alloc) and `Unicode-3.0` (ICU and unicode-ident, required by Tauri). Unicode-3.0 is in
+use **pending your approval** (question 3 in section 6). BSL-1.0, CDLA-Permissive-2.0 and 0BSD were
+not needed by the phase 1 tree and are not allowed.
 
 License enforcement: `cargo-deny` with an explicit allowlist runs in CI from phase 1, and the npm
 side is checked with `generate-license-file` output review. Any new license string fails CI.
@@ -275,6 +310,22 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
 9. Dropout proof: a headless test that runs the engine render loop for 10 minutes of audio at a
    256 frame buffer with timing assertions, plus a manual 30 minute playback run with the
    underrun counter at zero recorded in CHANGELOG.
+
+### 4.1 Phase 1 as built (differences from the plan above)
+
+- Type sharing uses a checked JSON contract instead of tauri-specta (2.3). App name source is
+  `productName`, not a `consts.rs` constant.
+- `crates/dsp` is not created yet; phase 1 has no DSP beyond gain ramps and interpolation, which
+  live in the engine. It arrives with the EQ in phase 2.
+- The headless dropout test (`crates/engine/tests/deadline.rs`) renders 10 minutes of two playing
+  decks in 256-frame blocks: average 3.3 µs per block against a 5.33 ms deadline, worst 40.5 µs,
+  0 missed (release build, dev machine). `crates/engine/tests/realtime.rs` proves the callback and
+  every command are allocation free (debug build).
+- Device soak: `cargo run --release -p lumindeck-engine --example soak -- 30`. Results are in
+  CHANGELOG.md. The engine counts overruns, late callbacks (jitter), the worst gap between
+  callbacks, driver xruns and stream errors; it judges a dropout likely only if a gap exceeds the
+  audio queued in the device (`EngineStats::healthy`, mirrored in the UI).
+- CI cannot run until the GitHub repo exists, so v0.1.0 is not merged or tagged yet.
 
 ### Phase 2: Two decks and mixer (`phase-2-mixer`, v0.2.0)
 
@@ -347,7 +398,7 @@ notes, updater configured but disabled until a signing key exists, README.
 | R7  | AAC/M4A patents (not a code license issue)                                | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
 | R8  | macOS buildability drifts while developing on Windows                     | macOS job in CI from phase 1; no Windows-only APIs outside cfg-gated audio host code.                                                                                                                                          |
 | R9  | Clock drift if cue goes to a second device                                | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
-| R10 | Transitive licenses outside the allowlist                                 | cargo-deny in CI from day one; decision needed on Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0, 0BSD, CC0.                                                                                                                        |
+| R10 | Transitive licenses outside the allowlist                                 | cargo-deny in CI from day one. Unicode-3.0 allowed pending approval (Tauri needs it); CC0 (notify) still open.                                                                                                                 |
 
 ---
 
@@ -356,8 +407,8 @@ notes, updater configured but disabled until a signing key exists, README.
 1. Uninstall the old Rust 1.94 MSI (admin) so rustup's 1.100.1 is used. See section 1.
 2. GitHub: gh is logged in as `southjerseysourdough-sys`. Create the private `lumindeck` repo
    under that account and push main plus tags? (Not done; needs your yes.)
-3. OK to allow CC0-1.0 (`notify`) and the transitive permissive licenses Unicode-3.0, BSL-1.0,
-   CDLA-Permissive-2.0 and 0BSD?
+3. OK to keep Unicode-3.0 on the allowlist (Tauri cannot build without it; it is already in
+   `deny.toml`, marked pending)? And OK to allow CC0-1.0 for `notify` in phase 5?
 4. React Bits (MIT + Commons Clause): allow for splash and idle effects, or skip it?
 5. Note: the parent folder is itself a git repository and sees `Lumindeck/` as untracked.
    Lumindeck now has its own repo; you may want to add `Lumindeck/` to that parent repo's

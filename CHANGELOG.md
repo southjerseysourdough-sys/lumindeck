@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to Lumindeck. Format follows [Keep a Changelog](https://keepachangelog.com/);
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - unreleased (on `phase-1-foundation`, waiting for CI)
+
+### Added
+
+- Real-time engine: cpal output, lock-free command queue, chunked track buffer that plays while
+  decoding, symphonia decode with rubato resampling, click-free gain ramps, cubic interpolation,
+  track memory freed off the audio thread.
+- One deck with load (dialog or drag and drop), eject, play/pause, return to start and seek, with
+  a position readout interpolated from engine time.
+- Engine status dot and stats panel: load, overruns, late callbacks, worst callback gap, driver
+  xruns, stream errors, buffer, latency.
+- Fixture generator for test audio (tones, click tracks at 90/120/128/174 BPM, chord
+  progressions in known keys).
+- CI workflow for Windows and macOS with cargo-deny license checks; THIRD_PARTY_LICENSES.md.
+- DESIGN.md v0 tokens.
+
+### Dropout proof
+
+- Headless deadline test, 10 minutes of two playing decks in 256-frame blocks (release build):
+  average 3.3 µs per block against a 5.33 ms deadline, worst 40.5 µs, 0 missed.
+- Allocation test: the callback and every engine command run allocation free (debug build).
+- Device soak, WASAPI shared, SteelSeries Sonar, 96 kHz, 960-frame device buffer, ~31 ms latency:
+  - First 10-minute run (heavy compiles running at the same time): 0 overruns, 0 xruns,
+    0 errors, 3 late callbacks. Worst gap was not measured yet.
+  - Clean run after adding the worst-gap stat: first 280 s showed 0 overruns, 0 late, 0 xruns,
+    0 errors, worst gap 11.9 ms against 31 ms queued. **The full 30-minute run still has to be
+    completed and recorded here before tagging.**
