@@ -1,0 +1,343 @@
+# Lumindeck: Plan
+
+Living document. Updated at the end of every phase and whenever a decision changes. The spec is
+[BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
+
+Last updated: 2026-12-20 (pre phase 1).
+
+---
+
+## 1. Environment (checked 2026-12-20)
+
+| Tool             | Found                                                    | Status                                           |
+| ---------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| Rust             | rustup with stable 1.100.1 in `%USERPROFILE%\.cargo\bin` | **Action needed, see below**                     |
+| Old Rust MSI     | 1.94.1 in `C:\Program Files\Rust stable MSVC 1.94`       | Shadows rustup on PATH                           |
+| rustfmt / clippy | Present (1.94 MSI); check under rustup after fix         | OK                                               |
+| Node / npm       | 24.22.1 LTS / 11.19.1                                    | OK                                               |
+| Git              | 2.53.0.windows.2, user.name and user.email set           | OK                                               |
+| GitHub CLI       | 2.90.0, logged in as `southjerseysourdough-sys`          | OK (confirm account, see 9)                      |
+| MSVC Build Tools | VS Build Tools 2022 17.14, MSVC 14.44                    | OK                                               |
+| Windows SDK      | 10.0.26100.0                                             | OK                                               |
+| WebView2         | 159.0.4402.72                                            | OK                                               |
+| cargo-about      | Not installed                                            | Install in phase 1 (`cargo install cargo-about`) |
+| lefthook         | 2.3.3 as an npm devDependency, hook installed            | OK                                               |
+
+**Rust PATH problem.** The machine PATH lists the old MSI Rust (1.94.1) before the user PATH entry
+for `%USERPROFILE%\.cargo\bin`, so `rustc --version` still prints 1.94.1 even though rustup has
+1.100.1. Fix (needs admin): uninstall "Rust 1.94 (MSVC 64-bit)" from Settings > Apps, or run
+`winget uninstall Rustlang.Rust.MSVC` in an elevated terminal, then open a new terminal and confirm
+`rustc --version` prints 1.100.1. My own attempt failed with MSI error 1603 (no elevation).
+A `rust-toolchain.toml` pinning `stable` with `rustfmt` and `clippy` is added in phase 1 so local
+and CI toolchains match; it only takes effect through rustup.
+
+---
+
+## 2. Architecture
+
+### 2.1 Process and thread model
+
+```
+ React webview (UI only)                      Rust process (Tauri 2)
+ ─────────────────────────                    ─────────────────────────────────────────────
+ Zustand stores  ──invoke(cmd)──────────────► Tauri command handlers (control thread)
+                                                 │  validate, then push EngineCommand
+                                                 ▼
+                                              rtrb SPSC queue (fixed capacity, preallocated)
+                                                 │
+                                                 ▼
+                                              Audio callback thread (cpal)
+                                                 decks → mixer → FX → master/cue buses
+                                                 │  push EngineEvent / state snapshot
+                                                 ▼
+                                              rtrb SPSC queue
+                                                 │
+ rAF renderer  ◄──Channel<DeckState> ~60 Hz──── Publisher thread (coalesces, timestamps)
+ (interpolates position from                     │
+  position + rate + timestamp)                Worker pool (rayon): decode, resample, analysis
+                                              Library thread: SQLite, folder watcher
+                                              MIDI thread: midir input → same command queue
+```
+
+- **Audio thread** owns all engine state outright. It only reads commands from one queue and writes
+  events to another. No allocation, locks, I/O, logging or `unwrap`. Enforced in debug and test
+  builds with `assert_no_alloc` wrapped around the callback.
+- **Track memory.** A loaded track is decoded on a worker into a preallocated, chunked `f32`
+  stereo buffer at the engine sample rate (rubato resamples). Chunks are published as they fill, so
+  playback starts before decoding finishes. The buffer handle is an `Arc` sent to the audio thread
+  through the command queue; when a track is unloaded the audio thread sends the `Arc` back on the
+  event queue so the drop (deallocation) happens on the publisher thread, never on the audio thread.
+- **Why full decode into RAM:** scratching, reverse, backspin and loop roll need instant random
+  access in both directions. Streaming decode cannot seek backward fast enough. Cost is about
+  23 MB per stereo minute at 48 kHz (`f32`); see risk R4.
+- **Engine to UI:** a Tauri 2 `ipc::Channel` per subscription carries compact deck state
+  (position in frames, playback rate, engine timestamp, levels) at about 60 Hz. The UI keeps a
+  clock offset between engine time and `performance.now()` and extrapolates position every frame.
+  Events are coalesced: only the latest snapshot per deck is sent.
+- **Waveform data:** analysis produces a small per-track summary (peak and band energy per
+  ~5 ms bin, `u8`), sent once as a binary payload and cached in SQLite. This is display data,
+  not audio samples, which keeps the "webview never touches audio" rule.
+- **TrackSource abstraction:** `trait TrackSource { list, metadata, open_stream }` in the library
+  crate. Phase 5 ships `LocalFileSource`. A future licensed streaming source implements the same
+  trait; nothing above the library layer knows where audio comes from.
+
+### 2.2 Repository layout (Cargo workspace plus one npm package)
+
+```
+/                     package.json, Vite, ESLint, Prettier, lefthook (frontend root)
+src/                  React app (components, stores, renderers, ipc bindings)
+src-tauri/            Tauri shell crate: commands, events, app setup. Thin.
+crates/engine/        Real time engine: decks, mixer, routing, transport. No Tauri dependency.
+crates/dsp/           Pure DSP: EQ, filters, crossfader curves, FX, limiter. No I/O. Heavily tested.
+crates/analysis/      BPM, beat grid, key, waveform summary, loudness.
+crates/library/       SQLite schema and migrations, TrackSource, tag reading, folder watcher.
+crates/midi/          midir input, MIDI learn, mapping profiles.
+tools/fixtures/       Fixture generator binary (sine tones, click tracks, chords) → fixtures/audio/
+```
+
+Keeping `engine`, `dsp` and `analysis` free of Tauri means `cargo test` exercises them headless,
+and the stress test can run them without a window.
+
+### 2.3 Type sharing
+
+`tauri-specta` (MIT) generates TypeScript types and typed command wrappers from the Rust command
+signatures, so the IPC surface cannot drift. Generated file is committed and CI checks it is fresh.
+
+### 2.4 Audio output
+
+- cpal with WASAPI on Windows (shared by default, exclusive selectable) and CoreAudio on macOS.
+- Buffer 128 or 256 frames at 44.1 or 48 kHz, user adjustable. Measured output latency
+  (buffer plus the device latency cpal reports) is shown in Settings.
+- Headphone cue: if the device has 4 or more outputs, master goes to 1/2 and cue to 3/4. On a
+  stereo-only device, split mono mode (master mono left, cue mono right). A second separate device
+  for cue is phase 2 stretch work, because two clocks need drift correction (rubato).
+- ASIO: optional Cargo feature `asio` through cpal's ASIO host. Not in default or CI builds.
+  See 4.3 for license terms and setup.
+
+### 2.5 Decisions made (with reasons)
+
+| Decision                | Choice                                                                                                         | Why                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Command queue           | `rtrb`                                                                                                         | Wait-free SPSC, used by cpal examples, simpler API than ringbuf for our one-producer one-consumer queues.                                              |
+| SQLite access           | `rusqlite` (bundled) + `refinery` migrations                                                                   | Library queries and the analysis cache live in Rust anyway; tauri-plugin-sql would push SQL into the webview.                                          |
+| BPM, grid, key          | Evaluate `stratum-dsp` in phase 3 against our fixtures; write our own if it misses accuracy targets            | MIT/Apache, built for DJ software, actively maintained. Our own design (onset envelope + tempogram, chromagram + Krumhansl/Temperley) is the fallback. |
+| Time stretch / key lock | `signalsmith-stretch`                                                                                          | MIT, good quality at DJ ratios. Rubber Band is GPL and banned.                                                                                         |
+| EQ and filters          | Own biquads in `crates/dsp` (RBJ cookbook) using `biquad` crate for coefficients                               | Tiny, testable, allocation free. fundsp kept for FX prototyping only if needed.                                                                        |
+| FLAC export             | `flacenc` (Apache-2.0) on a worker thread; WAV via `hound`                                                     | Both permissive. Encoding never runs on the audio thread.                                                                                              |
+| Frontend tests          | Vitest + Testing Library + jsdom                                                                               | All MIT, fast, Vite native.                                                                                                                            |
+| Waveform rendering      | Canvas 2D first, WebGL2 for the scrolling waveform if profiling demands it                                     | Lowest complexity first. PixiJS only if WebGL2 hand code becomes unwieldy.                                                                             |
+| TypeScript              | Pinned to 6.0.3                                                                                                | TypeScript 7 is latest, but typescript-eslint 8.76 supports `<6.1`. Revisit when typescript-eslint supports 7.                                         |
+| Pre-commit hook         | lefthook (MIT)                                                                                                 | One binary, no husky + lint-staged pair, runs rustfmt too.                                                                                             |
+| npm license report      | `generate-license-file` (ISC)                                                                                  | Produces a single combined file, fits THIRD_PARTY_LICENSES.md.                                                                                         |
+| Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                           |
+| Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                 |
+
+---
+
+## 3. Dependencies
+
+License and maintenance checked on crates.io / npm on 2026-12-20. "Updated" is the last publish.
+Versions are the latest at time of check and will be pinned in Cargo.toml / package.json when added.
+
+### 3.1 Rust
+
+| Crate                        | Version           | License                                | Updated           | Use                                                    | Phase |
+| ---------------------------- | ----------------- | -------------------------------------- | ----------------- | ------------------------------------------------------ | ----- |
+| tauri / tauri-build          | 2.13.1 / 2.8.1    | MIT OR Apache-2.0                      | 2026-12           | App shell                                              | 1     |
+| tauri-plugin-dialog          | 2.9.0             | MIT OR Apache-2.0                      | 2026-11           | File and folder pickers                                | 1     |
+| tauri-plugin-log             | 2.10.2            | MIT OR Apache-2.0                      | 2026-11           | Non real time logging                                  | 1     |
+| tauri-plugin-updater         | 2.14.1            | MIT OR Apache-2.0                      | 2026-10           | Updater (disabled until signing key)                   | 9     |
+| specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                    | 2026-12           | TS bindings for commands                               | 1     |
+| cpal                         | 0.18.2            | Apache-2.0                             | 2026-08           | Audio output, devices                                  | 1     |
+| asio-sys (via cpal)          | 0.4.0             | Apache-2.0                             | 2026-08           | Optional ASIO feature                                  | 2     |
+| symphonia                    | 0.6.1             | MPL-2.0                                | 2026-08           | Decode MP3, WAV, AIFF, FLAC, AAC/M4A, OGG              | 1     |
+| rubato                       | 5.1.1             | MIT OR Apache-2.0                      | 2026-12           | Resampling                                             | 1     |
+| rtrb                         | 0.4.1             | MIT OR Apache-2.0                      | 2026-10           | Lock free SPSC queues                                  | 1     |
+| assert_no_alloc              | 1.1.2             | BSD-1-Clause                           | 2021-08           | Debug/test allocation guard on audio thread (dev only) | 1     |
+| atomic_float                 | 1.1.0             | MIT (chosen from MIT/Apache/Unlicense) | 2024-08           | Atomic meters/params                                   | 1     |
+| thiserror / anyhow           | 2.0.21 / 1.0.105  | MIT OR Apache-2.0                      | 2026              | Errors (anyhow outside engine only)                    | 1     |
+| serde / serde_json           | 1.0.230 / 1.0.157 | MIT OR Apache-2.0                      | 2026-12           | Serialization                                          | 1     |
+| tracing / tracing-subscriber | 0.1.45 / 0.3.24   | MIT                                    | 2026-12           | Logging (never on audio thread)                        | 1     |
+| crossbeam-channel            | 0.5.17            | MIT OR Apache-2.0                      | 2026-09           | Non real time thread messaging                         | 1     |
+| hound                        | 3.5.1             | Apache-2.0                             | 2023-09           | WAV write (fixtures, recording)                        | 1     |
+| signalsmith-stretch          | 0.1.3             | MIT (wraps MIT C++)                    | 2025-09           | Key lock time stretch                                  | 2     |
+| biquad                       | 0.6.0             | MIT OR Apache-2.0                      | 2026-03           | Filter coefficients                                    | 2     |
+| realfft / rustfft            | 3.5.1 / 6.4.1     | MIT / MIT OR Apache-2.0                | 2026-10 / 2025-09 | FFT for analysis                                       | 3     |
+| stratum-dsp                  | 2.2.0             | MIT OR Apache-2.0                      | 2026-12           | BPM, key, grid (candidate)                             | 3     |
+| ebur128                      | 0.1.11            | MIT                                    | 2026-10           | Loudness (LUFS)                                        | 3     |
+| rusqlite (bundled)           | 0.44.0            | MIT                                    | 2026-12           | Library, analysis cache                                | 3     |
+| refinery                     | 0.10.0            | MIT                                    | 2026-10           | SQLite migrations                                      | 3     |
+| lofty                        | 0.26.0            | MIT OR Apache-2.0                      | 2026-12           | Tags and artwork                                       | 5     |
+| notify                       | 9.0.1             | **CC0-1.0**                            | 2026-12           | Folder watching                                        | 5     |
+| notify-debouncer-full        | 0.8.0             | MIT OR Apache-2.0                      | 2026-11           | Debounced watch events                                 | 5     |
+| walkdir                      | 3.1.1             | MIT (chosen from Unlicense/MIT)        | 2026-12           | Folder scan                                            | 5     |
+| rayon                        | 1.12.0            | MIT OR Apache-2.0                      | 2026-04           | Parallel analysis                                      | 5     |
+| uuid                         | 1.29.3            | MIT OR Apache-2.0                      | 2026-11           | Track/crate IDs                                        | 5     |
+| directories                  | 6.0.0             | MIT OR Apache-2.0                      | 2025-01           | App data paths                                         | 5     |
+| image                        | 0.25.10           | MIT OR Apache-2.0                      | 2026-03           | Artwork thumbnails                                     | 5     |
+| flacenc                      | 0.5.1             | Apache-2.0                             | 2025-12           | FLAC recording export                                  | 6     |
+| midir                        | 0.11.2            | MIT                                    | 2026-11           | MIDI controllers                                       | 7     |
+| cargo-about (tool)           | 0.9.3             | MIT OR Apache-2.0                      | 2026-10           | THIRD_PARTY_LICENSES.md                                | 1     |
+
+Considered and not chosen: `ringbuf` (fine, but rtrb is simpler for SPSC), `triple_buffer` (MPL,
+not needed with snapshot queues), `basedrop` (low activity; our return-the-Arc pattern covers it),
+`fundsp` (kept in reserve for FX), `beat-this` (MIT, ML beat tracker; revisit in phase 3 only if
+stratum-dsp and our own tracker both miss targets, and only after checking the model weights
+license), `bpm-key` (too young).
+
+### 3.2 npm
+
+| Package                                                                                                                        | Version                 | License           | Updated           | Use                                    |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ----------------- | ----------------- | -------------------------------------- |
+| react / react-dom                                                                                                              | 19.3.1                  | MIT               | 2026-12           | UI                                     |
+| vite / @vitejs/plugin-react                                                                                                    | 8.4.4 / 6.3.1           | MIT               | 2026-12           | Build                                  |
+| typescript                                                                                                                     | 6.0.3 (pinned)          | Apache-2.0        | 2026              | Types                                  |
+| tailwindcss / @tailwindcss/vite                                                                                                | 4.3.5                   | MIT               | 2026-12           | Styling                                |
+| shadcn (CLI)                                                                                                                   | 4.24.1                  | MIT               | 2026-12           | Component generator                    |
+| radix-ui                                                                                                                       | 1.9.1                   | MIT               | 2026-12           | Primitives behind shadcn/ui            |
+| class-variance-authority                                                                                                       | 0.7.1                   | Apache-2.0        | 2024-11           | shadcn variants                        |
+| clsx / tailwind-merge                                                                                                          | 2.1.1 / 3.7.3           | MIT               | 2026              | Class helpers                          |
+| cmdk / sonner                                                                                                                  | 1.1.1 / 2.0.8           | MIT               | 2025-08 / 2026-08 | Command palette, toasts                |
+| zustand                                                                                                                        | 5.1.0                   | MIT               | 2026-11           | UI state                               |
+| lucide-react                                                                                                                   | 1.94.0                  | ISC               | 2026-12           | Icons                                  |
+| animejs                                                                                                                        | 5.1.0                   | MIT               | 2026-12           | UI motion (never audio synced)         |
+| @tauri-apps/api / @tauri-apps/cli                                                                                              | 2.13.0 / 2.13.1         | MIT OR Apache-2.0 | 2026-12           | Tauri bridge, CLI                      |
+| pixi.js                                                                                                                        | 8.24.0                  | MIT               | 2026-12           | Only if WebGL2 hand code is not enough |
+| vitest / @testing-library/react / jsdom                                                                                        | 5.1.2 / 16.3.3 / 31.3.0 | MIT               | 2026              | Tests                                  |
+| eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, eslint-config-prettier, globals | see package.json        | MIT               | 2026              | Lint                                   |
+| prettier                                                                                                                       | 3.10.3                  | MIT               | 2026-12           | Format                                 |
+| lefthook                                                                                                                       | 2.3.3                   | MIT               | 2026-12           | Pre-commit hook                        |
+| generate-license-file                                                                                                          | 4.2.5                   | ISC               | 2026-08           | npm side of THIRD_PARTY_LICENSES.md    |
+
+### 3.3 Unusual terms and rejected code
+
+| Item                                                                         | Terms                                                                                                                      | Our use allowed?                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **React Bits**                                                               | MIT + Commons Clause (forbids selling the components themselves, or a product whose value derives substantially from them) | **Probably yes** for splash/idle effects inside a DJ app, since we are not selling the components. But Commons Clause is not on the allowed list, so it needs your OK. Until then, use none. Decide before phase 8.                                                                                                                               |
+| **VengeanceUI**                                                              | License not yet verified                                                                                                   | Check the repo license before installing anything in phase 8. Not used until verified.                                                                                                                                                                                                                                                            |
+| **Steinberg ASIO SDK**                                                       | Dual: Steinberg proprietary license agreement (free, accept online) or GPLv3 (since 2025)                                  | **Yes, under the proprietary license only.** We never take it under GPLv3. The SDK is not committed or redistributed in source; the developer downloads it, accepts Steinberg's terms, and sets `CPAL_ASIO_DIR`. Shipping an ASIO build requires the Steinberg agreement and their logo/trademark guidelines. Default builds do not include ASIO. |
+| **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. Needs your OK. Fallback: polling rescan with walkdir.                                                                                                                                                                                                                                              |
+| Transitive licenses                                                          | Tauri's tree normally includes `Unicode-3.0` (ICU crates), `BSL-1.0`, `CDLA-Permissive-2.0` (webpki roots), `0BSD`         | All permissive. Needs your OK to add them to the `cargo-deny` allowlist; otherwise Tauri cannot be used at all.                                                                                                                                                                                                                                   |
+| Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE.                                                                                                                                                                                                                                                                                                                            |
+| JUCE                                                                         | AGPLv3 (or paid commercial)                                                                                                | **No.**                                                                                                                                                                                                                                                                                                                                           |
+| Rubber Band, Mixxx, aubio, Essentia, libKeyFinder (incl. `libkeyfinder-sys`) | GPL family                                                                                                                 | **No.** Reading for ideas only, never copying.                                                                                                                                                                                                                                                                                                    |
+
+License enforcement: `cargo-deny` with an explicit allowlist runs in CI from phase 1, and the npm
+side is checked with `generate-license-file` output review. Any new license string fails CI.
+
+---
+
+## 4. Phase plan
+
+Every phase: branch `phase-N-name`, small Conventional Commits, app builds and runs, tests pass,
+CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main, tag `v0.N.0`.
+
+### Phase 1: Foundation (`phase-1-foundation`, v0.1.0)
+
+1. Scaffold Tauri 2 + React 19 + Vite + TS strict + Tailwind v4 + shadcn/ui at the repo root;
+   `APP_NAME` constant in one place (Rust `consts.rs`, read by the frontend via a command and used
+   in `tauri.conf.json` through the build script).
+2. Cargo workspace with `engine`, `dsp`, `tools/fixtures`; `rust-toolchain.toml`.
+3. Engine skeleton: cpal output on default device, rtrb command/event queues, `assert_no_alloc`
+   guard, underrun and callback timing counters.
+4. Decode one file (WAV/MP3/FLAC first) with symphonia on a worker, resample with rubato,
+   chunked buffer, return-the-Arc unload.
+5. One deck: load via file dialog, play, pause, seek, basic transport and position readout using
+   the interpolated position model.
+6. Fixture generator: sine tones, click tracks at 90/120/128/174 BPM, chords in known keys,
+   written to `fixtures/audio/` (git ignored).
+7. Short DESIGN.md v0 (palette tokens, type scale, spacing) so the first UI uses real tokens.
+   Refero MCP is not connected in this environment; design research is done from first principles
+   and published references, original visuals only.
+8. CI: GitHub Actions on windows-latest and macos-latest (fmt, clippy -D warnings, cargo test,
+   eslint, tsc, vitest, cargo-deny, `tauri build --no-bundle` check), cached Cargo and npm.
+9. Dropout proof: a headless test that runs the engine render loop for 10 minutes of audio at a
+   256 frame buffer with timing assertions, plus a manual 30 minute playback run with the
+   underrun counter at zero recorded in CHANGELOG.
+
+### Phase 2: Two decks and mixer (`phase-2-mixer`, v0.2.0)
+
+All formats (AIFF, AAC/M4A, OGG added and tested), 2 decks (engine sized for 4), pitch fader
+±8/16/50, pitch bend, key lock via signalsmith-stretch, key shift, trim, 3 band EQ with kills,
+filter knob, channel faders, crossfader with curve and assignment, VU and master meters, master
+limiter, cue bus with 4 channel and split mono routing, device/driver/buffer settings, WASAPI
+exclusive, optional ASIO feature. DSP unit tests: EQ magnitude response, filter, crossfader curves,
+limiter ceiling.
+
+### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
+
+Analysis crate: waveform summary with 3 band energy, BPM, beat grid, key (Camelot plus standard,
+toggle), loudness. Accuracy gate against fixtures: BPM within ±0.1 on click tracks, correct key on
+synthesized chord fixtures. SQLite analysis cache. Overview waveform and zoomable scrolling
+waveform with grid markers, rendered from interpolated position.
+
+### Phase 4: Performance (`phase-4-performance`, v0.4.0)
+
+Jog wheel with vinyl and CDJ modes. Scratch engine: the platter drives a target velocity; the
+engine smooths it with a critically damped follower and reads the buffer with variable rate
+cubic (then windowed sinc if needed) interpolation, so slow drags, backspins and stops sound like
+vinyl without zipper noise. Motor model for brake, spinback and release-to-play. Pointer events
+at full rate are coalesced into the command queue. Hot cues (8, colored, saved), loops (1/8 to 32,
+in/out, halve/double, roll, saved), beat jump, sync with leader deck (tempo and phase). Most time in
+this phase goes to the scratch feel, with listening tests recorded in CHANGELOG.
+
+### Phase 5: Library (`phase-5-library`, v0.5.0)
+
+TrackSource + LocalFileSource, folder import and watch, lofty tags and artwork, background
+analysis queue with rayon and a progress indicator, search/sort/filter (BPM, key, artist, genre,
+date added, rating), harmonic hints, crates/playlists, drag to deck, history, prepare queue.
+
+### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
+
+Echo, reverb, flanger, phaser, filter, bitcrusher, gater: beat synced, wet/dry, FX units
+assignable per deck, all preallocated. Master recording to WAV (worker thread fed by an SPSC
+queue from the audio thread) and FLAC, level shown while recording. Stress test dev mode: both
+decks with FX, CPU load, underruns, dropped frames.
+
+### Phase 7: MIDI and keyboard (`phase-7-midi`, v0.7.0)
+
+midir on its own thread feeding the same command queue, MIDI learn for any control, profiles,
+import/export, generic mapping, structure for controller specific mappings. Full keyboard shortcut
+map, editable in settings, help overlay.
+
+### Phase 8: Design polish (`phase-8-polish`, v0.8.0)
+
+Full pass against DESIGN.md, Anime.js motion, React Bits (only if approved) and VengeanceUI (only
+if license verified) on splash, onboarding, settings and idle screens with effects paused when
+hidden, empty states, app icon, accessibility (focus order, contrast, labels).
+
+### Phase 9: Ship (`phase-9-ship`, v0.9.0 then v1.0.0)
+
+NSIS installer for Windows and .dmg for macOS, release workflow on version tags, code signing
+notes, updater configured but disabled until a signing key exists, README.
+
+---
+
+## 5. Risks
+
+| #   | Risk                                                                      | Mitigation                                                                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Scratch feel is subjective and hard                                       | Dedicated phase time, damped follower plus interpolation quality tiers, recorded listening tests, tunable constants exposed in a dev panel.                                                                                    |
+| R2  | Webview event latency makes jog input feel laggy                          | Coalesce pointer events, send deltas with timestamps, engine smooths; measure input-to-audio latency in phase 4. Fallback: handle jog math in Rust from raw deltas only.                                                       |
+| R3  | Underruns at 128/256 frames on WASAPI shared                              | Exclusive mode option, no allocation guard, preallocated FX, stress test mode, CPU budget per block tracked.                                                                                                                   |
+| R4  | RAM use from full decode (about 23 MB per stereo minute)                  | Chunked buffers, free on unload, optional 16 bit packed storage later if needed; long mixes are the edge case.                                                                                                                 |
+| R5  | `signalsmith-stretch` Rust wrapper is low activity (last publish 2025-09) | Thin wrapper over an MIT C++ header library; we can vendor and maintain our own `cc` bindings if it stalls.                                                                                                                    |
+| R6  | BPM/key accuracy on real music below expectations                         | Fixture gates plus a manual test set of the user's own tracks (never committed); stratum-dsp vs own implementation chosen by measured accuracy.                                                                                |
+| R7  | AAC/M4A patents (not a code license issue)                                | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
+| R8  | macOS buildability drifts while developing on Windows                     | macOS job in CI from phase 1; no Windows-only APIs outside cfg-gated audio host code.                                                                                                                                          |
+| R9  | Clock drift if cue goes to a second device                                | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
+| R10 | Transitive licenses outside the allowlist                                 | cargo-deny in CI from day one; decision needed on Unicode-3.0, BSL-1.0, CDLA-Permissive-2.0, 0BSD, CC0.                                                                                                                        |
+
+---
+
+## 6. Open questions for Josh
+
+1. Uninstall the old Rust 1.94 MSI (admin) so rustup's 1.100.1 is used. See section 1.
+2. GitHub: gh is logged in as `southjerseysourdough-sys`. Create the private `lumindeck` repo
+   under that account and push main plus tags? (Not done; needs your yes.)
+3. OK to allow CC0-1.0 (`notify`) and the transitive permissive licenses Unicode-3.0, BSL-1.0,
+   CDLA-Permissive-2.0 and 0BSD?
+4. React Bits (MIT + Commons Clause): allow for splash and idle effects, or skip it?
+5. Note: the parent folder is itself a git repository and sees `Lumindeck/` as untracked.
+   Lumindeck now has its own repo; you may want to add `Lumindeck/` to that parent repo's
+   `.gitignore`. I have not touched the parent repo.
