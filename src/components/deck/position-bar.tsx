@@ -24,7 +24,7 @@ function cssVar(name: string): string {
 export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragFraction = useRef<number | null>(null);
-  const lastAriaSecond = useRef(-1);
+  const lastAria = useRef({ second: -1, duration: -1 });
   const colors = useRef({ track: '', decoded: '', played: '', head: '', glow: '' });
 
   useEffect(() => {
@@ -40,6 +40,28 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
   useAnimationFrame((nowMs) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    const snap = deckSnapshot(deck);
+    const total = snap && snap.trackId !== 0 ? snap.framesTotal : 0;
+    let position = 0;
+    if (snap && total > 0) {
+      position = engineClock.ready
+        ? predictPosition(snap, engineClock.engineNs(nowMs))
+        : snap.position;
+    }
+    const sampleRate = Math.max(snap?.sampleRate ?? 0, 1);
+    const second = disabled ? 0 : Math.floor(position / sampleRate);
+    const duration = disabled ? 0 : Math.floor(total / sampleRate);
+    if (second !== lastAria.current.second) {
+      canvas.setAttribute('aria-valuenow', String(second));
+      canvas.setAttribute('aria-valuetext', formatTime(second));
+      lastAria.current.second = second;
+    }
+    if (duration !== lastAria.current.duration) {
+      canvas.setAttribute('aria-valuemax', String(duration));
+      lastAria.current.duration = duration;
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
@@ -50,10 +72,6 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
       canvas.height = height;
     }
 
-    const snap = deckSnapshot(deck);
-    const total = snap && snap.trackId !== 0 ? snap.framesTotal : 0;
-    const position =
-      snap && engineClock.ready ? predictPosition(snap, engineClock.engineNs(nowMs)) : 0;
     const playedFraction = dragFraction.current ?? (total > 0 ? position / total : 0);
     const decodedFraction = total > 0 && snap ? snap.framesReady / total : 0;
 
@@ -76,14 +94,6 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
       ctx.fillStyle = c.head;
       ctx.fillRect(x - Math.round(dpr), 0, Math.max(2, Math.round(2 * dpr)), height);
       ctx.restore();
-
-      const second = Math.floor(position / (snap?.sampleRate ?? 1));
-      if (second !== lastAriaSecond.current) {
-        lastAriaSecond.current = second;
-        canvas.setAttribute('aria-valuenow', String(second));
-        canvas.setAttribute('aria-valuetext', formatTime(second));
-        canvas.setAttribute('aria-valuemax', String(Math.floor(total / (snap?.sampleRate ?? 1))));
-      }
     }
   });
 
