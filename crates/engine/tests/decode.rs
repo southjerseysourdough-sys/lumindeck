@@ -1,5 +1,7 @@
 //! Decoding and resampling against generated fixtures.
 
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test helpers may fail loudly
+
 use std::path::PathBuf;
 use std::sync::OnceLock;
 

@@ -117,6 +117,9 @@ pub struct EngineCounters {
     pub overruns: AtomicU64,
     /// Callbacks that arrived later than 1.5 buffer periods after the previous one.
     pub late_callbacks: AtomicU64,
+    /// Longest gap between the starts of two callbacks since the last reset, in nanoseconds. A gap
+    /// longer than the audio already queued in the device (about the output latency) starves it.
+    pub worst_gap_ns: AtomicU64,
     /// Underruns reported by the audio backend itself.
     pub backend_xruns: AtomicU64,
     /// Peak processing load since the last reset, as `f32` bits (1.0 = 100 % of the period).
@@ -139,6 +142,7 @@ pub struct EngineStats {
     pub callbacks: u64,
     pub overruns: u64,
     pub late_callbacks: u64,
+    pub worst_gap_ms: f64,
     pub backend_xruns: u64,
     pub peak_load: f32,
     pub average_load: f32,
@@ -150,6 +154,24 @@ pub struct EngineStats {
     pub stream_errors: u64,
 }
 
+impl EngineStats {
+    /// True when some wait between callbacks was longer than the audio queued in the device, so
+    /// the device may have run dry. Needs a reported latency; without one this cannot be judged.
+    pub fn gap_exceeded_queue(&self) -> bool {
+        self.output_latency_ms > 0.0 && self.worst_gap_ms > self.output_latency_ms
+    }
+
+    /// No sign that the listener heard a dropout: no overrun, no backend xrun, no stream error,
+    /// and no gap long enough to drain the device. Late callbacks alone are jitter, not dropouts.
+    /// Mirrored by `audioHealthy` in `src/lib/engine/health.ts`.
+    pub fn healthy(&self) -> bool {
+        self.overruns == 0
+            && self.backend_xruns == 0
+            && self.stream_errors == 0
+            && !self.gap_exceeded_queue()
+    }
+}
+
 impl EngineCounters {
     pub fn stats(&self) -> EngineStats {
         let r = Ordering::Relaxed;
@@ -157,6 +179,7 @@ impl EngineCounters {
             callbacks: self.callbacks.load(r),
             overruns: self.overruns.load(r),
             late_callbacks: self.late_callbacks.load(r),
+            worst_gap_ms: self.worst_gap_ns.load(r) as f64 / 1.0e6,
             backend_xruns: self.backend_xruns.load(r),
             peak_load: f32::from_bits(self.peak_load.load(r)),
             average_load: f32::from_bits(self.average_load.load(r)),
@@ -174,6 +197,7 @@ impl EngineCounters {
         let r = Ordering::Relaxed;
         self.overruns.store(0, r);
         self.late_callbacks.store(0, r);
+        self.worst_gap_ns.store(0, r);
         self.backend_xruns.store(0, r);
         self.peak_load.store(0f32.to_bits(), r);
         self.stream_errors.store(0, r);
@@ -185,6 +209,55 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn health_ignores_jitter_but_not_starvation() {
+        let base = EngineStats {
+            callbacks: 1000,
+            late_callbacks: 3,
+            worst_gap_ms: 18.0,
+            output_latency_ms: 31.0,
+            ..EngineStats::default()
+        };
+        assert!(base.healthy());
+        assert!(
+            !EngineStats {
+                worst_gap_ms: 40.0,
+                ..base
+            }
+            .healthy()
+        );
+        assert!(
+            !EngineStats {
+                overruns: 1,
+                ..base
+            }
+            .healthy()
+        );
+        assert!(
+            !EngineStats {
+                backend_xruns: 1,
+                ..base
+            }
+            .healthy()
+        );
+        assert!(
+            !EngineStats {
+                stream_errors: 1,
+                ..base
+            }
+            .healthy()
+        );
+        // Without a reported latency a long gap cannot be judged either way.
+        assert!(
+            EngineStats {
+                worst_gap_ms: 40.0,
+                output_latency_ms: 0.0,
+                ..base
+            }
+            .healthy()
+        );
+    }
 
     #[test]
     fn deck_snapshot_round_trips() {

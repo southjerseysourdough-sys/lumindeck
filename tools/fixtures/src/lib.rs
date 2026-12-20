@@ -71,7 +71,7 @@ pub fn click_track(bpm: f64, seconds: f64, sample_rate: u32) -> Vec<f32> {
         if start >= frames {
             break;
         }
-        let (freq, gain) = if beat % 4 == 0 {
+        let (freq, gain) = if beat.is_multiple_of(4) {
             (2000.0, 0.9)
         } else {
             (1000.0, 0.6)
@@ -299,8 +299,8 @@ mod tests {
         // Count onsets: rising above a threshold after at least 100 ms of quiet.
         let mut onsets = 0;
         let mut quiet = usize::MAX;
-        for frame in audio.chunks_exact(2) {
-            if frame[0].abs() > 0.1 {
+        for [left, _] in audio.as_chunks::<2>().0 {
+            if left.abs() > 0.1 {
                 if quiet > (rate as usize) / 10 {
                     onsets += 1;
                 }

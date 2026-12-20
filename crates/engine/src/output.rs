@@ -255,57 +255,77 @@ fn open_stream(
     Ok((stream, info, link))
 }
 
+/// Everything the data callback owns. All buffers are allocated before the stream starts.
+struct Callback {
+    renderer: Renderer,
+    shared: Arc<Shared>,
+    scratch: Box<[f32]>,
+    timer: CallbackTimer,
+    channels: usize,
+    rate: u32,
+}
+
+impl Callback {
+    fn run<T: SizedSample + FromSample<f32>>(&mut self, data: &mut [T], info: &OutputCallbackInfo) {
+        let start = Instant::now();
+        let ts = info.timestamp();
+        let latency = ts
+            .playback
+            .checked_duration_since(ts.callback)
+            .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(0));
+        self.shared
+            .counters
+            .output_latency_ns
+            .store(latency, Ordering::Relaxed);
+        let channels = self.channels;
+        let frames_total = data.len() / channels;
+        let mut heard_at = self.shared.nanos_since_start(start) + latency;
+        for block in data.chunks_mut(MAX_BLOCK_FRAMES * channels) {
+            let frames = block.len() / channels;
+            let stereo = &mut self.scratch[..frames * 2];
+            self.renderer.process(stereo, heard_at);
+            let (pairs, _) = stereo.as_chunks::<2>();
+            for (out, [left, right]) in block.chunks_exact_mut(channels).zip(pairs) {
+                for (ch, sample) in out.iter_mut().enumerate() {
+                    let value = match ch {
+                        0 => *left,
+                        1 => *right,
+                        _ => 0.0,
+                    };
+                    *sample = T::from_sample(value);
+                }
+            }
+            heard_at += frames as u64 * 1_000_000_000 / u64::from(self.rate.max(1));
+        }
+        self.timer
+            .record(&self.shared.counters, start, frames_total, self.rate);
+    }
+}
+
 fn build<T>(
     device: &Device,
     config: &StreamConfig,
-    mut renderer: Renderer,
+    renderer: Renderer,
     shared: Arc<Shared>,
 ) -> Result<cpal::Stream, EngineError>
 where
     T: SizedSample + FromSample<f32>,
 {
-    let channels = usize::from(config.channels).max(1);
-    let rate = renderer.sample_rate();
-    let mut scratch = vec![0.0f32; MAX_BLOCK_FRAMES * 2].into_boxed_slice();
-    let mut timer = CallbackTimer::default();
     let error_shared = shared.clone();
+    let mut callback = Callback {
+        rate: renderer.sample_rate(),
+        renderer,
+        shared,
+        scratch: vec![0.0f32; MAX_BLOCK_FRAMES * 2].into_boxed_slice(),
+        timer: CallbackTimer::default(),
+        channels: usize::from(config.channels).max(1),
+    };
 
     let data_callback = move |data: &mut [T], info: &OutputCallbackInfo| {
-        let mut body = || {
-            let start = Instant::now();
-            let ts = info.timestamp();
-            let latency = ts
-                .playback
-                .checked_duration_since(ts.callback)
-                .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(0));
-            shared
-                .counters
-                .output_latency_ns
-                .store(latency, Ordering::Relaxed);
-            let frames_total = data.len() / channels;
-            let mut heard_at = shared.nanos_since_start(start) + latency;
-            for block in data.chunks_mut(MAX_BLOCK_FRAMES * channels) {
-                let frames = block.len() / channels;
-                let stereo = &mut scratch[..frames * 2];
-                renderer.process(stereo, heard_at);
-                for (out, src) in block.chunks_exact_mut(channels).zip(stereo.chunks_exact(2)) {
-                    for (ch, sample) in out.iter_mut().enumerate() {
-                        let value = match ch {
-                            0 => src[0],
-                            1 => src[1],
-                            _ => 0.0,
-                        };
-                        *sample = T::from_sample(value);
-                    }
-                }
-                heard_at += frames as u64 * 1_000_000_000 / u64::from(rate.max(1));
-            }
-            timer.record(&shared.counters, start, frames_total, rate);
-        };
         #[cfg(feature = "alloc-guard")]
-        assert_no_alloc::assert_no_alloc(body);
+        assert_no_alloc::assert_no_alloc(|| callback.run(data, info));
         #[cfg(not(feature = "alloc-guard"))]
-        body();
+        callback.run(data, info);
     };
 
     let error_callback = move |err: cpal::Error| {
@@ -318,6 +338,6 @@ where
     };
 
     device
-        .build_output_stream(config.clone(), data_callback, error_callback, None)
+        .build_output_stream(*config, data_callback, error_callback, None)
         .map_err(|e| EngineError::Stream(e.to_string()))
 }

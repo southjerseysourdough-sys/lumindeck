@@ -1,0 +1,119 @@
+//! Plays through the real output device for a while and reports dropouts.
+//!
+//! `cargo run --release -p lumindeck-engine --example soak -- [minutes] [--tone] [--buffer N]`
+//!
+//! By default it plays digital silence through the full render path (the work done per sample is
+//! the same as for music), so it can run unattended. `--tone` plays a quiet 440 Hz sine instead.
+//! Exits with status 1 unless the engine stayed healthy (see `EngineStats::healthy`): no overrun,
+//! driver xrun or stream error, and no gap between callbacks longer than the audio queued in the
+//! device. Late callbacks are printed as scheduling jitter.
+
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use lumindeck_engine::track::TrackWriter;
+use lumindeck_engine::{Engine, EngineCommand, OutputConfig, TrackBuffer};
+
+fn track(rate: u32, seconds: u32, tone: bool) -> Arc<TrackBuffer> {
+    let frames = (rate * seconds) as usize;
+    let buffer = Arc::new(TrackBuffer::new(rate, frames));
+    let mut writer = TrackWriter::new(buffer.clone());
+    let second: Vec<f32> = (0..rate)
+        .flat_map(|i| {
+            let v = if tone {
+                (i as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.05
+            } else {
+                0.0
+            };
+            [v, v]
+        })
+        .collect();
+    for _ in 0..seconds {
+        writer.push_interleaved(&second);
+    }
+    writer.finish();
+    buffer
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let minutes: f64 = args.iter().find_map(|a| a.parse().ok()).unwrap_or(5.0);
+    let tone = args.iter().any(|a| a == "--tone");
+    let buffer_frames = args
+        .iter()
+        .position(|a| a == "--buffer")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse().ok())
+        .or(Some(256));
+
+    let engine = match Engine::start(OutputConfig { buffer_frames }) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("Could not start the engine: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let info = engine.info().clone();
+    println!(
+        "Output: {} / {} at {} Hz, {} ch, {}, requested buffer {:?}",
+        info.host,
+        info.device,
+        info.sample_rate,
+        info.channels,
+        info.sample_format,
+        info.requested_buffer_frames
+    );
+    let seconds = (minutes * 60.0).ceil() as u32 + 5;
+    for deck in 0..2 {
+        let send = |c| engine.send(c).map_err(|e| eprintln!("{e}")).is_ok();
+        if !(send(EngineCommand::Load {
+            deck,
+            track: track(info.sample_rate, seconds, tone),
+        }) && send(EngineCommand::Play { deck }))
+        {
+            return ExitCode::FAILURE;
+        }
+    }
+    // Let the stream settle, then measure from a clean slate.
+    std::thread::sleep(Duration::from_secs(2));
+    let _ = engine.send(EngineCommand::ResetCounters);
+
+    let start = Instant::now();
+    let total = Duration::from_secs_f64(minutes * 60.0);
+    while start.elapsed() < total {
+        std::thread::sleep(Duration::from_secs(10).min(total.saturating_sub(start.elapsed())));
+        let s = engine.stats();
+        println!(
+            "{:>6.0}s  buffer {:>4}  avg load {:>5.2}%  peak {:>6.2}%  overruns {}  late {}  worst gap {:.1} ms  xruns {}  errors {}  latency {:.1} ms",
+            start.elapsed().as_secs_f64(),
+            s.buffer_frames,
+            s.average_load * 100.0,
+            s.peak_load * 100.0,
+            s.overruns,
+            s.late_callbacks,
+            s.worst_gap_ms,
+            s.backend_xruns,
+            s.stream_errors,
+            s.output_latency_ms
+        );
+    }
+    let s = engine.stats();
+    println!(
+        "Done: {} callbacks in {:.1} minutes. overruns {}, xruns {}, errors {}, late {}, worst gap {:.1} ms vs {:.1} ms queued: {}",
+        s.callbacks,
+        minutes,
+        s.overruns,
+        s.backend_xruns,
+        s.stream_errors,
+        s.late_callbacks,
+        s.worst_gap_ms,
+        s.output_latency_ms,
+        if s.healthy() { "PASS" } else { "FAIL" }
+    );
+    if s.healthy() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}

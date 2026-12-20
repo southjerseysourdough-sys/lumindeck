@@ -123,7 +123,7 @@ impl Deck {
         let ready = track.frames_ready();
         let complete = track.is_complete();
         let step = 1.0 / RAMP_FRAMES;
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             if !self.running {
                 break;
             }
@@ -397,6 +397,7 @@ impl CallbackTimer {
         if let Some(prev) = self.last_start {
             let gap =
                 u64::try_from(start.saturating_duration_since(prev).as_nanos()).unwrap_or(u64::MAX);
+            counters.worst_gap_ns.fetch_max(gap, r);
             // Allow 50 % jitter plus 2 ms of scheduler slack before calling it late.
             if self.last_period_ns > 0 && gap > self.last_period_ns * 3 / 2 + 2_000_000 {
                 counters.late_callbacks.fetch_add(1, r);
@@ -471,8 +472,10 @@ mod tests {
             .unwrap();
         let out = render(&mut r, 1024);
         let max_step = out
-            .chunks_exact(2)
-            .zip(out.chunks_exact(2).skip(1))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(out.as_chunks::<2>().0.iter().skip(1))
             .map(|(a, b)| (a[0] - b[0]).abs())
             .fold(0.0, f32::max);
         assert!(max_step < 0.01, "step {max_step} would click");
