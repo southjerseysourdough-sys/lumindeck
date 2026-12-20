@@ -268,15 +268,14 @@ removed (toasts use a fixed dark theme, `cn` lives in `src/lib/utils.ts`).
 | **VengeanceUI**                                                              | License not yet verified                                                                                                   | Check the repo license before installing anything in phase 8. Not used until verified.                                                                                                                                                                                                                                                            |
 | **Steinberg ASIO SDK**                                                       | Dual: Steinberg proprietary license agreement (free, accept online) or GPLv3 (since 2025)                                  | **Yes, under the proprietary license only.** We never take it under GPLv3. The SDK is not committed or redistributed in source; the developer downloads it, accepts Steinberg's terms, and sets `CPAL_ASIO_DIR`. Shipping an ASIO build requires the Steinberg agreement and their logo/trademark guidelines. Default builds do not include ASIO. |
 | **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. Needs your OK. Fallback: polling rescan with walkdir.                                                                                                                                                                                                                                              |
-| Transitive licenses                                                          | Tauri's tree normally includes `Unicode-3.0` (ICU crates), `BSL-1.0`, `CDLA-Permissive-2.0` (webpki roots), `0BSD`         | All permissive. Needs your OK to add them to the `cargo-deny` allowlist; otherwise Tauri cannot be used at all.                                                                                                                                                                                                                                   |
+| Transitive licenses                                                          | `Unicode-3.0` (ICU and unicode-ident), `BSL-1.0`, `CDLA-Permissive-2.0`, `0BSD`                                            | Unicode-3.0 is approved for the phase 1 dependency tree. Each other license requires owner approval before use.                                                                                                                                                                                                                                   |
 | Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE. See 2.6.                                                                                                                                                                                                                                                                                                                   |
 | JUCE                                                                         | AGPLv3 (or paid commercial)                                                                                                | **No.**                                                                                                                                                                                                                                                                                                                                           |
 | Rubber Band, Mixxx, aubio, Essentia, libKeyFinder (incl. `libkeyfinder-sys`) | GPL family                                                                                                                 | **No.** Reading for ideas only, never copying.                                                                                                                                                                                                                                                                                                    |
 
 **Phase 1 allowlist status:** `deny.toml` allows the original list plus `BSD-1-Clause`
-(assert_no_alloc) and `Unicode-3.0` (ICU and unicode-ident, required by Tauri). Unicode-3.0 is in
-use **pending your approval** (question 3 in section 6). BSL-1.0, CDLA-Permissive-2.0 and 0BSD were
-not needed by the phase 1 tree and are not allowed.
+(assert_no_alloc) and `Unicode-3.0` (ICU and unicode-ident, required by Tauri). The owner approved
+Unicode-3.0 on 2026-12-20.
 
 License enforcement: `cargo-deny` with an explicit allowlist runs in CI from phase 1, and the npm
 side is checked with `generate-license-file` output review. Any new license string fails CI.
@@ -328,7 +327,9 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
   required phase gate or a change that could affect dropout behavior on the device.
 - Windows Tauri smoke test with the allocation guard verified fixture load, play, pause, seek,
   eject and the engine stats panel.
-- CI cannot run until the GitHub repo exists, so v0.1.0 is not merged or tagged yet.
+- The private GitHub repo hosts `main` and `phase-1-foundation`. The workflow lives on the phase
+  branch. Green CI and owner approval are required before merging or tagging v0.1.0.
+  [GitHub Actions](https://github.com/southjerseysourdough-sys/lumindeck/actions?query=branch%3Aphase-1-foundation)
 
 ### Phase 2: Two decks and mixer (`phase-2-mixer`, v0.2.0)
 
@@ -401,17 +402,15 @@ notes, updater configured but disabled until a signing key exists, README.
 | R7  | AAC/M4A patents (not a code license issue)                                | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
 | R8  | macOS buildability drifts while developing on Windows                     | macOS job in CI from phase 1; no Windows-only APIs outside cfg-gated audio host code.                                                                                                                                          |
 | R9  | Clock drift if cue goes to a second device                                | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
-| R10 | Transitive licenses outside the allowlist                                 | cargo-deny in CI from day one. Unicode-3.0 allowed pending approval (Tauri needs it); CC0 (notify) still open.                                                                                                                 |
+| R10 | Transitive licenses outside the allowlist                                 | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 (notify) is pending.                                                                                                                                 |
 
 ---
 
 ## 6. Open questions for Josh
 
 1. Uninstall the old Rust 1.94 MSI (admin) so rustup's 1.100.1 is used. See section 1.
-2. GitHub: gh is logged in as `southjerseysourdough-sys`. Create the private `lumindeck` repo
-   under that account and push main plus tags? (Not done; needs your yes.)
-3. OK to keep Unicode-3.0 on the allowlist (Tauri cannot build without it; it is already in
-   `deny.toml`, marked pending)? And OK to allow CC0-1.0 for `notify` in phase 5?
+2. Approve merging and tagging v0.1.0 after CI passes, then decide when to start phase 2.
+3. OK to allow CC0-1.0 for `notify` in phase 5?
 4. React Bits (MIT + Commons Clause): allow for splash and idle effects, or skip it?
 5. Note: the parent folder is itself a git repository and sees `Lumindeck/` as untracked.
    Lumindeck now has its own repo; you may want to add `Lumindeck/` to that parent repo's

@@ -19,8 +19,7 @@ allow = [
   # BSD family (assert_no_alloc, a debug/test allocation guard).
   "BSD-1-Clause",
   # Unicode data license used by the ICU and unicode-ident crates in Tauri's dependency tree.
-  # Permissive, but not on the original list: awaiting owner approval (PLAN.md section 6).
-  # Tauri cannot be built without it.
+  # Approved by the owner on 2026-12-20 (PLAN.md section 3.3).
   "Unicode-3.0",
 ]
 

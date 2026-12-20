@@ -6,8 +6,10 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-20, written by Codex)
 
-**Phase:** Phase 1 (Foundation) is verified locally on `phase-1-foundation`. A private GitHub
-repo and push approval are pending. Green CI and owner approval are required for merge and tag.
+**Phase:** Phase 1 (Foundation) is verified locally on `phase-1-foundation`. The private
+GitHub repo hosts `main` and `phase-1-foundation`. Green CI and owner approval are required for
+merge and tag.
+[Phase 1 CI runs](https://github.com/southjerseysourdough-sys/lumindeck/actions?query=branch%3Aphase-1-foundation)
 
 **Verified on Windows with Rust 1.100.1**
 
@@ -44,23 +46,22 @@ repo and push approval are pending. Green CI and owner approval are required for
 **Blocked on the owner (do not work around these)**
 
 1. Old Rust 1.94 MSI is ahead of rustup's 1.100.1 on PATH. Uninstall it with admin rights.
-2. Approval to create a private GitHub repo `lumindeck` and push. Needed for CI, then merge to
-   main and tag v0.1.0.
-3. License approvals: Unicode-3.0 (already allowed in `deny.toml`, marked pending, Tauri needs
-   it), CC0-1.0 (`notify`, phase 5), React Bits (Commons Clause, phase 8).
+2. Approvals to merge, tag v0.1.0 and begin phase 2.
+3. License approvals: CC0-1.0 (`notify`, phase 5) and React Bits (Commons Clause, phase 8).
+   Unicode-3.0 was approved on 2026-12-20.
 
 ## Next steps
 
-1. After the owner approves private repo creation and pushing, push `main` and
-   `phase-1-foundation` and verify green CI. Get owner approval before merging or tagging
-   `v0.1.0`.
+1. Verify the phase branch's latest CI run is green and get owner approval before merging or
+   tagging `v0.1.0`.
 2. Wait for owner approval to start phase 2 (`phase-2-mixer`). See PLAN.md section 4.
 
 ## Session log
 
-| Date       | Agent       | Summary                                                                               |
-| ---------- | ----------- | ------------------------------------------------------------------------------------- |
-| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                     |
-| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                         |
-| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                  |
-| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility. |
+| Date       | Agent       | Summary                                                                                  |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------- |
+| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                        |
+| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                            |
+| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                     |
+| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.    |
+| 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval. |
