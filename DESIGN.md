@@ -2,7 +2,8 @@
 
 The deck and mixer share these tokens. The full pass, with motion and the splash and onboarding
 work, is phase 8. Lumindeck uses its own layout and styling, informed by common DJ control
-positions and dark desktop software. See the [mixer references](docs/design-refs/mixer.md).
+positions and dark desktop software. See the [mixer references](docs/design-refs/mixer.md). The main screen layout, mouse gestures and
+keyboard map are in [docs/performance-ui.md](docs/performance-ui.md).
 
 ## Principles
 

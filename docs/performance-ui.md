@@ -1,0 +1,172 @@
+# Performance UI: mixing and scratching with keyboard and mouse
+
+Decided with the owner on 2026-12-20. This is the target for the main mixing screen. Phases are in
+[PLAN.md](../PLAN.md) section 4; tokens and visual rules are in [DESIGN.md](../DESIGN.md).
+
+**Goal:** play two decks like a pair of turntables and a mixer with only a keyboard and a mouse.
+The right hand holds the mouse and moves the record. The left hand works the crossfader, transport
+and cues on the left side of the keyboard. Everything also works with both hands on the keyboard
+for mixing, and with a laptop trackpad.
+
+## Owner decisions
+
+| Question                 | Decision                                                                  |
+| ------------------------ | ------------------------------------------------------------------------- |
+| Primary hardware         | Desktop keyboard and mouse. Laptop and trackpad must still work.          |
+| Mouse hand               | Right. All live keys sit under the left hand.                             |
+| How the mouse scratches  | Grab and pull: hold the button on a deck and pull the mouse like vinyl.   |
+| Crossfader rest position | Both, switched live with one key (rest open for mixing, closed for cuts). |
+
+## 1. Screen layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ Top bar: name · engine health · output · focus deck · fader mode · ? for shortcuts    │
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│ Deck A scrolling waveform (beat grid, centre playhead)                     phase 3    │
+│ Deck B scrolling waveform                                                  phase 3    │
+├────────────────────────────┬──────────────────────────┬──────────────────────────────┤
+│ DECK A                     │  MIXER                   │                     DECK B   │
+│ title · artist · BPM · key │  trim      trim          │ title · artist · BPM · key   │
+│ elapsed / remaining        │  hi  mid  lo  (kills)    │ elapsed / remaining          │
+│      ╭──────────╮   pitch  │  filter    filter        │ pitch   ╭──────────╮         │
+│     │  PLATTER  │   fader  │  cue       cue           │ fader  │  PLATTER  │         │
+│     │  (grab)   │    ▮     │  ▮ fader   ▮ fader  ▌▌    │   ▮    │  (grab)   │         │
+│      ╰──────────╯          │       meters             │         ╰──────────╯         │
+│ CUE  PLAY  SYNC  overview  │  ◀═══ crossfader ═══▶    │ overview  SYNC  PLAY  CUE    │
+│ hot cues 1–8 · loops       │  curve · mode · master   │ hot cues 1–8 · loops         │
+├────────────────────────────┴──────────────────────────┴──────────────────────────────┤
+│ Library (phase 5, collapsible)                                                        │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Decks mirror each other around the mixer, like two turntables either side of a mixer. Pitch
+  faders sit on the outer edge, as on a real turntable.
+- The **focused deck** has a lumen outline and its letter is lit in the top bar. Keys act on it
+  (section 3). Grabbing a platter or clicking a deck focuses it.
+- The platter is the largest target on each deck (at least 260 px). It shows a position marker
+  and label that rotate from the engine position (33⅓ rpm look), so it is a real readout before
+  scratching exists, not decoration. When grabbed it shows a hand state and the stroke direction.
+- The **fader mode** (rest open / rest closed) is shown large beside the crossfader and in the top
+  bar, because pressing a cut key in the wrong mode is the costliest mistake.
+- Window minimum stays 1100 × 700. Below about 1300 px wide the platters shrink before anything
+  else does.
+
+## 2. Mouse
+
+### Scratching: grab and pull (vinyl mode)
+
+1. Press and hold the left button on a deck's platter. The deck takes focus, the pointer locks
+   (cursor hidden, `requestPointerLock` with `unadjustedMovement: true` so OS acceleration does
+   not bend strokes), and the record stops under your hand.
+2. Move the mouse away from you (up) for a forward stroke, toward you (down) for a back stroke.
+   Record travel follows mouse travel 1:1 in time, so a fast stroke is a fast scratch. A
+   still mouse is a held record.
+3. Let go. The record picks up its momentum and the motor brings it back to play speed. Let go
+   during a fast back stroke and it carries on as a backspin, then the motor pulls it round.
+4. Any of these release the record safely: button up, Esc, pointer lock lost, window blur, or
+   the app losing focus. The deck returns to the play or pause state it had before the grab.
+
+Settings (phase 4): stroke axis (vertical default, horizontal option), sensitivity as "platter
+degrees per 100 counts" with a test pad, and motor start time. Starting value: 100 counts is
+45° of platter, about 0.23 s of audio at 33⅓ rpm. Tuned in listening tests.
+
+A trackpad works the same way: press, drag, release. Pointer lock still applies.
+
+### Other mouse actions
+
+| Action                            | Result                                                      |
+| --------------------------------- | ----------------------------------------------------------- |
+| Wheel over a deck                 | Nudge (pitch bend) while scrolling; fine scrub when paused. |
+| Drag a knob vertically            | Adjust. Shift+drag for fine. Double-click resets.           |
+| Wheel over a knob or fader        | Step adjust.                                                |
+| Drag a fader, crossfader or pitch | Adjust (Radix Slider).                                      |
+| Click overview waveform           | Seek (existing position bar behaviour).                     |
+
+CDJ mode (phase 4, per deck): the platter face nudges instead of grabbing, for mixers who never
+scratch.
+
+## 3. Keyboard
+
+Keys use `KeyboardEvent.code` (physical position), so the layout stays put on AZERTY and other
+layouts. Auto-repeat events are ignored. Held keys are released when the window loses focus.
+
+**The focus rule:** a plain key acts on the focused deck. **Shift + the same key acts on the
+other deck.** One map to learn, both decks in reach of the left hand.
+
+### Left hand: live keys
+
+| Key      | Action                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `F`, `D` | **Cut** (held): flips whether the focused deck is heard. Two keys so two fingers can alternate for fast transforms and flares. |
+| `G`      | **Fader mode** toggle: rest open (hold cut to silence) / rest closed (hold to open).                                           |
+| `Space`  | Play / pause.                                                                                                                  |
+| `A`      | Cue (CDJ behaviour: paused sets cue, held previews, playing returns to cue).                                                   |
+| `S`      | Sync.                                                                                                                          |
+| `Z`, `X` | Crossfader glides toward A / toward B while held.                                                                              |
+| `C`      | Crossfader to centre.                                                                                                          |
+| `V`      | Spinback. `B`: brake.                                                                                                          |
+| `Q`      | Auto loop (4 beats) on/off. `W`, `E`: halve / double. `R`: reloop.                                                             |
+| `1`–`4`  | Hot cues 1–4 (Ctrl+key clears).                                                                                                |
+| `` ` ``  | Swap focus to the other deck.                                                                                                  |
+| `Esc`    | Release everything: grabbed record, held cuts, pointer lock.                                                                   |
+
+**How cuts work.** The crossfader has a resting position you set with the mouse or `Z X C`. In
+rest open, holding a cut key moves the fader to the far end, silencing the focused deck; release
+goes back to rest. In rest closed, the fader rests silenced and holding a cut key opens the
+focused deck. The engine applies the move with its short gain ramp (2 ms), so cuts are instant
+but never click.
+
+### Right hand: mixing posture (when it leaves the mouse)
+
+| Key           | Action                                        |
+| ------------- | --------------------------------------------- |
+| `5`–`8`       | Hot cues 5–8                                  |
+| `↑` / `↓`     | Channel fader up / down (Shift: other deck)   |
+| `[` / `]`     | Pitch bend down / up while held               |
+| `-` / `=`     | Pitch fader step down / up                    |
+| `H`, `J`, `K` | Low, mid, high kill (toggle)                  |
+| `N` / `M`     | Filter toward low pass / high pass while held |
+| `?`           | Shortcut overlay (shows live key state)       |
+
+Full remapping, saved profiles and MIDI learn come in phase 7. Until then this map is fixed and
+the overlay is the reference.
+
+## 4. Engine and timing requirements
+
+- **Latency budget.** Scratching needs about 10 ms or less from hand to ear. WASAPI shared mode
+  measured about 31 ms on the dev machine, so **scratch tuning waits on WASAPI exclusive mode**
+  (phase 2) at 128 to 256 frames. Shared mode still works, it just feels late.
+- **Scratch input path.** `pointerrawupdate` deltas with their timestamps go to Rust as
+  `ScratchMove { deck, delta_turns, at }`. If 1000 Hz mice flood IPC, batch every 2 to 4 ms;
+  measure first (risk R2). The engine keeps a target record position, follows it with a
+  critically damped filter, and reads the track at the resulting signed rate with cubic
+  (later windowed sinc) interpolation.
+- **Motor model.** Grab disengages the motor (slipmat: the platter spins under a held record).
+  Release keeps the record's velocity, and slip friction pulls it toward play speed. Backspins
+  and quick release-to-play both fall out of the same physics. Spinback and brake are scripted
+  uses of the same model.
+- **Cuts.** `Crossfader { position }` already exists. Cut keys send a target position, never a
+  sequence of steps. The mixer's 96-frame ramp (2 ms at 48 kHz) stays the cut time.
+- **Keyboard rollover.** Cheap keyboards drop some 3 to 4 key combinations. Check D+F+Space+Shift
+  on real keyboards; the overlay shows which keys the app sees.
+
+## 5. Build order
+
+| When                       | Work                                                                                                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 2 (now)              | Turntable layout. Engine-driven platter readout. Focus deck. Keys: play, focus swap, crossfader `Z X C`, cuts `D F`, fader mode `G`, `Esc`. Pitch fader and bend with pitch/tempo. WASAPI exclusive mode. |
+| Phase 2 end: scratch spike | Grab and pull, pointer lock, motor model, release, backspin. Measure input to audio latency. Proves the feel early; tuning continues in phase 4.                                                          |
+| Phase 3                    | Waveforms fill the top band.                                                                                                                                                                              |
+| Phase 4                    | Scratch tuning and settings, cue, spinback, brake, hot cues, loops, sync keys, CDJ mode.                                                                                                                  |
+| Phase 7                    | Remapping, profiles, MIDI learn, full overlay.                                                                                                                                                            |
+
+## 6. How we know it works
+
+- Unit tests: key map dispatch (focus rule, Shift for the other deck, repeat ignored, release on
+  blur), cut logic in both fader modes, gesture release on every exit path.
+- Engine tests with fixtures: a scripted forward and back stroke returns to the same track
+  position; release-to-play reaches play speed; a backspin decays and recovers; cuts are click
+  free (no sample step above a threshold).
+- Measured: input to audio latency for a cut and a stroke, on shared and exclusive output.
+- Listening tests recorded in CHANGELOG: baby scratch, forward, chirp, transform, flare, backspin.

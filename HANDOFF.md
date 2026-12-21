@@ -57,10 +57,12 @@ provides an inert stub for every Vitest run.
 
 ## Next steps
 
-1. Continue phase 2 with the EQ, filter and master limiter. See PLAN.md section 4 for the
-   remaining pitch, format and Windows output work.
-2. Get owner approval before pushing `phase-2-mixer`. Run the phase 2 device gate before
-   requesting a merge or tag. Scratch work begins in phase 4.
+1. Read [docs/performance-ui.md](docs/performance-ui.md): the owner-approved plan for mixing and
+   scratching with keyboard and mouse (grab-and-pull scratching, left-hand live keys, focus deck,
+   live fader mode toggle). Build phase 2 against it.
+2. Phase 2 remaining: turntable layout with engine-driven platters, focus deck, first live keys,
+   EQ, filter, master limiter, pitch and tempo, WASAPI exclusive mode, then the scratch spike.
+   Run the phase 2 device gate before asking to merge or tag.
 
 ## Session log
 
@@ -75,3 +77,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                   |
 | 2026-12-20 | Codex       | Merged and tagged phase 1, then built and smoke-tested the first Windows mixer slice.      |
 | 2026-12-20 | Claude Code | Codex stopped mid-session; added a ResizeObserver test stub and committed the mixer slice. |
+| 2026-12-20 | Claude Code | Planned the performance UI with the owner: docs/performance-ui.md.                         |

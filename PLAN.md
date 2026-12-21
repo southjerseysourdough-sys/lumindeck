@@ -371,6 +371,13 @@ limiter, cue bus with 4 channel and split mono routing, device/driver/buffer set
 exclusive, optional ASIO feature. DSP unit tests: EQ magnitude response, filter, crossfader curves,
 limiter ceiling.
 
+**Performance UI (decided 2026-12-20).** The mixing and scratching screen, mouse gestures and
+keyboard map are specified in [docs/performance-ui.md](docs/performance-ui.md). Phase 2 now also
+covers the turntable layout, the engine-driven platter readout, the focus deck, the first live
+keys (play, focus swap, crossfader glide, cut keys, fader mode) and ends with a **scratch spike**:
+grab-and-pull scratching with pointer lock and the motor model, plus a measured input to audio
+latency. Scratch tuning still happens in phase 4, after WASAPI exclusive mode lands.
+
 **Crossfader UI proposal.** Put one horizontal fader below the mixer channel faders, with A and
 B at the endpoints and a visible center mark. In the default assignment, either endpoint solos
 its deck. Start with an equal-power Blend curve for mixing and a sharp Cut curve for scratching.
@@ -402,7 +409,8 @@ at full rate are coalesced into the command queue. Hot cues (8, colored, saved),
 in/out, halve/double, roll, saved), beat jump, sync with leader deck (tempo and phase). Most time in
 this phase goes to the scratch feel, with listening tests recorded in CHANGELOG.
 
-**Scratch UI proposal.** Give each deck a platter with a clear Vinyl/CDJ mode control and a
+**Scratch UI proposal** (superseded in detail by [docs/performance-ui.md](docs/performance-ui.md),
+which chose grab-and-pull with pointer lock over circling the platter). Give each deck a platter with a clear Vinyl/CDJ mode control and a
 position marker driven by the engine. In Vinyl mode, pressing the platter face holds the audio.
 Clockwise and counterclockwise drags scrub it forward and backward from its current position.
 The outer rim nudges playback, as does the face in CDJ mode. Choose the gesture at press time
