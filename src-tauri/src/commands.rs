@@ -94,6 +94,42 @@ pub fn seek(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<
     })
 }
 
+/// Tempo ratio from the pitch fader and bend; the engine clamps it to plus or minus 50 percent.
+#[tauri::command]
+pub fn set_pitch(state: State<'_, AppState>, deck: usize, ratio: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !ratio.is_finite() {
+        return Err("Invalid pitch".into());
+    }
+    state.send(EngineCommand::SetPitch { deck, ratio })
+}
+
+#[tauri::command]
+pub fn scratch_grab(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::ScratchGrab { deck })
+}
+
+/// Moves a grabbed record by `seconds` of audio (negative = backwards).
+#[tauri::command]
+pub fn scratch_move(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !seconds.is_finite() {
+        return Err("Invalid scratch movement".into());
+    }
+    let rate = f64::from(state.engine()?.sample_rate());
+    state.send(EngineCommand::ScratchMove {
+        deck,
+        frames: seconds * rate,
+    })
+}
+
+#[tauri::command]
+pub fn scratch_release(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::ScratchRelease { deck })
+}
+
 #[tauri::command]
 pub fn set_mixer(state: State<'_, AppState>, change: MixerControl) -> CmdResult<()> {
     if let Some(deck) = change.deck() {

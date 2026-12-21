@@ -21,6 +21,8 @@ interface PerformanceState {
   heldCuts: string[];
   /** Held glide keys, most recent last. */
   heldGlides: { code: string; direction: -1 | 1 }[];
+  /** Deck whose record the mouse is holding, if any. */
+  grabbedDeck: number | null;
   setFocus: (deck: number) => void;
   /** Moves the resting position. A manual move means mixing, so the fader mode becomes open. */
   moveRest: (position: number) => void;
@@ -29,7 +31,10 @@ interface PerformanceState {
   releaseCut: (code: string) => void;
   pressGlide: (code: string, direction: -1 | 1) => void;
   releaseGlide: (code: string) => void;
-  /** Lets go of every held key: Esc, window blur. */
+  /** The mouse lands on a deck's record; that deck takes focus. */
+  grab: (deck: number) => void;
+  letGo: () => void;
+  /** Lets go of every held key and the record: Esc, window blur. */
   releaseAll: () => void;
 }
 
@@ -42,6 +47,7 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   synced: false,
   heldCuts: [],
   heldGlides: [],
+  grabbedDeck: null,
   setFocus: (focusDeck) => {
     set({ focusDeck });
   },
@@ -65,8 +71,14 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   releaseGlide: (code) => {
     set((s) => ({ heldGlides: s.heldGlides.filter((g) => g.code !== code) }));
   },
+  grab: (deck) => {
+    set({ grabbedDeck: deck, focusDeck: deck });
+  },
+  letGo: () => {
+    set({ grabbedDeck: null });
+  },
   releaseAll: () => {
-    set({ heldCuts: [], heldGlides: [] });
+    set({ heldCuts: [], heldGlides: [], grabbedDeck: null });
   },
 }));
 

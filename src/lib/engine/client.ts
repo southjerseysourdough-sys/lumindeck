@@ -9,6 +9,10 @@ export const engine = {
   play: (deck: number) => invoke<null>('play', { deck }),
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
+  setPitch: (deck: number, ratio: number) => invoke<null>('set_pitch', { deck, ratio }),
+  scratchGrab: (deck: number) => invoke<null>('scratch_grab', { deck }),
+  scratchMove: (deck: number, seconds: number) => invoke<null>('scratch_move', { deck, seconds }),
+  scratchRelease: (deck: number) => invoke<null>('scratch_release', { deck }),
   setMixer: (change: MixerControl) => invoke<null>('set_mixer', { change }),
   resetStats: () => invoke<null>('reset_stats'),
   subscribe: (onEvent: (event: EngineEvent) => void) => {

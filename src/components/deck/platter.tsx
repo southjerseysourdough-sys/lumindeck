@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { predictPosition } from '@/lib/engine/clock';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
+import { useScratchGesture } from '@/hooks/use-scratch-gesture';
 import { platterAngle } from '@/lib/performance/platter';
 import { deckSnapshot, engineClock } from '@/stores/engine';
+import { usePerformanceStore } from '@/stores/performance';
 
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -20,6 +22,7 @@ interface PlatterProps {
 export function Platter({ deck, loaded }: PlatterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const colors = useRef({ vinyl: '', groove: '', label: '', mark: '', rim: '' });
+  const { onPointerDown } = useScratchGesture(deck, loaded);
 
   useEffect(() => {
     colors.current = {
@@ -63,8 +66,9 @@ export function Platter({ deck, loaded }: PlatterProps) {
     ctx.arc(0, 0, r - ratio, 0, Math.PI * 2);
     ctx.fillStyle = c.vinyl;
     ctx.fill();
-    ctx.lineWidth = ratio;
-    ctx.strokeStyle = c.rim;
+    const held = usePerformanceStore.getState().grabbedDeck === deck;
+    ctx.lineWidth = held ? 3 * ratio : ratio;
+    ctx.strokeStyle = held ? c.label : c.rim;
     ctx.stroke();
 
     ctx.strokeStyle = c.groove;
@@ -95,7 +99,13 @@ export function Platter({ deck, loaded }: PlatterProps) {
       ref={canvasRef}
       role="img"
       aria-label={`Deck ${deck === 1 ? 'B' : 'A'} platter`}
-      className="aspect-square w-full max-w-[260px] min-w-[160px] select-none"
+      aria-description={
+        loaded ? 'Hold the left mouse button and move the mouse up or down to scratch.' : undefined
+      }
+      onPointerDown={onPointerDown}
+      className={`aspect-square w-full max-w-[260px] min-w-[160px] touch-none select-none ${
+        loaded ? 'cursor-grab active:cursor-grabbing' : ''
+      }`}
     />
   );
 }
