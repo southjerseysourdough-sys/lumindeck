@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use lumindeck_engine::TrackBuffer;
+use lumindeck_engine::mixer::{Curve, MixerControl, Side};
 use lumindeck_engine::renderer::{EngineCommand, create};
 use lumindeck_engine::track::TrackWriter;
 
@@ -69,6 +70,22 @@ fn render_and_commands_never_allocate() {
         .push(EngineCommand::Unload { deck: 1 })
         .unwrap();
     link.commands.push(EngineCommand::ResetCounters).unwrap();
+    for control in [
+        MixerControl::Crossfader { position: 0.5 },
+        MixerControl::Curve { curve: Curve::Cut },
+        MixerControl::Trim { deck: 0, db: 3.0 },
+        MixerControl::Fader {
+            deck: 0,
+            level: 0.5,
+        },
+        MixerControl::Assignment {
+            deck: 0,
+            side: Side::B,
+        },
+        MixerControl::Master { db: -2.0 },
+    ] {
+        link.commands.push(EngineCommand::Mixer(control)).unwrap();
+    }
     assert_no_alloc(|| {
         for _ in 0..200 {
             renderer.process(&mut out, 0);

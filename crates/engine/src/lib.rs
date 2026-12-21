@@ -7,12 +7,14 @@
 //! - [`output`]: cpal device output and the [`Engine`] handle.
 
 pub mod decode;
+pub mod mixer;
 pub mod output;
 pub mod renderer;
 pub mod state;
 pub mod track;
 
 pub use decode::{DecodeError, LoadedTrack, TrackInfo, decode_file, load_track};
+pub use mixer::{MixerControl, MixerSnapshot};
 pub use output::{Engine, EngineError, OutputConfig, OutputInfo};
 pub use renderer::{EngineCommand, MAX_DECKS};
 pub use state::{DeckSnapshot, EngineStats};

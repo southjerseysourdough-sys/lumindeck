@@ -9,10 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
 use crate::track::TrackBuffer;
 
-/// Decks the engine is sized for. Phase 1 shows one; the mixer phase shows two.
+/// Decks the engine is sized for. The mixer phase shows two.
 pub const MAX_DECKS: usize = 4;
 /// Largest block rendered in one pass; bigger callbacks are split.
 pub const MAX_BLOCK_FRAMES: usize = 4096;
@@ -42,6 +43,7 @@ pub enum EngineCommand {
         deck: usize,
         frame: f64,
     },
+    Mixer(MixerControl),
     ResetCounters,
 }
 
@@ -49,6 +51,7 @@ pub enum EngineCommand {
 #[derive(Debug)]
 pub struct Shared {
     pub decks: [DeckState; MAX_DECKS],
+    pub(crate) mixer: MixerState,
     pub counters: EngineCounters,
     pub start: Instant,
 }
@@ -57,6 +60,7 @@ impl Shared {
     fn new() -> Self {
         Self {
             decks: std::array::from_fn(|_| DeckState::default()),
+            mixer: MixerState::default(),
             counters: EngineCounters::default(),
             start: Instant::now(),
         }
@@ -113,11 +117,13 @@ impl Deck {
     }
 
     /// Adds this deck into `out` (interleaved stereo).
-    fn render_add(&mut self, out: &mut [f32]) {
+    fn render_add(&mut self, out: &mut [f32], channel: &mut Channel) {
         let Some(track) = self.track.as_deref() else {
+            channel.settle();
             return;
         };
         if !self.running {
+            channel.settle();
             return;
         }
         let ready = track.frames_ready();
@@ -141,9 +147,7 @@ impl Deck {
                 // Decoder has not caught up yet: hold position, output silence.
                 continue;
             }
-            let [l, r] = cubic(track, pos, ready);
-            frame[0] += l * self.gain;
-            frame[1] += r * self.gain;
+            channel.add(frame, cubic(track, pos, ready), self.gain);
             self.position = pos + 1.0;
 
             if self.gain < self.target {
@@ -215,6 +219,7 @@ fn cubic(track: &TrackBuffer, pos: f64, ready: usize) -> [f32; 2] {
 #[derive(Debug)]
 pub struct Renderer {
     decks: [Deck; MAX_DECKS],
+    mixer: Mixer,
     commands: rtrb::Consumer<EngineCommand>,
     garbage: rtrb::Producer<Arc<TrackBuffer>>,
     shared: Arc<Shared>,
@@ -234,6 +239,8 @@ pub struct EngineLink {
 /// Creates a renderer and its control link. Allocates everything up front.
 pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
     let shared = Arc::new(Shared::new());
+    let mixer = Mixer::default();
+    shared.mixer.publish(mixer.snapshot());
     let (cmd_tx, cmd_rx) = rtrb::RingBuffer::new(COMMAND_CAPACITY);
     let (gc_tx, gc_rx) = rtrb::RingBuffer::new(GARBAGE_CAPACITY);
     shared
@@ -242,6 +249,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         .store(sample_rate, Ordering::Relaxed);
     let renderer = Renderer {
         decks: std::array::from_fn(|_| Deck::default()),
+        mixer,
         commands: cmd_rx,
         garbage: gc_tx,
         shared: shared.clone(),
@@ -335,6 +343,7 @@ impl Renderer {
                         d.seek(frame);
                     }
                 }
+                EngineCommand::Mixer(change) => self.mixer.apply(change),
                 EngineCommand::ResetCounters => self.shared.counters.reset(),
             }
         }
@@ -346,15 +355,14 @@ impl Renderer {
     pub fn process(&mut self, out: &mut [f32], heard_at_ns: u64) {
         self.apply_commands();
         out.fill(0.0);
-        for deck in &mut self.decks {
-            deck.render_add(out);
+        let frames = out.len() / 2;
+        self.mixer.decay_peaks(frames, self.sample_rate);
+        for (deck, channel) in self.decks.iter_mut().zip(&mut self.mixer.channels) {
+            deck.render_add(out, channel);
         }
-        // Phase 2 replaces this with the master limiter.
-        for s in out.iter_mut() {
-            *s = s.clamp(-1.0, 1.0);
-        }
-        let frames = (out.len() / 2) as u64;
-        let block_ns = frames * 1_000_000_000 / u64::from(self.sample_rate.max(1));
+        self.mixer.finish(out);
+        self.shared.mixer.publish(self.mixer.snapshot());
+        let block_ns = frames as u64 * 1_000_000_000 / u64::from(self.sample_rate.max(1));
         for (deck, state) in self.decks.iter().zip(&self.shared.decks) {
             // Positions are published as of the end of this block.
             state.publish(&deck.snapshot(heard_at_ns + block_ns, self.sample_rate));
@@ -439,6 +447,12 @@ mod tests {
     fn play_fades_in_then_runs_at_unity_and_advances() {
         let (mut r, mut link) = create(RATE);
         link.commands
+            .push(EngineCommand::Mixer(MixerControl::Assignment {
+                deck: 0,
+                side: crate::mixer::Side::Thru,
+            }))
+            .unwrap();
+        link.commands
             .push(EngineCommand::Load {
                 deck: 0,
                 track: constant_track(48_000, 0.5),
@@ -454,6 +468,50 @@ mod tests {
         assert_eq!(s.position, 1024.0);
         assert_eq!(s.rate, 1.0);
         assert_eq!(s.frames_total, 48_000);
+    }
+
+    #[test]
+    fn mixer_routes_playing_decks_and_smooths_crossfader_moves() {
+        use crate::mixer::Side;
+
+        let (mut r, mut link) = create(RATE);
+        for (deck, sample) in [(0, 0.2), (1, -0.35)] {
+            link.commands
+                .push(EngineCommand::Load {
+                    deck,
+                    track: constant_track(4800, sample),
+                })
+                .unwrap();
+            link.commands.push(EngineCommand::Play { deck }).unwrap();
+        }
+        let mut change = |change| link.commands.push(EngineCommand::Mixer(change)).unwrap();
+        change(MixerControl::Crossfader { position: -1.0 });
+        let out = render(&mut r, 512);
+        assert!((out[1022] - 0.2).abs() < 1e-6);
+        let state = link.shared.mixer.snapshot();
+        assert!((state.channels[1].peak - 0.35).abs() < 1e-6);
+        assert!((state.master_peak - 0.2).abs() < 1e-6);
+
+        change(MixerControl::Crossfader { position: 1.0 });
+        let out = render(&mut r, 512);
+        assert!((out[0] - 0.2).abs() < 1e-6);
+        assert!((out[1022] + 0.35).abs() < 1e-6);
+        assert!(out.windows(2).all(|pair| (pair[0] - pair[1]).abs() < 0.02));
+
+        change(MixerControl::Assignment {
+            deck: 0,
+            side: Side::Thru,
+        });
+        change(MixerControl::Fader {
+            deck: 1,
+            level: 0.0,
+        });
+        change(MixerControl::Trim { deck: 0, db: 6.0 });
+        change(MixerControl::Master { db: -6.0 });
+        let out = render(&mut r, 512);
+        assert!((out[1022] - 0.2).abs() < 1e-6);
+        assert!(link.shared.decks[0].snapshot().playing);
+        assert!(link.shared.decks[1].snapshot().playing);
     }
 
     #[test]

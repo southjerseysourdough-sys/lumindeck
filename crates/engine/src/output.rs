@@ -137,6 +137,7 @@ impl Engine {
             | EngineCommand::Play { deck }
             | EngineCommand::Pause { deck }
             | EngineCommand::Seek { deck, .. } => Some(*deck),
+            EngineCommand::Mixer(change) => change.deck(),
             EngineCommand::ResetCounters => None,
         };
         if let Some(deck) = deck
@@ -153,6 +154,10 @@ impl Engine {
 
     pub fn deck(&self, deck: usize) -> Option<DeckSnapshot> {
         self.shared.decks.get(deck).map(|d| d.snapshot())
+    }
+
+    pub fn mixer(&self) -> crate::MixerSnapshot {
+        self.shared.mixer.snapshot()
     }
 
     pub fn stats(&self) -> EngineStats {
