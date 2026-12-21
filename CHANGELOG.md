@@ -3,6 +3,16 @@
 All notable changes to Lumindeck. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Two independently playable decks and a working mixer on Windows. Both deck panels accept
+  files, and the mixer includes trim and master knobs, channel faders, deck routing, live
+  peak meters and a Blend/Cut crossfader.
+- Mixer commands ramp gains in the Rust engine. Tests cover the equal-power curve, exact
+  endpoint mutes, channel routing and allocation-free processing.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

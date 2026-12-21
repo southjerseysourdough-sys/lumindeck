@@ -3,7 +3,7 @@
 Living document. Updated at the end of every phase and whenever a decision changes. The spec is
 [BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-20 (phase 1 verified locally, see 4.1).
+Last updated: 2026-12-20 (phase 1 tagged, phase 2 mixer started).
 
 Windows is the sole target for development, testing, and releases, per the owner's 2026-12-20
 decision. This supersedes the macOS target in the original brief.
@@ -152,6 +152,13 @@ identifier: `com.lumindae.lumindeck`.
 | Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                           |
 | Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                 |
 
+The first mixer slice uses a separate gain ramp for channel level, crossfader gain and master
+level. This keeps channel peak meters useful for gain staging when a side is faded out. Use a
+single mixer snapshot alongside the deck snapshots so the UI can initialize the controls and
+display levels from the same render path. The first mixer UI reuses Radix sliders and toggle
+groups. It adapts the small MixCN knob gesture instead of importing audiocn's context and audio
+hooks with the full knob.
+
 ### 2.6 Relationship to J0SHstudio (decided 2026-12-20)
 
 Josh's other project, J0SHstudio (its own repository), is a native C++ DAW on
@@ -279,6 +286,11 @@ sends control values and reads engine state. Rust owns scratch playback, the cro
 gain ramps and meter measurements. Review the exact source, notices and dependencies before
 adding anything, and record what ships in THIRD_PARTY_LICENSES.md.
 
+**Used in the first mixer slice:** Radix Slider and Toggle Group from the existing MIT
+dependency. The rotary knob adapts the pointer drag from [MixCN's knob source at b347d3c](https://github.com/melromyeah/MixCN/blob/b347d3c426d78f6bff511767d107dd8eb6782c6a/components/dj/knob.tsx),
+Apache-2.0, last pushed July 2026. The license generator records the adaptation. CSS draws the
+knob and level meters using Lumindeck's tokens. No package dependencies were added.
+
 ### 3.3 Unusual terms and rejected code
 
 | Item                                                                         | Terms                                                                                                                      | Our use allowed?                                                                                                                                                                                                                                                                                                                                  |
@@ -346,9 +358,9 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
   required phase gate or a change that could affect dropout behavior on the device.
 - Windows Tauri smoke test with the allocation guard verified fixture load, play, pause, seek,
   eject and the engine stats panel.
-- The private GitHub repo hosts `main` and `phase-1-foundation`. The workflow lives on the phase
-  branch. Green CI and owner approval are required before merging or tagging v0.1.0.
-  [GitHub Actions](https://github.com/southjerseysourdough-sys/lumindeck/actions?query=branch%3Aphase-1-foundation)
+- The owner approved the release. Windows CI passed at `5e58553`, then `main` fast-forwarded
+  to that commit and received the annotated `v0.1.0` tag.
+  [Release CI](https://github.com/southjerseysourdough-sys/lumindeck/actions/runs/50699372451)
 
 ### Phase 2: Two decks and mixer (`phase-2-mixer`, v0.2.0)
 
@@ -366,6 +378,12 @@ Keep the curve and channel assignment beside the fader. Use drag and keyboard ad
 a visible focus ring and an accessible value that describes the active blend. Leave center
 free of snapping so a fast move across the fader stays continuous. The engine applies the
 curve and gain ramps.
+
+**First slice built.** Two deck panels feed a mixer with independent trim and channel level,
+left/right/Thru assignment, both crossfader curves, master level and peak meters. The output
+still has the phase 1 clamp. The limiter, EQ, filter, pitch and tempo, format verification,
+headphone cue and WASAPI exclusive routing are subsequent phase 2 work. Scratch gesture and
+keyboard cuts stay in phase 4.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 
@@ -449,7 +467,7 @@ notes, updater configured but disabled until a signing key exists, README.
 ## 6. Open questions for Josh
 
 1. Uninstall the old Rust 1.94 MSI (admin) so rustup's 1.100.1 is used. See section 1.
-2. Approve merging and tagging v0.1.0 after CI passes, then decide when to start phase 2.
+2. Review phase 2 for merge and tag after the mixer and device features are complete and CI is green.
 3. OK to allow CC0-1.0 for `notify` in phase 5?
 4. React Bits (MIT + Commons Clause): allow for splash and idle effects, or skip it?
 5. Note: the parent folder is itself a git repository and sees `Lumindeck/` as untracked.

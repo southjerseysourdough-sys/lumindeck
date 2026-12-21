@@ -6,21 +6,22 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-20, written by Codex)
 
-**Phase:** Phase 1 (Foundation) is verified locally on `phase-1-foundation`. The private
-GitHub repo hosts `main` and `phase-1-foundation`. Green CI and owner approval are required for
-merge and tag. Windows is the release target and the app build job in CI.
-[Phase 1 CI runs](https://github.com/southjerseysourdough-sys/lumindeck/actions?query=branch%3Aphase-1-foundation)
+**Phase:** Phase 1 is merged into `main` and tagged `v0.1.0` at `5e58553` in the private
+repo. The first phase 2 mixer slice is on the local `phase-2-mixer` branch. Windows is the sole
+target. [Phase 1 release CI](https://github.com/southjerseysourdough-sys/lumindeck/actions/runs/50699372451)
 
 **Verified on Windows with Rust 1.100.1**
 
 - Formatting, lint, typecheck, frontend tests, workspace Rust tests, clippy and release
   deadline test passed.
-- The 30-minute default-device soak passed with zero overruns, xruns, errors and late callbacks.
+- The phase 1 30-minute default-device soak passed with zero overruns, xruns, errors and late callbacks.
   Worst gap was 13.9 ms against 31.4 ms queued. The final line is in [CHANGELOG.md](CHANGELOG.md).
-- `npm run tauri:dev` with `fixtures/audio/click_120bpm.wav` verified native file pick, play,
-  pause, seek, eject and live stats, including resetting the dropout diagnostics.
-- Fixed ESLint traversing Cargo output and the accessible seek slider keeping a stale value after
-  eject. The seek slider regression test also covers track replacement.
+- On phase 2, the Windows app loaded the generated 90 and 174 BPM click tracks into
+  separate decks. Both played and drove their meters. Trim responded to keyboard and drag.
+  With the crossfader fully B, lowering B's channel fader silenced the master meter while
+  channel A continued playing. The release deadline benchmark missed zero blocks.
+- The initial mixer has trim, channel faders, routing, Blend and Cut curves, master level and
+  peak meters. It reuses Radix and adapts MixCN's Apache-2.0 knob interaction.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -45,28 +46,32 @@ merge and tag. Windows is the release target and the app build job in CI.
   counting from app startup.
 - To regenerate the IPC contract, run `UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck` in bash.
 
+**Test note:** jsdom lacks `ResizeObserver`, which Radix Slider needs. `src/test/setup.ts`
+provides an inert stub for every Vitest run.
+
 **Blocked on the owner (do not work around these)**
 
 1. Old Rust 1.94 MSI is ahead of rustup's 1.100.1 on PATH. Uninstall it with admin rights.
-2. Approvals to merge, tag v0.1.0 and begin phase 2.
-3. License approvals: CC0-1.0 (`notify`, phase 5) and React Bits (Commons Clause, phase 8).
+2. License approvals: CC0-1.0 (`notify`, phase 5) and React Bits (Commons Clause, phase 8).
    Unicode-3.0 was approved on 2026-12-20.
 
 ## Next steps
 
-1. Verify the phase branch's latest CI run is green and get owner approval before merging or
-   tagging `v0.1.0`.
-2. Wait for owner approval to start phase 2 (`phase-2-mixer`). See PLAN.md section 4.
-   The crossfader and scratch proposals and source candidates are in PLAN.md sections 3.2 and 4.
+1. Continue phase 2 with the EQ, filter and master limiter. See PLAN.md section 4 for the
+   remaining pitch, format and Windows output work.
+2. Get owner approval before pushing `phase-2-mixer`. Run the phase 2 device gate before
+   requesting a merge or tag. Scratch work begins in phase 4.
 
 ## Session log
 
-| Date       | Agent       | Summary                                                                                  |
-| ---------- | ----------- | ---------------------------------------------------------------------------------------- |
-| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                        |
-| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                            |
-| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                     |
-| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.    |
-| 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval. |
-| 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                        |
-| 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                 |
+| Date       | Agent       | Summary                                                                                    |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------ |
+| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                          |
+| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                              |
+| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                       |
+| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.      |
+| 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval.   |
+| 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                          |
+| 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                   |
+| 2026-12-20 | Codex       | Merged and tagged phase 1, then built and smoke-tested the first Windows mixer slice.      |
+| 2026-12-20 | Claude Code | Codex stopped mid-session; added a ResizeObserver test stub and committed the mixer slice. |
