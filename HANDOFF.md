@@ -60,10 +60,16 @@ provides an inert stub for every Vitest run.
 
 ## Next steps
 
-1. Owner: load two fixtures, scratch by hand and report how it feels (sensitivity, smoothness,
+1. **Next session starts here:** the real-gear visual redesign in
+   [DESIGN.md](DESIGN.md#visual-direction-real-gear-decided-2026-12-20). Build one photo-real
+   top-down turntable and one mixer channel strip in the app, review with the owner, then roll
+   it out.
+2. Owner: load two fixtures, scratch by hand and report how it feels (sensitivity, smoothness,
    release, backspin). Tune `HAND_HZ`, `MOTOR_TAU_S` and `DEFAULT_DEGREES_PER_100_COUNTS`.
-2. WASAPI exclusive mode, then measure mouse-to-audio latency to close the scratch spike.
-3. Phase 2 remaining: pitch fader UI and bend/step keys, EQ with kills, filter, master
+3. Check CI on `phase-2-mixer`: the run for `5899268` was still in progress after 18 minutes,
+   which is unusually long.
+4. WASAPI exclusive mode, then measure mouse-to-audio latency to close the scratch spike.
+5. Phase 2 remaining: pitch fader UI and bend/step keys, EQ with kills, filter, master
    limiter, cue bus, remaining keys (cue, loops, hot cues). Run the phase 2 device gate before
    asking to merge or tag.
 

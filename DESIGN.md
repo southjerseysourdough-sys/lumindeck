@@ -16,6 +16,30 @@ keyboard map are in [docs/performance-ui.md](docs/performance-ui.md).
 5. **The performance screen is quiet.** No decorative effects or WebGL there; the GPU budget goes
    to waveforms.
 
+## Visual direction: real gear (decided 2026-12-20)
+
+The owner wants Lumindeck to look and feel like professional hardware, photo real rather than
+cartoonish, because it is meant for making real music.
+
+- **Layout:** a booth seen from above. Two top-down turntables either side of a two channel
+  mixer, with a strip reserved above the decks for the phase 3 scrolling waveforms.
+- **Turntable:** platter with strobe dots on the rim, slipmat, vinyl with track gaps, chrome
+  tonearm with a soft shadow, start/stop and 33/45 buttons, long pitch fader with scale marks.
+- **Mixer:** gain, hi/mid/low EQ and filter knobs, segmented LED meters, long channel faders,
+  cue buttons, crossfader at the bottom.
+- **Realism through fixed lighting:** highlights, sheen and shadows stay still while parts move.
+  Knob caps and the record's sheen are static layers; only the indicator, knurling and grooves
+  rotate. Brushed and anodised metal come from conic gradients plus fine noise, drawn in 2D and
+  cached. No WebGL or heavy effects (standing rule); scratching needs a steady frame rate.
+- **Keyboard hints** are printed beside each control like hardware legends.
+- **Original design:** inspired by the genre, never a copy of a specific brand's product,
+  name, logo or trade dress.
+- **Honest controls:** a control appears only when the engine behind it works.
+- **Process:** build one turntable and one mixer channel strip at full quality in the real app,
+  review with the owner, tune, then roll the look out to the whole screen. Photo texture image
+  layers (owned renders or generated images) can be added later if code-drawn materials are not
+  enough.
+
 ## Colour tokens
 
 Defined in `src/index.css` as CSS variables and mapped to Tailwind and shadcn names.
