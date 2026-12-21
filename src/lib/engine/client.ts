@@ -1,5 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
-import type { AppInfo, EngineEvent, LoadedTrack } from './types';
+import type { AppInfo, EngineEvent, LoadedTrack, MixerControl } from './types';
 
 /** Typed wrappers for the Rust commands in `src-tauri/src/commands.rs`. */
 export const engine = {
@@ -9,6 +9,7 @@ export const engine = {
   play: (deck: number) => invoke<null>('play', { deck }),
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
+  setMixer: (change: MixerControl) => invoke<null>('set_mixer', { change }),
   resetStats: () => invoke<null>('reset_stats'),
   subscribe: (onEvent: (event: EngineEvent) => void) => {
     const channel = new Channel<EngineEvent>();

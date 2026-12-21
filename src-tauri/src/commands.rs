@@ -1,9 +1,8 @@
 //! Tauri commands: the only way the webview talks to the engine.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 
-use lumindeck_engine::{EngineCommand, MAX_DECKS, load_track};
+use lumindeck_engine::{EngineCommand, MAX_DECKS, MixerControl, load_track};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
@@ -13,13 +12,13 @@ use crate::state::AppState;
 type CmdResult<T> = Result<T, String>;
 
 /// Decks shown in the UI this phase. The engine is sized for [`MAX_DECKS`].
-pub const VISIBLE_DECKS: usize = 1;
+pub const VISIBLE_DECKS: usize = 2;
 
 fn check_deck(deck: usize) -> CmdResult<()> {
     if deck < VISIBLE_DECKS {
         Ok(())
     } else {
-        Err(format!("Deck {} does not exist", deck + 1))
+        Err(format!("Deck {} does not exist", deck.saturating_add(1)))
     }
 }
 
@@ -50,13 +49,10 @@ pub async fn load_track_cmd(
         .map_err(|e| format!("Loading stopped unexpectedly: {e}"))?
         .map_err(|e| e.to_string())?;
     let track_id = loaded.buffer.id();
-    state.replace_track(deck, Some(Arc::clone(&loaded.buffer)));
-    engine
-        .send(EngineCommand::Load {
-            deck,
-            track: loaded.buffer,
-        })
-        .map_err(|e| e.to_string())?;
+    if let Err(error) = state.set_track(deck, Some(&loaded.buffer)) {
+        loaded.buffer.cancel();
+        return Err(error);
+    }
     // The worker finishes on its own; dropping the handle detaches it.
     drop(loaded.worker);
     Ok(LoadedTrackDto {
@@ -70,8 +66,7 @@ pub async fn load_track_cmd(
 #[tauri::command]
 pub fn unload_track(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;
-    state.replace_track(deck, None);
-    state.send(EngineCommand::Unload { deck })
+    state.set_track(deck, None)
 }
 
 #[tauri::command]
@@ -97,6 +92,14 @@ pub fn seek(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<
         deck,
         frame: (seconds * rate).max(0.0),
     })
+}
+
+#[tauri::command]
+pub fn set_mixer(state: State<'_, AppState>, change: MixerControl) -> CmdResult<()> {
+    if let Some(deck) = change.deck() {
+        check_deck(deck)?;
+    }
+    state.send(EngineCommand::Mixer(change))
 }
 
 #[tauri::command]

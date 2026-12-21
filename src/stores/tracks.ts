@@ -15,9 +15,10 @@ interface TracksState {
   unload: (deck: number) => Promise<void>;
 }
 
-export const useTracksStore = create<TracksState>()((set) => ({
+export const useTracksStore = create<TracksState>()((set, get) => ({
   decks: {},
   load: async (deck, path) => {
+    if (get().decks[deck]?.pending) return;
     set((s) => ({
       decks: { ...s.decks, [deck]: { track: s.decks[deck]?.track ?? null, pending: true } },
     }));
@@ -32,6 +33,7 @@ export const useTracksStore = create<TracksState>()((set) => ({
     }
   },
   unload: async (deck) => {
+    if (get().decks[deck]?.pending) return;
     try {
       await engine.unloadTrack(deck);
       set((s) => ({ decks: { ...s.decks, [deck]: { track: null, pending: false } } }));

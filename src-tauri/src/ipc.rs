@@ -1,7 +1,7 @@
 //! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
 //! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
 
-use lumindeck_engine::{DeckSnapshot, EngineStats, OutputInfo, TrackInfo};
+use lumindeck_engine::{DeckSnapshot, EngineStats, MixerSnapshot, OutputInfo, TrackInfo};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -34,6 +34,7 @@ pub struct EngineEvent {
     /// timestamps onto `performance.now()`.
     pub sent_at_ns: u64,
     pub decks: Vec<DeckSnapshot>,
+    pub mixer: MixerSnapshot,
     /// Included about four times a second.
     pub stats: Option<EngineStats>,
 }
@@ -41,6 +42,8 @@ pub struct EngineEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lumindeck_engine::MixerControl;
+    use lumindeck_engine::mixer::{Curve, Side};
     use std::path::PathBuf;
 
     fn contract_path() -> PathBuf {
@@ -95,10 +98,23 @@ mod tests {
                 version: "0.1.0".into(),
                 output: Some(output),
                 engine_error: None,
-                deck_count: 1,
+                deck_count: 2,
             },
             "loadedTrack": LoadedTrackDto { deck: 0, track_id: 3, info, sample_rate: 48_000 },
-            "engineEvent": EngineEvent { sent_at_ns: 2_000_000, decks: vec![deck], stats: Some(stats) },
+            "engineEvent": EngineEvent {
+                sent_at_ns: 2_000_000,
+                decks: vec![deck],
+                mixer: MixerSnapshot::default(),
+                stats: Some(stats),
+            },
+            "mixerControls": [
+                MixerControl::Crossfader { position: -0.5 },
+                MixerControl::Curve { curve: Curve::Cut },
+                MixerControl::Trim { deck: 0, db: -3.0 },
+                MixerControl::Fader { deck: 1, level: 0.5 },
+                MixerControl::Assignment { deck: 1, side: Side::Thru },
+                MixerControl::Master { db: -6.0 },
+            ],
         })
     }
 

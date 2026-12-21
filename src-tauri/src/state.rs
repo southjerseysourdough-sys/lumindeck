@@ -64,16 +64,25 @@ impl AppState {
         self.engine()?.send(command).map_err(|e| e.to_string())
     }
 
-    /// Records the new track for `deck` and cancels the old one's decoder.
-    pub fn replace_track(&self, deck: usize, track: Option<Arc<TrackBuffer>>) {
-        let Ok(mut tracks) = self.tracks.lock() else {
-            return;
+    /// Keep the control-side reference in step with commands accepted by the engine.
+    pub fn set_track(&self, deck: usize, track: Option<&Arc<TrackBuffer>>) -> Result<(), String> {
+        let mut tracks = self
+            .tracks
+            .lock()
+            .map_err(|_| "The track registry is unavailable")?;
+        let slot = tracks.get_mut(deck).ok_or("Deck does not exist")?;
+        let command = match track {
+            Some(track) => EngineCommand::Load {
+                deck,
+                track: Arc::clone(track),
+            },
+            None => EngineCommand::Unload { deck },
         };
-        if let Some(slot) = tracks.get_mut(deck)
-            && let Some(old) = std::mem::replace(slot, track)
-        {
+        self.send(command)?;
+        if let Some(old) = std::mem::replace(slot, track.cloned()) {
             old.cancel();
         }
+        Ok(())
     }
 
     pub fn subscribe(&self, channel: Channel<EngineEvent>) -> Result<(), String> {
@@ -90,6 +99,7 @@ impl AppState {
                     let event = EngineEvent {
                         sent_at_ns: engine.now_ns(),
                         decks,
+                        mixer: engine.mixer(),
                         stats,
                     };
                     if channel.send(event).is_err() {

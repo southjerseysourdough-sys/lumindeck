@@ -1,18 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../ipc-contract.json';
-import type { AppInfo, EngineEvent, LoadedTrack } from './types';
+import type { AppInfo, EngineEvent, LoadedTrack, MixerControl, MixerSnapshot } from './types';
 
 // Compile-time check: the JSON generated from the Rust types must satisfy the TS types, and the
 // sample objects must use exactly the declared keys (excess-property checks via `satisfies`).
 const appInfo = contract.appInfo satisfies AppInfo;
 const loadedTrack = contract.loadedTrack satisfies LoadedTrack;
-const engineEvent = contract.engineEvent satisfies EngineEvent;
+const { mixer, ...event } = contract.engineEvent;
+const engineEvent = event satisfies Omit<EngineEvent, 'mixer'>;
 
 function keysOf(value: object): string[] {
   return Object.keys(value).sort();
 }
 
 describe('IPC contract', () => {
+  it('agrees on mixer control names, routing and initial state', () => {
+    expect(mixer).toEqual({
+      crossfader: 0,
+      curve: 'blend',
+      masterDb: 0,
+      masterPeak: 0,
+      channels: (['a', 'b', 'thru', 'thru'] as const).map((side) => ({
+        side,
+        trimDb: 0,
+        fader: 1,
+        peak: 0,
+      })),
+    } satisfies MixerSnapshot);
+    expect(contract.mixerControls).toEqual([
+      { type: 'crossfader', position: -0.5 },
+      { type: 'curve', curve: 'cut' },
+      { type: 'trim', deck: 0, db: -3 },
+      { type: 'fader', deck: 1, level: 0.5 },
+      { type: 'assignment', deck: 1, side: 'thru' },
+      { type: 'master', db: -6 },
+    ] satisfies MixerControl[]);
+  });
+
   it('has exactly the keys the TypeScript types declare', () => {
     expect(keysOf(appInfo)).toEqual(['deckCount', 'engineError', 'name', 'output', 'version']);
     expect(keysOf(loadedTrack)).toEqual(['deck', 'info', 'sampleRate', 'trackId']);

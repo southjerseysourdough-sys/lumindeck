@@ -1,6 +1,6 @@
 {
   "appInfo": {
-    "deckCount": 1,
+    "deckCount": 2,
     "engineError": null,
     "name": "Lumindeck",
     "output": {
@@ -27,6 +27,38 @@
         "trackId": 3
       }
     ],
+    "mixer": {
+      "channels": [
+        {
+          "fader": 1.0,
+          "peak": 0.0,
+          "side": "a",
+          "trimDb": 0.0
+        },
+        {
+          "fader": 1.0,
+          "peak": 0.0,
+          "side": "b",
+          "trimDb": 0.0
+        },
+        {
+          "fader": 1.0,
+          "peak": 0.0,
+          "side": "thru",
+          "trimDb": 0.0
+        },
+        {
+          "fader": 1.0,
+          "peak": 0.0,
+          "side": "thru",
+          "trimDb": 0.0
+        }
+      ],
+      "crossfader": 0.0,
+      "curve": "blend",
+      "masterDb": 0.0,
+      "masterPeak": 0.0
+    },
     "sentAtNs": 2000000,
     "stats": {
       "averageLoad": 0.125,
@@ -55,5 +87,34 @@
     },
     "sampleRate": 48000,
     "trackId": 3
-  }
+  },
+  "mixerControls": [
+    {
+      "position": -0.5,
+      "type": "crossfader"
+    },
+    {
+      "curve": "cut",
+      "type": "curve"
+    },
+    {
+      "db": -3.0,
+      "deck": 0,
+      "type": "trim"
+    },
+    {
+      "deck": 1,
+      "level": 0.5,
+      "type": "fader"
+    },
+    {
+      "deck": 1,
+      "side": "thru",
+      "type": "assignment"
+    },
+    {
+      "db": -6.0,
+      "type": "master"
+    }
+  ]
 }

@@ -67,8 +67,35 @@ export interface EngineStats {
   streamErrors: number;
 }
 
+export type MixerSide = 'a' | 'thru' | 'b';
+export type CrossfadeCurve = 'blend' | 'cut';
+
+export interface MixerChannel {
+  trimDb: number;
+  fader: number;
+  side: MixerSide;
+  peak: number;
+}
+
+export interface MixerSnapshot {
+  crossfader: number;
+  curve: CrossfadeCurve;
+  masterDb: number;
+  masterPeak: number;
+  channels: MixerChannel[];
+}
+
+export type MixerControl =
+  | { type: 'crossfader'; position: number }
+  | { type: 'curve'; curve: CrossfadeCurve }
+  | { type: 'trim'; deck: number; db: number }
+  | { type: 'fader'; deck: number; level: number }
+  | { type: 'assignment'; deck: number; side: MixerSide }
+  | { type: 'master'; db: number };
+
 export interface EngineEvent {
   sentAtNs: number;
   decks: DeckSnapshot[];
+  mixer: MixerSnapshot;
   stats: EngineStats | null;
 }

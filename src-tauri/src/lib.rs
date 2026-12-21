@@ -25,6 +25,7 @@ pub fn run() {
             commands::play,
             commands::pause,
             commands::seek,
+            commands::set_mixer,
             commands::reset_stats,
             commands::subscribe_engine,
         ])
