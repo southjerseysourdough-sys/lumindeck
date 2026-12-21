@@ -389,8 +389,16 @@ curve and gain ramps.
 **First slice built.** Two deck panels feed a mixer with independent trim and channel level,
 left/right/Thru assignment, both crossfader curves, master level and peak meters. The output
 still has the phase 1 clamp. The limiter, EQ, filter, pitch and tempo, format verification,
-headphone cue and WASAPI exclusive routing are subsequent phase 2 work. Scratch gesture and
-keyboard cuts stay in phase 4.
+headphone cue and WASAPI exclusive routing are subsequent phase 2 work.
+
+**Performance slice built (2026-12-20).** Turntable layout with engine-driven platters, focus
+deck, live keys (play, focus swap, cuts, fader mode, glide, centre, release) and the
+store-driven crossfader. The engine now has turntable physics (`crates/engine/src/platter.rs`):
+signed-speed playback, hand follower, motor catch-up, coasting, speed gain and pitch ratio. The
+platter accepts grab-and-pull scratching through `scratch_grab`, `scratch_move` and
+`scratch_release`. Still open for the spike: a measured mouse-to-audio latency on WASAPI
+exclusive (shared mode queues about 31 ms) and a listening pass on the follower bandwidth and
+mouse sensitivity. No pitch fader UI or bend keys yet (the engine command exists).
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

@@ -12,6 +12,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   peak meters and a Blend/Cut crossfader.
 - Mixer commands ramp gains in the Rust engine. Tests cover the equal-power curve, exact
   endpoint mutes, channel routing and allocation-free processing.
+- Turntable layout: Deck A, mixer, Deck B. Each deck has a platter that turns at 33⅓ rpm from
+  the interpolated engine position, and a focus ring for the keyboard focus deck.
+- Live keys by physical position: Space play/pause (Shift for the other deck), ` swap focus,
+  D/F cut, G fader mode, Z/X glide, C centre, Esc release all. Text fields keep their keys,
+  auto-repeat is ignored and held keys release when the window loses focus.
+- Live fader mode (rest open / rest closed) shared by the keys and the crossfader slider.
+  Every crossfader change reaches the engine, so the shortest cut tap is never dropped.
+- Turntable physics in the engine: a critically damped hand follower, slipmat motor catch-up
+  (about 12 ms), coasting on a stopped deck, speed-dependent gain so a held record is silent,
+  and a pitch ratio (±50 %) kept across loads.
+- Grab-and-pull scratching: hold the left button on a loaded platter and move the mouse up or
+  down. Pointer lock with raw mouse counts where available. Scratch commands are ordered and
+  merged while in flight, so a 1000 Hz mouse cannot flood IPC.
 
 ## [0.1.0] - 2026-12-20
 
