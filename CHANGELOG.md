@@ -3,7 +3,7 @@
 All notable changes to Lumindeck. Format follows [Keep a Changelog](https://keepachangelog.com/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - unreleased (on `phase-1-foundation`, waiting for CI)
+## [0.1.0] - 2026-12-20
 
 ### Added
 
