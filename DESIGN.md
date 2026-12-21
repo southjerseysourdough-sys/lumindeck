@@ -1,10 +1,8 @@
 # Lumindeck design system (v0)
 
-Phase 1 baseline so the first screens use real tokens. The full pass, with motion and the splash
-and onboarding work, is phase 8. Visuals are original: layout ideas may follow common DJ software
-conventions (decks either side, mixer in the middle, library below), but no branding, layouts or
-assets are copied. Refero is not connected in this environment, so this is written from first
-principles for a dim booth.
+The deck and mixer share these tokens. The full pass, with motion and the splash and onboarding
+work, is phase 8. Lumindeck uses its own layout and styling, informed by common DJ control
+positions and dark desktop software. See the [mixer references](docs/design-refs/mixer.md).
 
 ## Principles
 
@@ -78,6 +76,8 @@ Labels are uppercase with `tracking-wider` only at 11 to 12 px.
 - Crossfader: a shallow inset track, wide raised grip and visible center mark. Label the left
   and right stops A and B and color them with the deck accents. Keep the rail legible in a
   dim room and the entire strip easy to grab. Use the same grip and rail in Blend and Cut modes.
+- The two phase 2 decks sit above the mixer. The master section separates the channel strips.
+  Use a short-height layout to keep the crossfader in reach on smaller Windows displays.
 - Jog platter: a matte face with a position mark and a distinct rim. Use the marker to give
   immediate feedback while grabbing or nudging. Show the Vinyl/CDJ mode next to the platter.
   See the gesture and reuse decisions in [PLAN.md](PLAN.md#4-phase-plan).

@@ -31,14 +31,14 @@ export function DeckPanel({ deck }: { deck: number }) {
     useShallow((s) => {
       const d = s.decks[deck];
       return {
-        loaded: d !== undefined && d.trackId !== 0,
+        trackId: d?.trackId ?? 0,
         playing: d?.playing ?? false,
         decoding: d?.loading ?? false,
       };
     }),
   );
 
-  const hasTrack = track !== null && live.loaded;
+  const hasTrack = track?.trackId === live.trackId;
 
   const pickFile = async () => {
     const selected = await open({
@@ -57,13 +57,15 @@ export function DeckPanel({ deck }: { deck: number }) {
   return (
     <section
       aria-label={`Deck ${letter}`}
-      className="flex flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4"
+      data-deck-index={deck}
+      data-deck-color={letter}
+      className="min-w-0 flex flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4"
     >
       <header className="flex items-start gap-3">
         <div
           className={cn(
             'flex size-9 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface-2 text-sm font-bold',
-            live.playing ? 'text-lumen shadow-glow' : 'text-fg-muted',
+            live.playing ? 'border-current bg-bg text-[var(--strip-accent)]' : 'text-fg-muted',
           )}
           aria-hidden
         >
@@ -86,9 +88,7 @@ export function DeckPanel({ deck }: { deck: number }) {
           ) : (
             <>
               <h2 className="text-base font-semibold text-fg-muted">No track loaded</h2>
-              <p className="text-xs text-fg-subtle">
-                Load MP3, WAV, AIFF, FLAC, AAC/M4A or OGG, or drop a file on the window.
-              </p>
+              <p className="text-xs text-fg-subtle">Drop an audio file here.</p>
             </>
           )}
         </div>
@@ -111,6 +111,7 @@ export function DeckPanel({ deck }: { deck: number }) {
                   variant="ghost"
                   size="icon"
                   aria-label={`Eject deck ${letter}`}
+                  disabled={pending}
                   onClick={() => {
                     void unload(deck);
                   }}
@@ -159,7 +160,7 @@ export function DeckPanel({ deck }: { deck: number }) {
           className={cn(
             'flex size-14 items-center justify-center rounded-full border transition-colors duration-120 disabled:opacity-40',
             live.playing
-              ? 'border-lumen bg-lumen text-primary-foreground shadow-glow'
+              ? 'border-transparent bg-[var(--strip-accent)] text-primary-foreground'
               : 'border-line-strong bg-surface-2 text-fg hover:bg-surface-3',
           )}
         >

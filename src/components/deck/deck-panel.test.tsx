@@ -92,6 +92,7 @@ describe('DeckPanel', () => {
           {
             sentAtNs: i * 16_000_000,
             decks: [{ ...playing, position: 48_000 + i * 768 }],
+            mixer: { crossfader: 0, curve: 'blend', masterDb: 0, masterPeak: 0, channels: [] },
             stats: null,
           },
           i * 16,

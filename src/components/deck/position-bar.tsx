@@ -31,11 +31,11 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
     colors.current = {
       track: cssVar('--surface-2'),
       decoded: cssVar('--surface-3'),
-      played: cssVar('--lumen-deep'),
-      head: cssVar('--lumen-bright'),
-      glow: cssVar('--lumen'),
+      played: cssVar(deck === 1 ? '--deck-b-deep' : '--lumen-deep'),
+      head: cssVar(deck === 1 ? '--deck-b' : '--lumen-bright'),
+      glow: cssVar(deck === 1 ? '--deck-b' : '--lumen'),
     };
-  }, []);
+  }, [deck]);
 
   useAnimationFrame((nowMs) => {
     const canvas = canvasRef.current;

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DeckPanel } from '@/components/deck/deck-panel';
+import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { EngineError } from '@/components/shell/engine-error';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
@@ -58,7 +59,11 @@ export function App() {
       } else {
         setDropping(false);
         const path = payload.paths.find(isAudioPath);
-        if (path) void load(0, path);
+        const scale = window.devicePixelRatio;
+        const target = document
+          .elementFromPoint(payload.position.x / scale, payload.position.y / scale)
+          ?.closest<HTMLElement>('[data-deck-index]');
+        if (path) void load(Number(target?.dataset.deckIndex ?? 0), path);
         else if (payload.paths.length > 0) toast.error('That file type is not supported');
       }
     });
@@ -87,9 +92,14 @@ export function App() {
           )}
         >
           <EngineError />
-          {Array.from({ length: deckCount }, (_, deck) => (
-            <DeckPanel key={deck} deck={deck} />
-          ))}
+          {deckCount > 0 && (
+            <div className="grid grid-cols-2 gap-4">
+              {Array.from({ length: deckCount }, (_, deck) => (
+                <DeckPanel key={deck} deck={deck} />
+              ))}
+            </div>
+          )}
+          <MixerPanel />
           {statsOpen && <StatsPanel />}
         </main>
       </div>
