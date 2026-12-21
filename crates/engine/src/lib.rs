@@ -9,6 +9,7 @@
 pub mod decode;
 pub mod mixer;
 pub mod output;
+pub mod platter;
 pub mod renderer;
 pub mod state;
 pub mod track;

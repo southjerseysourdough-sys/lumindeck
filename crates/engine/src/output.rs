@@ -136,7 +136,11 @@ impl Engine {
             | EngineCommand::Unload { deck }
             | EngineCommand::Play { deck }
             | EngineCommand::Pause { deck }
-            | EngineCommand::Seek { deck, .. } => Some(*deck),
+            | EngineCommand::Seek { deck, .. }
+            | EngineCommand::SetPitch { deck, .. }
+            | EngineCommand::ScratchGrab { deck }
+            | EngineCommand::ScratchMove { deck, .. }
+            | EngineCommand::ScratchRelease { deck } => Some(*deck),
             EngineCommand::Mixer(change) => change.deck(),
             EngineCommand::ResetCounters => None,
         };

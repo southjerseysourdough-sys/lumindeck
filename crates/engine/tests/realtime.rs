@@ -70,6 +70,20 @@ fn render_and_commands_never_allocate() {
         .push(EngineCommand::Unload { deck: 1 })
         .unwrap();
     link.commands.push(EngineCommand::ResetCounters).unwrap();
+    for command in [
+        EngineCommand::SetPitch {
+            deck: 0,
+            ratio: 1.06,
+        },
+        EngineCommand::ScratchGrab { deck: 0 },
+        EngineCommand::ScratchMove {
+            deck: 0,
+            frames: -2400.0,
+        },
+        EngineCommand::ScratchRelease { deck: 0 },
+    ] {
+        link.commands.push(command).unwrap();
+    }
     for control in [
         MixerControl::Crossfader { position: 0.5 },
         MixerControl::Curve { curve: Curve::Cut },

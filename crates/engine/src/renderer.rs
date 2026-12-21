@@ -10,6 +10,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
+use crate::platter::{Drive, Platter, STOPPED, speed_gain};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
 use crate::track::TrackBuffer;
 
@@ -43,6 +44,24 @@ pub enum EngineCommand {
         deck: usize,
         frame: f64,
     },
+    /// Tempo ratio from the pitch fader and bend (1.0 = original speed).
+    SetPitch {
+        deck: usize,
+        ratio: f64,
+    },
+    /// A hand lands on the record.
+    ScratchGrab {
+        deck: usize,
+    },
+    /// The hand moves the record by this many track frames (negative = backwards).
+    ScratchMove {
+        deck: usize,
+        frames: f64,
+    },
+    /// The hand lets go.
+    ScratchRelease {
+        deck: usize,
+    },
     Mixer(MixerControl),
     ResetCounters,
 }
@@ -72,25 +91,53 @@ impl Shared {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Deck {
     track: Option<Arc<TrackBuffer>>,
     position: f64,
     /// The user wants this deck playing.
     intent: bool,
-    /// The playhead is moving (true during a fade-out after pause).
+    /// The playhead is moving (true during a fade-out after pause, while grabbed, or coasting).
     running: bool,
     gain: f32,
     target: f32,
     pending_seek: Option<f64>,
+    platter: Platter,
+    /// Tempo ratio the motor drives at.
+    pitch: f64,
+    /// Where the hand is pulling the record, while it is grabbed.
+    hand: Option<f64>,
+    /// Released on a stopped deck and still sliding.
+    coasting: bool,
 }
 
 impl Deck {
+    fn new(sample_rate: u32) -> Self {
+        Self {
+            track: None,
+            position: 0.0,
+            intent: false,
+            running: false,
+            gain: 0.0,
+            target: 0.0,
+            pending_seek: None,
+            platter: Platter::new(sample_rate),
+            pitch: 1.0,
+            hand: None,
+            coasting: false,
+        }
+    }
+
     fn play(&mut self) {
         if self.track.is_none() {
             return;
         }
         self.intent = true;
+        self.coasting = false;
+        if !self.running {
+            // Starting from rest; a coasting record is pulled up to speed by the motor instead.
+            self.platter.set_velocity(self.pitch);
+        }
         self.running = true;
         if self.pending_seek.is_none() {
             self.target = 1.0;
@@ -99,6 +146,11 @@ impl Deck {
 
     fn pause(&mut self) {
         self.intent = false;
+        if self.hand.is_some() {
+            // The hand keeps the record sounding; the motor is simply off at release.
+            return;
+        }
+        self.coasting = false;
         self.target = 0.0;
         if self.gain <= 0.0 {
             self.running = false;
@@ -107,12 +159,62 @@ impl Deck {
 
     fn seek(&mut self, frame: f64) {
         let frame = frame.max(0.0);
-        if self.running && self.gain > 0.0 {
+        if self.hand.is_some() {
+            self.position = frame;
+            self.hand = Some(frame);
+            self.platter.set_velocity(0.0);
+        } else if self.running && self.gain > 0.0 {
             self.pending_seek = Some(frame);
             self.target = 0.0;
         } else {
             self.position = frame;
             self.pending_seek = None;
+        }
+    }
+
+    fn set_pitch(&mut self, ratio: f64) {
+        if ratio.is_finite() {
+            self.pitch = ratio.clamp(0.5, 1.5);
+        }
+    }
+
+    fn grab(&mut self) {
+        if self.track.is_none() || self.hand.is_some() {
+            return;
+        }
+        if let Some(seek) = self.pending_seek.take() {
+            self.position = seek;
+            self.platter.set_velocity(0.0);
+        }
+        if !self.running {
+            self.platter.set_velocity(0.0);
+        }
+        self.hand = Some(self.platter.landing_target(self.position));
+        self.coasting = false;
+        self.running = true;
+        self.target = 1.0;
+    }
+
+    fn scratch(&mut self, frames: f64) {
+        if let Some(target) = self.hand.as_mut()
+            && frames.is_finite()
+        {
+            *target = (*target + frames).max(0.0);
+        }
+    }
+
+    fn release(&mut self) {
+        if self.hand.take().is_some() && !self.intent {
+            self.coasting = true;
+        }
+    }
+
+    fn drive(&self) -> Drive {
+        match self.hand {
+            Some(target) => Drive::Hand(target),
+            None if self.intent => Drive::Motor(self.pitch),
+            None if self.coasting => Drive::Coast,
+            None => Drive::Hold,
         }
     }
 
@@ -135,10 +237,20 @@ impl Deck {
             }
             let pos = self.position;
             if pos >= ready as f64 {
+                if self.hand.is_some() {
+                    // A hand can push past what is decoded; pin the record there.
+                    self.position = (ready as f64 - 1.0).max(0.0);
+                    if let Some(target) = self.hand.as_mut() {
+                        *target = target.min(self.position);
+                    }
+                    self.platter.set_velocity(0.0);
+                    continue;
+                }
                 if complete {
                     // End of track.
                     self.position = ready as f64;
                     self.intent = false;
+                    self.coasting = false;
                     self.running = false;
                     self.gain = 0.0;
                     self.target = 0.0;
@@ -147,8 +259,19 @@ impl Deck {
                 // Decoder has not caught up yet: hold position, output silence.
                 continue;
             }
-            channel.add(frame, cubic(track, pos, ready), self.gain);
-            self.position = pos + 1.0;
+            let drive = self.drive();
+            let speed = self.platter.step(&mut self.position, drive);
+            channel.add(
+                frame,
+                cubic(track, pos, ready),
+                self.gain * speed_gain(speed),
+            );
+
+            if self.coasting && speed.abs() < STOPPED {
+                self.coasting = false;
+                self.platter.set_velocity(0.0);
+                self.target = 0.0;
+            }
 
             if self.gain < self.target {
                 self.gain = (self.gain + step).min(self.target);
@@ -161,8 +284,9 @@ impl Deck {
                             self.target = 1.0;
                         }
                     }
-                    if !self.intent {
+                    if !self.intent && self.hand.is_none() && !self.coasting {
                         self.running = false;
+                        self.platter.set_velocity(self.pitch);
                     }
                 }
             }
@@ -181,7 +305,7 @@ impl Deck {
                 playing: self.intent,
                 position: self.pending_seek.unwrap_or(self.position),
                 rate: if self.running && self.pending_seek.is_none() {
-                    1.0
+                    self.platter.velocity()
                 } else {
                     0.0
                 },
@@ -248,7 +372,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         .sample_rate
         .store(sample_rate, Ordering::Relaxed);
     let renderer = Renderer {
-        decks: std::array::from_fn(|_| Deck::default()),
+        decks: std::array::from_fn(|_| Deck::new(sample_rate)),
         mixer,
         commands: cmd_rx,
         garbage: gc_tx,
@@ -306,6 +430,7 @@ impl Renderer {
             };
             match command {
                 EngineCommand::Load { deck, track } => {
+                    let rate = self.sample_rate;
                     let Some(d) = self.decks.get_mut(deck) else {
                         self.retire(track);
                         continue;
@@ -313,16 +438,21 @@ impl Renderer {
                     let old = d.track.replace(track);
                     *d = Deck {
                         track: d.track.take(),
-                        ..Deck::default()
+                        pitch: d.pitch,
+                        ..Deck::new(rate)
                     };
                     if let Some(old) = old {
                         self.retire(old);
                     }
                 }
                 EngineCommand::Unload { deck } => {
+                    let rate = self.sample_rate;
                     if let Some(d) = self.decks.get_mut(deck) {
                         let old = d.track.take();
-                        *d = Deck::default();
+                        *d = Deck {
+                            pitch: d.pitch,
+                            ..Deck::new(rate)
+                        };
                         if let Some(old) = old {
                             self.retire(old);
                         }
@@ -341,6 +471,26 @@ impl Renderer {
                 EngineCommand::Seek { deck, frame } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.seek(frame);
+                    }
+                }
+                EngineCommand::SetPitch { deck, ratio } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.set_pitch(ratio);
+                    }
+                }
+                EngineCommand::ScratchGrab { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.grab();
+                    }
+                }
+                EngineCommand::ScratchMove { deck, frames } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.scratch(frames);
+                    }
+                }
+                EngineCommand::ScratchRelease { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.release();
                     }
                 }
                 EngineCommand::Mixer(change) => self.mixer.apply(change),
@@ -512,6 +662,157 @@ mod tests {
         assert!((out[1022] - 0.2).abs() < 1e-6);
         assert!(link.shared.decks[0].snapshot().playing);
         assert!(link.shared.decks[1].snapshot().playing);
+    }
+
+    fn push(link: &mut EngineLink, command: EngineCommand) {
+        link.commands.push(command).unwrap();
+    }
+
+    #[test]
+    fn pitch_changes_playback_speed_and_survives_a_new_load() {
+        let (mut r, mut link) = create(RATE);
+        push(
+            &mut link,
+            EngineCommand::SetPitch {
+                deck: 0,
+                ratio: 1.08,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(96_000, 0.1),
+            },
+        );
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        render(&mut r, 4800);
+        let s = link.shared.decks[0].snapshot();
+        assert!((s.position - 4800.0 * 1.08).abs() < 1e-6);
+        assert!((s.rate - 1.08).abs() < 1e-9);
+        // Out of range ratios are clamped to plus or minus 50 percent.
+        push(
+            &mut link,
+            EngineCommand::SetPitch {
+                deck: 0,
+                ratio: 9.0,
+            },
+        );
+        render(&mut r, 48_000);
+        assert!((link.shared.decks[0].snapshot().rate - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn grab_stops_the_record_strokes_move_it_and_release_plays_again() {
+        let (mut r, mut link) = create(RATE);
+        push(
+            &mut link,
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(480_000, 0.3),
+            },
+        );
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        render(&mut r, 48_000);
+        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
+        render(&mut r, 4800);
+        let held = link.shared.decks[0].snapshot();
+        assert!(held.playing, "grabbing keeps the play intent");
+        assert!(
+            held.rate.abs() < 1e-3,
+            "a held record is stopped: {}",
+            held.rate
+        );
+        let out = render(&mut r, 256);
+        assert!(
+            out.iter().all(|s| s.abs() < 0.02),
+            "a held record is silent"
+        );
+
+        // A quick back stroke of 0.2 s of audio.
+        for _ in 0..10 {
+            push(
+                &mut link,
+                EngineCommand::ScratchMove {
+                    deck: 0,
+                    frames: -960.0,
+                },
+            );
+            render(&mut r, 96);
+        }
+        render(&mut r, 2400);
+        let back = link.shared.decks[0].snapshot();
+        assert!(
+            (back.position - (held.position - 9600.0)).abs() < 2.0,
+            "held {} back {}",
+            held.position,
+            back.position
+        );
+
+        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
+        render(&mut r, 4800);
+        let s = link.shared.decks[0].snapshot();
+        assert!(
+            (s.rate - 1.0).abs() < 1e-3,
+            "release returns to play speed: {}",
+            s.rate
+        );
+        assert!(s.playing);
+    }
+
+    #[test]
+    fn a_record_released_on_a_stopped_deck_coasts_to_a_stop() {
+        let (mut r, mut link) = create(RATE);
+        push(
+            &mut link,
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(480_000, 0.3),
+            },
+        );
+        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
+        render(&mut r, 64);
+        for _ in 0..20 {
+            push(
+                &mut link,
+                EngineCommand::ScratchMove {
+                    deck: 0,
+                    frames: 480.0,
+                },
+            );
+            render(&mut r, 48);
+        }
+        assert!(link.shared.decks[0].snapshot().rate > 1.0);
+        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
+        render(&mut r, 48_000 * 3);
+        let s = link.shared.decks[0].snapshot();
+        assert!(!s.playing);
+        assert_eq!(s.rate, 0.0);
+        let out = render(&mut r, 256);
+        assert!(out.iter().all(|s| *s == 0.0), "a stopped deck is silent");
+    }
+
+    #[test]
+    fn scratching_an_empty_deck_does_nothing() {
+        let (mut r, mut link) = create(RATE);
+        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
+        push(
+            &mut link,
+            EngineCommand::ScratchMove {
+                deck: 0,
+                frames: 1e9,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::ScratchMove {
+                deck: 0,
+                frames: f64::NAN,
+            },
+        );
+        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
+        let out = render(&mut r, 512);
+        assert!(out.iter().all(|s| *s == 0.0));
     }
 
     #[test]
