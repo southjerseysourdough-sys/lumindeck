@@ -9,8 +9,10 @@ import { EngineError } from '@/components/shell/engine-error';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
 import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
+import { usePerformanceKeys } from '@/hooks/use-performance-keys';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 
 function isAudioPath(path: string): boolean {
@@ -25,6 +27,9 @@ export function App() {
   const load = useTracksStore((s) => s.load);
   const [statsOpen, setStatsOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
+  usePerformanceKeys();
+
+  useEffect(() => startCrossfaderSync(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,13 +98,12 @@ export function App() {
         >
           <EngineError />
           {deckCount > 0 && (
-            <div className="grid grid-cols-2 gap-4">
-              {Array.from({ length: deckCount }, (_, deck) => (
-                <DeckPanel key={deck} deck={deck} />
-              ))}
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,420px)_minmax(0,1fr)] items-start gap-4">
+              <DeckPanel deck={0} />
+              <MixerPanel />
+              {deckCount > 1 && <DeckPanel deck={1} />}
             </div>
           )}
-          <MixerPanel />
           {statsOpen && <StatsPanel />}
         </main>
       </div>

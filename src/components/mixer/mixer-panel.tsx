@@ -12,6 +12,7 @@ import type {
   MixerSnapshot,
 } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
+import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
 
 const choices = {
   a: 'A',
@@ -167,10 +168,11 @@ function MixerChannelStrip({ deck, initial }: { deck: number; initial: MixerChan
 function MixerControls({ initial }: { initial: MixerSnapshot }) {
   const a = initial.channels[0];
   const b = initial.channels[1];
-  const [position, setPosition] = useMixerControl(initial.crossfader, (next) => ({
-    type: 'crossfader',
-    position: next,
-  }));
+  const position = useCrossfaderPosition() ?? initial.crossfader;
+  const moveRest = usePerformanceStore((s) => s.moveRest);
+  const faderMode = usePerformanceStore((s) => s.faderMode);
+  const toggleFaderMode = usePerformanceStore((s) => s.toggleFaderMode);
+  const cutHeld = usePerformanceStore((s) => s.heldCuts.length > 0);
   const [curve, setCurve] = useMixerControl(initial.curve, (next: CrossfadeCurve) => ({
     type: 'curve',
     curve: next,
@@ -230,6 +232,33 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
             </ToggleGroup.Item>
           </ToggleGroup.Root>
         </div>
+        <div className="mixer-crossfade-heading">
+          <ToggleGroup.Root
+            type="single"
+            value={faderMode}
+            onValueChange={(value) => {
+              if ((value === 'open' || value === 'closed') && value !== faderMode)
+                toggleFaderMode();
+            }}
+            aria-label="Fader mode (G)"
+            className="mixer-switch"
+          >
+            <ToggleGroup.Item value="open" className={toggleClass}>
+              Rest open
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="closed" className={toggleClass}>
+              Rest closed
+            </ToggleGroup.Item>
+          </ToggleGroup.Root>
+          <span
+            className={`rounded px-2 py-1 font-mono text-2xs font-semibold tracking-wider uppercase transition-colors duration-75 ${
+              cutHeld ? 'bg-lumen text-bg' : 'text-fg-subtle'
+            }`}
+            aria-live="off"
+          >
+            {faderMode === 'open' ? 'D F cut' : 'D F open'}
+          </span>
+        </div>
         <div className="mixer-crossfade-row">
           <span className="mixer-endpoint" data-deck-color="A">
             A
@@ -239,7 +268,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
             max={100}
             value={[travel]}
             onValueChange={([value]) => {
-              if (value !== undefined) setPosition(value / 100);
+              if (value !== undefined) moveRest(value / 100);
             }}
             className="mixer-cross-slider"
           >

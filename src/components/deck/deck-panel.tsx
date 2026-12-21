@@ -8,7 +8,9 @@ import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
 import { formatChannels, formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
+import { Platter } from './platter';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
 
@@ -39,6 +41,8 @@ export function DeckPanel({ deck }: { deck: number }) {
   );
 
   const hasTrack = track?.trackId === live.trackId;
+  const focused = usePerformanceStore((s) => s.focusDeck === deck);
+  const setFocus = usePerformanceStore((s) => s.setFocus);
 
   const pickFile = async () => {
     const selected = await open({
@@ -59,7 +63,16 @@ export function DeckPanel({ deck }: { deck: number }) {
       aria-label={`Deck ${letter}`}
       data-deck-index={deck}
       data-deck-color={letter}
-      className="min-w-0 flex flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4"
+      data-focused={focused || undefined}
+      onPointerDownCapture={() => {
+        setFocus(deck);
+      }}
+      className={cn(
+        'min-w-0 flex flex-col gap-4 rounded-lg border bg-surface-1 p-4 transition-[border-color,box-shadow] duration-120',
+        focused
+          ? 'border-[var(--strip-accent)] shadow-[0_0_0_1px_var(--strip-accent)]'
+          : 'border-line',
+      )}
     >
       <header className="flex items-start gap-3">
         <div
@@ -71,6 +84,7 @@ export function DeckPanel({ deck }: { deck: number }) {
         >
           {letter}
         </div>
+        {focused && <span className="sr-only">Keyboard focus deck</span>}
         <div className="min-w-0 flex-1">
           {track ? (
             <>
@@ -133,6 +147,10 @@ export function DeckPanel({ deck }: { deck: number }) {
           run(engine.seek(deck, seconds), 'Could not seek');
         }}
       />
+
+      <div className="flex justify-center py-1">
+        <Platter deck={deck} loaded={hasTrack} />
+      </div>
 
       <div className="flex items-center gap-3">
         <Tooltip>

@@ -1,0 +1,134 @@
+import { toast } from 'sonner';
+import { create } from 'zustand';
+import { engine, errorMessage } from '@/lib/engine/client';
+import type { MixerSnapshot } from '@/lib/engine/types';
+import { effectiveCrossfader, type FaderMode } from '@/lib/performance/crossfader';
+import { useEngineStore } from '@/stores/engine';
+
+/**
+ * Live performance state shared by the keyboard, the mouse and the mixer: which deck the keys act
+ * on, the crossfader resting position and fader mode, and which cut and glide keys are held.
+ * See docs/performance-ui.md.
+ */
+interface PerformanceState {
+  focusDeck: number;
+  faderMode: FaderMode;
+  /** Crossfader resting position, -1 (A) to 1 (B). */
+  rest: number;
+  /** False until the resting position has been taken from the engine's first mixer snapshot. */
+  synced: boolean;
+  /** Physical key codes currently holding a cut. */
+  heldCuts: string[];
+  /** Held glide keys, most recent last. */
+  heldGlides: { code: string; direction: -1 | 1 }[];
+  setFocus: (deck: number) => void;
+  /** Moves the resting position. A manual move means mixing, so the fader mode becomes open. */
+  moveRest: (position: number) => void;
+  toggleFaderMode: () => void;
+  pressCut: (code: string) => void;
+  releaseCut: (code: string) => void;
+  pressGlide: (code: string, direction: -1 | 1) => void;
+  releaseGlide: (code: string) => void;
+  /** Lets go of every held key: Esc, window blur. */
+  releaseAll: () => void;
+}
+
+const clamp = (value: number) => Math.min(1, Math.max(-1, value));
+
+export const usePerformanceStore = create<PerformanceState>()((set) => ({
+  focusDeck: 0,
+  faderMode: 'open',
+  rest: 0,
+  synced: false,
+  heldCuts: [],
+  heldGlides: [],
+  setFocus: (focusDeck) => {
+    set({ focusDeck });
+  },
+  moveRest: (position) => {
+    set({ rest: clamp(position), faderMode: 'open' });
+  },
+  toggleFaderMode: () => {
+    set((s) => ({ faderMode: s.faderMode === 'open' ? 'closed' : 'open' }));
+  },
+  pressCut: (code) => {
+    set((s) => (s.heldCuts.includes(code) ? s : { heldCuts: [...s.heldCuts, code] }));
+  },
+  releaseCut: (code) => {
+    set((s) => ({ heldCuts: s.heldCuts.filter((c) => c !== code) }));
+  },
+  pressGlide: (code, direction) => {
+    set((s) => ({
+      heldGlides: [...s.heldGlides.filter((g) => g.code !== code), { code, direction }],
+    }));
+  },
+  releaseGlide: (code) => {
+    set((s) => ({ heldGlides: s.heldGlides.filter((g) => g.code !== code) }));
+  },
+  releaseAll: () => {
+    set({ heldCuts: [], heldGlides: [] });
+  },
+}));
+
+/** Direction of the most recently pressed glide key that is still held, or 0. */
+export function glideDirection(state: Pick<PerformanceState, 'heldGlides'>): -1 | 0 | 1 {
+  return state.heldGlides.at(-1)?.direction ?? 0;
+}
+
+/** Crossfader position the engine should have right now. */
+export function crossfaderTarget(
+  state: Pick<PerformanceState, 'rest' | 'faderMode' | 'heldCuts' | 'focusDeck'>,
+  mixer: MixerSnapshot,
+): number {
+  return effectiveCrossfader({
+    rest: state.rest,
+    mode: state.faderMode,
+    cut: state.heldCuts.length > 0,
+    focusSide: mixer.channels[state.focusDeck]?.side ?? 'thru',
+  });
+}
+
+/** The crossfader position to draw, following cuts and glides as they happen. */
+export function useCrossfaderPosition(): number | null {
+  const mixer = useEngineStore((s) => s.mixer);
+  const state = usePerformanceStore();
+  return mixer && state.synced ? crossfaderTarget(state, mixer) : null;
+}
+
+/**
+ * Sends every change of the target crossfader position to the engine, in order and without
+ * coalescing, so even the shortest cut tap reaches the audio. Returns a stop function.
+ */
+export function startCrossfaderSync(
+  send: (position: number) => Promise<unknown> = (position) =>
+    engine.setMixer({ type: 'crossfader', position }),
+): () => void {
+  let lastSent: number | null = null;
+  let warned = false;
+  const update = () => {
+    const mixer = useEngineStore.getState().mixer;
+    if (!mixer) return;
+    const state = usePerformanceStore.getState();
+    if (!state.synced) {
+      lastSent = mixer.crossfader;
+      usePerformanceStore.setState({ rest: mixer.crossfader, synced: true });
+      return;
+    }
+    const target = crossfaderTarget(state, mixer);
+    if (target === lastSent) return;
+    lastSent = target;
+    send(target).catch((error: unknown) => {
+      lastSent = null;
+      if (warned) return;
+      warned = true;
+      toast.error('Could not move the crossfader', { description: errorMessage(error) });
+    });
+  };
+  const stopEngine = useEngineStore.subscribe(update);
+  const stopPerformance = usePerformanceStore.subscribe(update);
+  update();
+  return () => {
+    stopEngine();
+    stopPerformance();
+  };
+}

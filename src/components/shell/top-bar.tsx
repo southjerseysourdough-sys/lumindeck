@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { usePerformanceStore } from '@/stores/performance';
 import { EngineStatus } from './engine-status';
 
 interface TopBarProps {
@@ -11,6 +12,9 @@ interface TopBarProps {
 export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
   const name = useEngineStore((s) => s.appInfo?.name ?? '');
   const engineUp = useEngineStore((s) => s.appInfo?.output != null);
+  const deckCount = useEngineStore((s) => s.appInfo?.deckCount ?? 0);
+  const focusDeck = usePerformanceStore((s) => s.focusDeck);
+  const faderMode = usePerformanceStore((s) => s.faderMode);
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4">
       <div className="flex items-center gap-2">
@@ -18,6 +22,26 @@ export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
         <span className="text-sm font-semibold tracking-wide text-fg">{name}</span>
       </div>
       <div className="flex-1" />
+      {deckCount > 0 && (
+        <div className="flex items-center gap-2 text-xs text-fg-muted" aria-live="polite">
+          <span
+            className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3"
+            data-deck-color={focusDeck === 1 ? 'B' : 'A'}
+            title="Keys act on this deck. ` swaps, Shift acts on the other deck."
+          >
+            Keys
+            <span className="font-semibold text-[var(--strip-accent)]">
+              Deck {focusDeck === 1 ? 'B' : 'A'}
+            </span>
+          </span>
+          <span
+            className="flex h-7 items-center rounded-full border border-line bg-surface-2 px-3"
+            title="G switches the fader mode"
+          >
+            Fader&nbsp;<span className="font-semibold text-fg">rest {faderMode}</span>
+          </span>
+        </div>
+      )}
       <EngineStatus />
       {engineUp && (
         <button
