@@ -755,7 +755,9 @@ the others. Pictures next to the file (`cover.jpg`) are not looked at. JPEG and 
 Checked in the app with 5,000 tracks and 204 new covers of 1,400 pixels: 10 ms per frame while scrolling, no
 late audio.
 
-All of phase 5 is built. Open: a look at it with the owner's real tracks.
+**Complete as v0.5.0 (2026-12-22).** Open for the owner: the library with real tracks (tags, covers, BPM and
+key at scale). Known limits: with key lock off, pitch moves the key but the hints and the deck still show the
+key of the file; crates are filled one track at a time.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 
