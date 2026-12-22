@@ -568,7 +568,14 @@ Its first beat of the bar was wrong on 14 of 15 and its beats were up to 13 ms o
 Limits: bars are taken to have four beats, files over 20 minutes get no tempo or key, and all of this
 has only been measured on synthetic music (risk R6).
 
-Next: loudness, then the SQLite cache with a progress indicator.
+**Loudness slice built (2026-12-22).** `ebur128` measures the integrated loudness of each track while it
+decodes; reference tones read within 0.1 LUFS at 44.1, 48 and 96 kHz. Each deck shows the trim that
+brings its track to -11 LUFS (`src/lib/performance/loudness.ts`) and a click sets it. It is an offer, not
+an automatic gain: the DJ's trim is never moved behind their back. In the app, two copies of a tune
+7.9 dB apart metered 0.1 dB apart after matching. A five minute track now has its waveform after 0.8 s
+and everything else after 2.8 s (release build, 96 kHz output).
+
+Next: the SQLite cache with a progress indicator.
 
 ### Phase 4: Performance (`phase-4-performance`, v0.4.0)
 

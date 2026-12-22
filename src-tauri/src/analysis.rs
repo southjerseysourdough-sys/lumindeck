@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use lumindeck_analysis::{Bin, Facts, MonoMix, WaveformBuilder};
+use lumindeck_analysis::{Bin, Facts, Listener, WaveformBuilder};
 use lumindeck_engine::TrackBuffer;
 
 /// How often to look for newly decoded audio.
@@ -52,12 +52,13 @@ pub fn start(buffer: &Arc<TrackBuffer>) -> Result<Arc<TrackAnalysis>, String> {
     std::thread::Builder::new()
         .name("lumindeck-analysis".into())
         .spawn(move || {
-            let mono = draw(&buffer, &result);
+            let listener = draw(&buffer, &result);
             result.complete.store(true, Ordering::Release);
             // Let go of the track: it may be ejected while its tempo is worked out.
             drop(buffer);
             // A fault in here must not leave the deck waiting for an answer.
-            let facts = std::panic::catch_unwind(|| mono.map(MonoMix::analyse).unwrap_or_default());
+            let facts =
+                std::panic::catch_unwind(|| listener.map(Listener::analyse).unwrap_or_default());
             let _ = result.facts.set(facts.unwrap_or_default());
         })
         .map_err(|e| format!("Could not start the analysis: {e}"))?;
@@ -65,9 +66,9 @@ pub fn start(buffer: &Arc<TrackBuffer>) -> Result<Arc<TrackAnalysis>, String> {
 }
 
 /// Draws the waveform and returns the track for the rest, or `None` if it was cancelled.
-fn draw(buffer: &TrackBuffer, result: &TrackAnalysis) -> Option<MonoMix> {
+fn draw(buffer: &TrackBuffer, result: &TrackAnalysis) -> Option<Listener> {
     let mut builder = WaveformBuilder::new(buffer.sample_rate());
-    let mut mono = MonoMix::new(buffer.sample_rate());
+    let mut listener = Listener::new(buffer.sample_rate());
     let mut made = Vec::new();
     let mut at = 0;
     let publish = |made: &mut Vec<Bin>| {
@@ -83,13 +84,13 @@ fn draw(buffer: &TrackBuffer, result: &TrackAnalysis) -> Option<MonoMix> {
             let end = ready.min(at + PIECE);
             let frames = (at..end).map(|i| buffer.frame(i as isize, ready));
             builder.push(frames.clone(), &mut made);
-            mono.push(frames);
+            listener.push(frames);
             publish(&mut made);
             at = end;
         } else if complete {
             builder.finish(&mut made);
             publish(&mut made);
-            return Some(mono);
+            return Some(listener);
         } else {
             std::thread::sleep(WAIT);
         }
@@ -130,7 +131,8 @@ mod tests {
         assert_eq!(waveform.bytes(9_999).unwrap(), [1]);
         // A constant has neither beat nor key, and the deck is told so.
         wait_for(|| waveform.facts().is_some());
-        assert_eq!(waveform.facts(), Some(&Facts::default()));
+        let facts = waveform.facts().unwrap();
+        assert!(facts.tempo.is_none() && facts.key.is_none());
     }
 
     #[test]

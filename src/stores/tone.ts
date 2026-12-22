@@ -6,7 +6,8 @@ import type { EqBand, MixerChannel, MixerControl } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 
 /**
- * Channel controls that both the keyboard and the mouse move: EQ kills, filters and faders. Values
+ * Channel controls that both the keyboard and the mouse move, or that more than one part of the
+ * screen does: EQ kills, filters, faders and trims. Values
  * set here show at once and win over the engine's snapshot; when the engine refuses one it is
  * dropped, so the control falls back to what the engine really has.
  */
@@ -99,4 +100,10 @@ export const [useFader, faderLevel, setFader] = channelLevel(
   'fader',
   (channel) => channel.fader,
   (deck, level) => ({ type: 'fader', deck, level }),
+);
+
+export const [useTrim, , setTrim] = channelLevel(
+  'trim',
+  (channel) => channel.trimDb,
+  (deck, db) => ({ type: 'trim', deck, db }),
 );

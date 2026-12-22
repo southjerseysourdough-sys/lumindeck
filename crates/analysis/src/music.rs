@@ -1,8 +1,9 @@
-//! Tempo, beat grid and key. `stratum-dsp` finds them; [`crate::grid`] then lines the beats up with
+//! Tempo, beat grid, key and loudness. `stratum-dsp` finds them; [`crate::grid`] then lines the beats up with
 //! the sound to the millisecond and [`crate::bars`] finds the first beat of the bar.
 
 use stratum_dsp::{AnalysisConfig, analyze_audio};
 
+use crate::loudness::Meter;
 use crate::{bars, grid};
 
 /// Longer files are mixes or recordings: they have no single tempo or key, and would need
@@ -33,11 +34,15 @@ pub struct Key {
 pub struct Facts {
     pub tempo: Option<Tempo>,
     pub key: Option<Key>,
+    /// Loudness of the whole track in LUFS.
+    pub loudness: Option<f64>,
 }
 
-/// Collects a track as mono at 44.1 or 48 kHz, which is all the analysis needs.
+/// Hears a track once, piece by piece as it is decoded. Loudness is measured on the way; the rest
+/// needs the whole track, which is kept as mono at 44.1 or 48 kHz.
 #[derive(Debug)]
-pub struct MonoMix {
+pub struct Listener {
+    meter: Meter,
     rate: u32,
     factor: u32,
     sum: f32,
@@ -46,11 +51,12 @@ pub struct MonoMix {
     samples: Option<Vec<f32>>,
 }
 
-impl MonoMix {
+impl Listener {
     pub fn new(sample_rate: u32) -> Self {
         let factor = (sample_rate / 44_100).max(1);
         let rate = sample_rate / factor;
         Self {
+            meter: Meter::new(sample_rate),
             rate,
             factor,
             sum: 0.0,
@@ -60,10 +66,11 @@ impl MonoMix {
     }
 
     pub fn push(&mut self, frames: impl IntoIterator<Item = [f32; 2]>) {
-        let Some(samples) = &mut self.samples else {
-            return;
-        };
         for [left, right] in frames {
+            self.meter.push([left, right]);
+            let Some(samples) = &mut self.samples else {
+                continue;
+            };
             self.sum += left + right;
             self.summed += 1;
             if self.summed == self.factor {
@@ -72,16 +79,21 @@ impl MonoMix {
                 (self.sum, self.summed) = (0.0, 0);
             }
         }
-        if samples.len() > LONGEST_SECONDS * self.rate as usize {
+        let longest = LONGEST_SECONDS * self.rate as usize;
+        if self.samples.as_ref().is_some_and(|s| s.len() > longest) {
             self.samples = None;
         }
     }
 
     /// Takes a few seconds for a long track.
     pub fn analyse(self) -> Facts {
-        self.samples
-            .map(|samples| analyse(&samples, self.rate))
-            .unwrap_or_default()
+        Facts {
+            loudness: self.meter.finish(),
+            ..self
+                .samples
+                .map(|samples| analyse(&samples, self.rate))
+                .unwrap_or_default()
+        }
     }
 }
 
@@ -113,5 +125,9 @@ fn analyse(samples: &[f32], rate: u32) -> Facts {
             })
         })
         .flatten();
-    Facts { tempo, key }
+    Facts {
+        tempo,
+        key,
+        loudness: None,
+    }
 }

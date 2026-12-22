@@ -41,6 +41,7 @@ describe('IPC contract', () => {
     expect(facts).toEqual({
       tempo: { bpm: 126.5, beats: [0.25, 0.75], firstBar: 1 },
       key: { tonic: 9, minor: true },
+      loudness: -9.5,
     } satisfies TrackFacts);
   });
 

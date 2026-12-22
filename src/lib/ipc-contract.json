@@ -269,6 +269,7 @@
       "minor": true,
       "tonic": 9
     },
+    "loudness": -9.5,
     "tempo": {
       "beats": [
         0.25,

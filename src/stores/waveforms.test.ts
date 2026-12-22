@@ -18,7 +18,7 @@ const reply = (...bytes: number[]) => Promise.resolve(Uint8Array.from(bytes).buf
 let stop: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.mocked(engine.trackFacts).mockResolvedValue({ tempo: null, key: null });
+  vi.mocked(engine.trackFacts).mockResolvedValue({ tempo: null, key: null, loudness: null });
   stop = startWaveformSync();
 });
 afterEach(() => {
@@ -56,7 +56,7 @@ it('a new track replaces the old waveform at once and a late reply does not touc
 });
 
 it('shows the facts once they are known and forgets them on eject', async () => {
-  const facts = { tempo: { bpm: 126, beats: [0.5, 1], firstBar: 0 }, key: null };
+  const facts = { tempo: { bpm: 126, beats: [0.5, 1], firstBar: 0 }, key: null, loudness: -9 };
   vi.mocked(engine.waveform).mockReturnValue(reply(1, 1, 1, 1));
   vi.mocked(engine.trackFacts).mockResolvedValueOnce(null).mockResolvedValueOnce(facts);
   put(5);
@@ -73,5 +73,5 @@ it('stops waiting when the analysis fails', async () => {
   vi.mocked(engine.trackFacts).mockRejectedValue('broken');
   put(5);
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(useFactsStore.getState().decks[0]).toEqual({ tempo: null, key: null });
+  expect(useFactsStore.getState().decks[0]).toEqual({ tempo: null, key: null, loudness: null });
 });

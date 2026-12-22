@@ -96,6 +96,10 @@
   text-align: right;
 }
 
+.deck-fact button[data-off] {
+  color: var(--fg-muted);
+}
+
 .deck-fact button:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -105,4 +109,17 @@
 .deck-fact-wait {
   color: var(--fg-subtle);
   font-size: 12px;
+}
+
+/* Narrow decks: three readouts still fit side by side. */
+@container (max-width: 340px) {
+  .deck-facts,
+  .deck-fact {
+    gap: 6px;
+  }
+
+  .deck-fact output,
+  .deck-fact button {
+    font-size: 18px;
+  }
 }

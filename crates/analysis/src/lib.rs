@@ -3,8 +3,9 @@
 
 mod bars;
 mod grid;
+mod loudness;
 pub mod music;
 pub mod waveform;
 
-pub use music::{Facts, Key, MonoMix, Tempo};
+pub use music::{Facts, Key, Listener, Tempo};
 pub use waveform::{BINS_PER_SECOND, Bin, WaveformBuilder};

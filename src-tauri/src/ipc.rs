@@ -57,6 +57,8 @@ pub struct LoadedTrackDto {
 pub struct TrackFactsDto {
     pub tempo: Option<TempoDto>,
     pub key: Option<KeyDto>,
+    /// Loudness of the whole track in LUFS.
+    pub loudness: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -89,6 +91,7 @@ impl From<&Facts> for TrackFactsDto {
                 tonic: key.tonic,
                 minor: key.minor,
             }),
+            loudness: facts.loudness,
         }
     }
 }
@@ -128,6 +131,7 @@ mod tests {
                 tonic: 9,
                 minor: true,
             }),
+            loudness: Some(-9.5),
         };
         let deck = DeckSnapshot {
             track_id: 3,

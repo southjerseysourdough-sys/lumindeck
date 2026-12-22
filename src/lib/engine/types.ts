@@ -88,6 +88,8 @@ export interface TrackKey {
 export interface TrackFacts {
   tempo: TrackTempo | null;
   key: TrackKey | null;
+  /** Loudness of the whole track in LUFS. */
+  loudness: number | null;
 }
 
 export interface DeckSnapshot {

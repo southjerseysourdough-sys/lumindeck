@@ -14,7 +14,7 @@ Phase 3 continues on `phase-3-analysis`. Windows is the sole target.
 - Phase 2: real-gear look, EQ with kills, filter, limiter, exclusive output, bend, key lock and
   shift, headphone cue, a check of every audio format.
 - Phase 3: `crates/analysis`, coloured overview and scrolling waveforms with zoom, BPM, beat grid,
-  bars and key.
+  bars, key and loudness with a trim to match.
 
 Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 
@@ -72,8 +72,8 @@ provides an inert stub for every Vitest run.
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 3 on `phase-3-analysis`: loudness, then the SQLite cache with a
-   progress indicator.
+3. **Next session starts here:** phase 3 on `phase-3-analysis`: the SQLite cache with a progress
+   indicator.
 
 ## Session log
 

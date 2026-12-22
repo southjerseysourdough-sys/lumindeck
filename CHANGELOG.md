@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   waveforms show a line per beat and a tabbed line per bar. The BPM on the deck follows the pitch
   fader and the key follows the key shift. Click the key to switch between Camelot (8A) and note
   names (Am). A track without a steady beat gets no grid.
+- Loudness matching. Each deck shows the trim that brings its track to the level of every other
+  matched track (-11 LUFS). Click it to set the channel's trim; nothing changes on its own.
 - Waveforms. Each deck shows its whole track with the played part dimmed, and both decks scroll
   past one playhead above the mixer. Dark is bass, mid tone is mids, bright is highs, split where
   the EQ splits them. The mouse wheel or the buttons zoom from 2 to 32 seconds, and the pitch fader

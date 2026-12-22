@@ -1,11 +1,11 @@
 //! The accuracy gate: tempo, grid, bars and key against music whose answers are known.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use lumindeck_analysis::{Facts, MonoMix};
+use lumindeck_analysis::{Facts, Listener};
 use lumindeck_fixtures::{CLICK_BPMS, Style, click_track, generate_all, groove};
 
 fn facts(mono: &[f32], rate: u32) -> Facts {
-    let mut mix = MonoMix::new(rate);
+    let mut mix = Listener::new(rate);
     for piece in mono.chunks(10_000) {
         mix.push(piece.iter().map(|&x| [x, x]));
     }
@@ -233,6 +233,31 @@ fn speech_has_no_grid() {
     }
 }
 
+/// A 1 kHz tone at -23 dBFS on both sides is -23 LUFS by definition.
+#[test]
+fn loudness() {
+    let tone = |rate: u32, db: f64, seconds: f64| -> Vec<f32> {
+        let peak = 10f64.powf(db / 20.0);
+        (0..(f64::from(rate) * seconds) as usize)
+            .map(|i| {
+                let t = i as f64 / f64::from(rate);
+                (peak * (std::f64::consts::TAU * 997.0 * t).sin()) as f32
+            })
+            .collect()
+    };
+    for rate in [44_100, 48_000, 96_000] {
+        for db in [-23.0, -9.0] {
+            let lufs = facts(&tone(rate, db, 10.0), rate).loudness.unwrap();
+            assert!((lufs - db).abs() < 0.1, "{db} dB at {rate}: {lufs:.2}");
+        }
+    }
+    // A long quiet intro does not make a track count as quiet.
+    let mut audio = tone(48_000, -60.0, 20.0);
+    audio.extend(tone(48_000, -12.0, 10.0));
+    let lufs = facts(&audio, 48_000).loudness.unwrap();
+    assert!((lufs + 12.0).abs() < 0.3, "{lufs:.2}");
+}
+
 #[test]
 fn sound_without_a_beat_has_no_grid() {
     let rate = 44_100;
@@ -254,7 +279,8 @@ fn sound_without_a_beat_has_no_grid() {
             (0.1 * chord) as f32
         })
         .collect();
-    assert_eq!(facts(&hiss, rate as u32), Facts::default());
+    let hiss = facts(&hiss, rate as u32);
+    assert_eq!((hiss.tempo, hiss.key), (None, None));
     let pad = facts(&pad, rate as u32);
     assert!(pad.tempo.is_none(), "{:?}", pad.tempo.map(|t| t.bpm));
     assert!(pad.key.is_some_and(|key| key.minor && key.tonic == 9));

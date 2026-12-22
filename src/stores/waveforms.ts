@@ -74,7 +74,7 @@ async function follow(deck: number, waveform: DeckWaveform): Promise<void> {
     if (!gone()) setFacts(deck, facts);
   } catch (error) {
     if (gone()) return;
-    setFacts(deck, { tempo: null, key: null });
+    setFacts(deck, { tempo: null, key: null, loudness: null });
     toast.error('Could not analyse the track', { description: errorMessage(error) });
   }
 }

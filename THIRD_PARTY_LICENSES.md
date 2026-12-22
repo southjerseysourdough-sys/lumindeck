@@ -71,7 +71,7 @@ SOFTWARE.
 
 ## Rust crates
 
-- MIT License (395 crates)
+- MIT License (398 crates)
 - Mozilla Public License 2.0 (20 crates)
 - Unicode License v3 (19 crates)
 - Apache License 2.0 (8 crates)
@@ -1256,6 +1256,35 @@ THE SOFTWARE.
 ### MIT License
 
 Used by:
+- ebur128 0.1.11 (https://github.com/sdroege/ebur128)
+
+```text
+Copyright (c) 2011 Jan Kokemüller
+Copyright (c) 2020 Sebastian Dröge <sebastian@centricular.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+```
+
+### MIT License
+
+Used by:
 - core-foundation-sys 0.8.7 (https://github.com/servo/core-foundation-rs)
 - core-foundation 0.10.1 (https://github.com/servo/core-foundation-rs)
 - core-graphics-types 0.2.0 (https://github.com/servo/core-foundation-rs)
@@ -1500,6 +1529,7 @@ THE SOFTWARE.
 ### MIT License
 
 Used by:
+- bitflags 1.3.2 (https://github.com/bitflags/bitflags)
 - bitflags 2.13.2 (https://github.com/bitflags/bitflags)
 - glob 0.3.4 (https://github.com/rust-lang/glob)
 - log 0.4.35 (https://github.com/rust-lang/log)
@@ -4851,6 +4881,7 @@ Used by:
 - brotli-decompressor 6.4.2 (https://github.com/dropbox/rust-brotli-decompressor)
 - cargo_toml 1.0.1 (https://gitlab.com/lib.rs/cargo_toml)
 - cesu8 1.1.0 (https://github.com/emk/cesu8-rs)
+- dasp_frame 0.11.0 (https://github.com/rustaudio/dasp.git)
 - dasp_sample 0.11.0 (https://github.com/rustaudio/sample.git)
 - dispatch2 0.3.1 (https://github.com/madsmtm/objc2)
 - dlopen2 0.8.2 (https://github.com/OpenByteDev/dlopen2)

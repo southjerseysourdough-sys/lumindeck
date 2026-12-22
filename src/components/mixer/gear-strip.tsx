@@ -4,7 +4,16 @@ import { useMixerControl } from '@/hooks/use-engine-control';
 import type { EqBand, MixerChannel, MixerSide } from '@/lib/engine/types';
 import { formatFilter } from '@/lib/performance/filter';
 import { CueButton } from './phones-panel';
-import { setFader, setFilter, toggleKill, useFader, useFilter, useKill } from '@/stores/tone';
+import {
+  setFader,
+  setFilter,
+  setTrim,
+  toggleKill,
+  useFader,
+  useFilter,
+  useKill,
+  useTrim,
+} from '@/stores/tone';
 
 const SIDES = [
   ['a', 'A'],
@@ -65,12 +74,12 @@ function EqRow({ deck, letter, band, legend, shortcut, initial }: EqRowProps) {
 /** A mixer channel: trim, isolator EQ with kills, filter, long fader and crossfader switch. */
 export function GearStrip({ deck, initial }: { deck: number; initial: MixerChannel }) {
   const letter = deck === 0 ? 'A' : 'B';
-  const [trim, setTrim] = useMixerControl(initial.trimDb, (db) => ({ type: 'trim', deck, db }));
   const [side, setSide] = useMixerControl(initial.side, (value: MixerSide) => ({
     type: 'assignment',
     deck,
     side: value,
   }));
+  const trim = useTrim(deck);
   const filter = useFilter(deck);
   const level = useFader(deck);
   const eq = { deck, letter };
@@ -87,7 +96,9 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             max={12}
             resetValue={0}
             value={trim}
-            onValueChange={setTrim}
+            onValueChange={(db) => {
+              setTrim(deck, db);
+            }}
           />
           <CueButton deck={deck} letter={letter} />
           <EqRow {...eq} band="high" legend="Hi" shortcut="K" initial={initial.eqDb.high} />
