@@ -2,6 +2,7 @@
 
 mod analysis;
 mod commands;
+mod covers;
 mod ipc;
 mod queue;
 mod settings;
@@ -10,9 +11,14 @@ mod state;
 use tauri::{Emitter, Manager};
 
 pub fn run() {
+    let covers = covers::Covers::default();
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::default())
+        .register_asynchronous_uri_scheme_protocol(
+            covers::SCHEME,
+            move |context, request, responder| covers.answer(&context, &request, responder),
+        )
         .setup(|app| {
             // Not the roaming folder: this grows, and belongs to the files on this computer.
             let local = app.path().app_local_data_dir().ok();

@@ -31,6 +31,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Right-click a track to load, rate or sort it into crates.
 - Files that were moved or renamed are recognised and keep their hot cues, analysis, rating, crates and
   history.
+- Covers from the files in the track list and on the decks.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

@@ -234,6 +234,7 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | uuid                         | 1.29.3            | MIT OR Apache-2.0                       | 2026-11 | Track/crate IDs                                                        | 5     |
 | directories                  | 6.0.0             | MIT OR Apache-2.0                       | 2025-01 | App data paths                                                         | 5     |
 | image                        | 0.25.10           | MIT OR Apache-2.0                       | 2026-03 | Artwork thumbnails                                                     | 5     |
+| percent-encoding             | 2.3.2             | MIT OR Apache-2.0                       | 2025    | Addresses of covers. Tauri uses it as well                             | 5     |
 | flacenc                      | 0.5.1             | Apache-2.0                              | 2025-12 | FLAC recording export                                                  | 6     |
 | midir                        | 0.11.2            | MIT                                     | 2026-11 | MIDI controllers                                                       | 7     |
 | cargo-about (tool)           | 0.9.3             | MIT OR Apache-2.0                       | 2026-10 | THIRD_PARTY_LICENSES.md                                                | 1     |
@@ -746,7 +747,15 @@ cues, so they are there again when a folder comes back.
 is that file (`crates/library/src/moved.rs`). If several agree, the name decides; if that does not either,
 they count as new. A file on a drive that is not plugged in was copied, not moved.
 
-Next: artwork.
+**Covers built (2026-12-22).** The page asks for `http://cover.localhost/<path>` like for any picture; one
+thread below everything else reads the picture from the file, makes it 112 pixels large and keeps it in the
+library (schema step 8, about 5 KB each). The last one asked for goes first, as the list has moved on from
+the others. Pictures next to the file (`cover.jpg`) are not looked at. JPEG and PNG only.
+
+Checked in the app with 5,000 tracks and 204 new covers of 1,400 pixels: 10 ms per frame while scrolling, no
+late audio.
+
+All of phase 5 is built. Open: a look at it with the owner's real tracks.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 

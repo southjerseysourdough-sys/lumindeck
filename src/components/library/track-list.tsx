@@ -7,6 +7,7 @@ import { keyFit, tempoFits, type KeyFit, type MixReference } from '@/lib/library
 import type { SortBy } from '@/lib/library/view';
 import { formatKey } from '@/lib/performance/key';
 import { formatLength } from '@/lib/format';
+import { Cover } from '@/components/cover';
 import { cn } from '@/lib/utils';
 import { playedTonight, useHistoryStore } from '@/stores/history';
 import { loadOnFreeDeck, useLibraryStore } from '@/stores/library';
@@ -200,14 +201,11 @@ const Row = memo(function Row({
           </span>
         )}
       </span>
-      <span role="gridcell" className={cn(cell, !played && 'text-fg')}>
-        {track.title}
+      <span role="gridcell" className="flex min-w-0 items-center gap-2">
+        <Cover path={track.path} className="size-7" />
+        <span className={cn('truncate', !played && 'text-fg')}>{track.title}</span>
         {played && (
-          <Check
-            role="img"
-            aria-label="Played tonight"
-            className="ml-1.5 inline size-3.5 text-ok"
-          />
+          <Check role="img" aria-label="Played tonight" className="size-3.5 shrink-0 text-ok" />
         )}
       </span>
       <span role="gridcell" className={cell}>

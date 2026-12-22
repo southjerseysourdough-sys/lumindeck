@@ -4,6 +4,8 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use lofty::config::ParseOptions;
+use lofty::file::TaggedFile;
+use lofty::picture::PictureType;
 use lofty::prelude::*;
 use lofty::probe::Probe;
 use lofty::tag::Tag;
@@ -41,17 +43,34 @@ impl Tags {
     }
 }
 
-fn from_file(path: &Path) -> Option<Tags> {
-    // Pictures are large and not needed here.
-    let options = ParseOptions::new().read_cover_art(false);
+/// The cover in a file, as it is in there. The inner `None` means that it has none, the outer that the
+/// file cannot be read.
+pub(crate) fn picture(path: &Path) -> Option<Option<Vec<u8>>> {
+    std::panic::catch_unwind(|| {
+        let options = ParseOptions::new().read_properties(false);
+        let file = probe(path, options)?;
+        let pictures = || file.tags().iter().flat_map(Tag::pictures);
+        let front = pictures().find(|p| p.pic_type() == PictureType::CoverFront);
+        Some(front.or_else(|| pictures().next()).map(|p| p.data().into()))
+    })
+    .ok()
+    .flatten()
+}
+
+fn probe(path: &Path, options: ParseOptions) -> Option<TaggedFile> {
     // The type is told by the content: files with a wrong extension are common.
-    let file = Probe::open(path)
+    Probe::open(path)
         .ok()?
         .options(options)
         .guess_file_type()
         .ok()?
         .read()
-        .ok()?;
+        .ok()
+}
+
+fn from_file(path: &Path) -> Option<Tags> {
+    // Pictures are large and not needed here.
+    let file = probe(path, ParseOptions::new().read_cover_art(false))?;
     // A file can have several kinds of tag, each filled in differently. The usual kind goes first.
     let kinds = || file.primary_tag().into_iter().chain(file.tags());
     let first = |get: fn(&Tag) -> Option<Cow<'_, str>>| kinds().find_map(|t| get(t).and_then(tidy));

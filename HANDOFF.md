@@ -82,8 +82,9 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 5 (library) on `phase-5-library`. Folders,
-   list, search, sort, loading, folder watching, background analysis, mixing hints and filters are built; next
-   are rating, crates, history and the prepare queue. See PLAN.md.
+   list, search, sort, loading, folder watching, background analysis, mixing hints, filters, rating, crates,
+   prepare, history, moved files and covers are built. Next: a look with real tracks, then merge as v0.5.0.
+   See PLAN.md.
 
 ## Session log
 
@@ -110,4 +111,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                                        |
 | 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.                      |
 | 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching, background analysis. |
-| 2026-12-22 | Claude Code | Phase 5: mixing hints and library filters.                                                                    |
+| 2026-12-22 | Claude Code | Phase 5: mixing hints, filters, rating, crates, prepare, history, moved files, covers.                        |

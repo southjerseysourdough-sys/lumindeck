@@ -2,6 +2,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { Eject, FolderOpen, Loader2, SkipBack } from 'lucide-react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
+import { Cover } from '@/components/cover';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
@@ -103,6 +104,7 @@ export function DeckPanel({ deck, compact = false }: DeckPanelProps) {
         >
           {letter}
         </div>
+        {track && <Cover path={track.info.path} className="size-9 rounded-md" />}
         {focused && <span className="sr-only">Keyboard focus deck</span>}
         <div className="min-w-0 flex-1">
           {track ? (

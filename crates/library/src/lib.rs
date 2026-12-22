@@ -1,6 +1,7 @@
 //! What Lumindeck remembers about tracks, in one SQLite file. No Tauri dependency.
 
 mod analysis;
+mod covers;
 mod crates;
 mod cues;
 mod moved;

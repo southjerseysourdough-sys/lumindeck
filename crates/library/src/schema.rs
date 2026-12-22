@@ -72,6 +72,13 @@ const STEPS: &[&str] = &[
         artist TEXT,
         at     INTEGER NOT NULL
     ) STRICT;",
+    // 8: covers, made small. No picture means that the file has none.
+    "CREATE TABLE covers (
+        path        TEXT PRIMARY KEY,
+        size        INTEGER NOT NULL,
+        modified_ns INTEGER NOT NULL,
+        jpeg        BLOB
+    ) STRICT;",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

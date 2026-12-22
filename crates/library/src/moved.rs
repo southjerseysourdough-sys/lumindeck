@@ -110,6 +110,10 @@ fn rename(transaction: &Transaction<'_>, old: &str, new: &str) -> rusqlite::Resu
         "UPDATE OR REPLACE analysis SET path = ?2 WHERE path = ?1",
         both,
     )?;
+    transaction.execute(
+        "UPDATE OR REPLACE covers SET path = ?2 WHERE path = ?1",
+        both,
+    )?;
     // Hot cues set in the new place already are the ones that count.
     transaction.execute(
         "UPDATE hot_cues SET path = ?2 WHERE path = ?1

@@ -20,6 +20,7 @@ rtrb = "0.4.1"
 rustfft = "6.4.1"
 ebur128 = "0.1.11"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 lofty = "0.26.0"
 # Not 9: that needs xxhash-rust, whose license (BSL-1.0) is not on the list.
 notify = "8.2.0"

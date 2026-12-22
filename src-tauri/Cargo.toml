@@ -21,6 +21,7 @@ serde_json.workspace = true
 lumindeck-analysis = { path = "../crates/analysis" }
 lumindeck-engine = { path = "../crates/engine" }
 lumindeck-library = { path = "../crates/library" }
+percent-encoding = "2.3.2"
 thread-priority.workspace = true
 assert_no_alloc = { workspace = true, optional = true }
 

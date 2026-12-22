@@ -8,6 +8,7 @@ const UNDO: &[&str] = &[
     "DROP TABLE ratings;",
     "DROP TABLE crates; DROP TABLE crate_tracks;",
     "DROP TABLE plays;",
+    "DROP TABLE covers;",
 ];
 
 /// Makes a library file what it was when only so many steps existed.
