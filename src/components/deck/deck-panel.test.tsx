@@ -37,6 +37,7 @@ const playing: DeckSnapshot = {
   loading: false,
   engineTimeNs: 0,
   sampleRate: 48_000,
+  pitch: 1,
 };
 
 function renderDeck() {

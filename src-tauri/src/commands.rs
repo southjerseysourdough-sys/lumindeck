@@ -94,7 +94,7 @@ pub fn seek(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<
     })
 }
 
-/// Tempo ratio from the pitch fader and bend; the engine clamps it to plus or minus 50 percent.
+/// Motor speed ratio from the pitch fader and 33/45 switch; the engine clamps it.
 #[tauri::command]
 pub fn set_pitch(state: State<'_, AppState>, deck: usize, ratio: f64) -> CmdResult<()> {
     check_deck(deck)?;

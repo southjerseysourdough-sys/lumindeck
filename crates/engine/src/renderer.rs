@@ -44,7 +44,7 @@ pub enum EngineCommand {
         deck: usize,
         frame: f64,
     },
-    /// Tempo ratio from the pitch fader and bend (1.0 = original speed).
+    /// Motor speed ratio from the pitch fader and 33/45 switch (1.0 = original speed).
     SetPitch {
         deck: usize,
         ratio: f64,
@@ -90,6 +90,11 @@ impl Shared {
         u64::try_from(at.saturating_duration_since(self.start).as_nanos()).unwrap_or(u64::MAX)
     }
 }
+
+/// Motor speed limits: the slowest is 33⅓ rpm at -50 percent, the fastest leaves room for 45 rpm
+/// at +50 percent (1.35 x 1.5).
+const PITCH_MIN: f64 = 0.5;
+const PITCH_MAX: f64 = 2.1;
 
 #[derive(Debug)]
 struct Deck {
@@ -174,7 +179,7 @@ impl Deck {
 
     fn set_pitch(&mut self, ratio: f64) {
         if ratio.is_finite() {
-            self.pitch = ratio.clamp(0.5, 1.5);
+            self.pitch = ratio.clamp(PITCH_MIN, PITCH_MAX);
         }
     }
 
@@ -298,6 +303,7 @@ impl Deck {
             None => DeckSnapshot {
                 engine_time_ns,
                 sample_rate,
+                pitch: self.pitch,
                 ..DeckSnapshot::default()
             },
             Some(t) => DeckSnapshot {
@@ -314,6 +320,7 @@ impl Deck {
                 loading: !t.is_complete(),
                 engine_time_ns,
                 sample_rate,
+                pitch: self.pitch,
             },
         }
     }
@@ -690,7 +697,8 @@ mod tests {
         let s = link.shared.decks[0].snapshot();
         assert!((s.position - 4800.0 * 1.08).abs() < 1e-6);
         assert!((s.rate - 1.08).abs() < 1e-9);
-        // Out of range ratios are clamped to plus or minus 50 percent.
+        assert!((s.pitch - 1.08).abs() < 1e-9, "the UI can read pitch back");
+        // Out of range ratios are clamped.
         push(
             &mut link,
             EngineCommand::SetPitch {
@@ -698,8 +706,9 @@ mod tests {
                 ratio: 9.0,
             },
         );
-        render(&mut r, 48_000);
-        assert!((link.shared.decks[0].snapshot().rate - 1.5).abs() < 1e-9);
+        // Half a second: enough to reach full speed without running off the end of the track.
+        render(&mut r, 24_000);
+        assert!((link.shared.decks[0].snapshot().rate - PITCH_MAX).abs() < 1e-9);
     }
 
     #[test]

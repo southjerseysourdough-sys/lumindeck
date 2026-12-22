@@ -21,6 +21,7 @@ const deck = (trackId: number, playing: boolean): DeckSnapshot => ({
   loading: false,
   engineTimeNs: 0,
   sampleRate: 48_000,
+  pitch: 1,
 });
 
 function key(type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}) {

@@ -25,6 +25,7 @@ it('updates the accessible duration on replacement and clears the position on ej
     loading: false,
     engineTimeNs: 0,
     sampleRate: 48_000,
+    pitch: 1,
   };
   const onSeek = vi.fn();
   useEngineStore.setState({ decks: [track] });

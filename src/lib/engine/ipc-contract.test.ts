@@ -56,6 +56,7 @@ describe('IPC contract', () => {
         'framesReady',
         'framesTotal',
         'loading',
+        'pitch',
         'playing',
         'position',
         'rate',

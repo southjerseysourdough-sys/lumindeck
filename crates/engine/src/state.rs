@@ -68,9 +68,13 @@ pub struct DeckSnapshot {
     /// Nanoseconds since engine start at which `position` is heard (includes output latency).
     pub engine_time_ns: u64,
     pub sample_rate: u32,
+    /// Motor speed ratio set by the pitch fader and 33/45 switch (1.0 = 33⅓ rpm, no pitch).
+    pub pitch: f64,
 }
 
-const DECK_WORDS: usize = 8;
+const DECK_WORDS: usize = 9;
+/// Pitch is stored XORed with 1.0, so the zeroed state before the first publish reads as 1.0.
+const UNITY_BITS: u64 = 1.0f64.to_bits();
 
 /// Seqlock-backed [`DeckSnapshot`].
 #[derive(Debug, Default)]
@@ -89,6 +93,7 @@ impl DeckState {
             s.frames_total,
             s.engine_time_ns,
             u64::from(s.sample_rate),
+            s.pitch.to_bits() ^ UNITY_BITS,
         ]);
     }
 
@@ -104,6 +109,7 @@ impl DeckState {
             frames_total: w[5],
             engine_time_ns: w[6],
             sample_rate: u32::try_from(w[7]).unwrap_or(0),
+            pitch: f64::from_bits(w[8] ^ UNITY_BITS),
         }
     }
 }
@@ -262,6 +268,7 @@ mod tests {
     #[test]
     fn deck_snapshot_round_trips() {
         let state = DeckState::default();
+        assert_eq!(state.snapshot().pitch, 1.0, "unity before first publish");
         let s = DeckSnapshot {
             track_id: 7,
             playing: true,
@@ -272,6 +279,7 @@ mod tests {
             loading: true,
             engine_time_ns: 99,
             sample_rate: 48_000,
+            pitch: 1.35,
         };
         state.publish(&s);
         assert_eq!(state.snapshot(), s);

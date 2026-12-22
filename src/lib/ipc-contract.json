@@ -20,6 +20,7 @@
         "framesReady": 96000,
         "framesTotal": 480000,
         "loading": true,
+        "pitch": 1.0,
         "playing": true,
         "position": 4800.5,
         "rate": 1.0,

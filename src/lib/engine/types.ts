@@ -49,6 +49,8 @@ export interface DeckSnapshot {
   /** Engine clock (ns since start) at which `position` is heard. */
   engineTimeNs: number;
   sampleRate: number;
+  /** Motor speed ratio from the pitch fader and 33/45 switch (1 = 33⅓ rpm, no pitch). */
+  pitch: number;
 }
 
 export interface EngineStats {
