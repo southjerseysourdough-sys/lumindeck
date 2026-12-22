@@ -5,8 +5,10 @@ import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { BINS_PER_SECOND } from '@/lib/waveform/bins';
 import { bandColors, drawColumns, type BandColors } from '@/lib/waveform/draw';
 import { cueColors, cueMarks, drawCues } from '@/lib/waveform/cues';
+import { drawLoops, loopMarks } from '@/lib/waveform/loops';
 import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
+import { loopStart } from '@/stores/loops';
 import { deckWaveform } from '@/stores/waveforms';
 
 interface PositionBarProps {
@@ -115,7 +117,9 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
       const hotCues = set?.trackId === snap?.trackId ? set?.cues : undefined;
       const marks = cueMarks(hotCues, (snap?.cue ?? 0) / sampleRate, cues.current, c.head);
       const secondsPerPixel = total / sampleRate / width;
-      drawCues(ctx, marks, { width, height, leftSeconds: 0, secondsPerPixel }, dpr, false);
+      const view = { width, height, leftSeconds: 0, secondsPerPixel };
+      drawLoops(ctx, loopMarks(snap, loopStart(deck)), view, c.head, dpr);
+      drawCues(ctx, marks, view, dpr, false);
 
       const x = Math.round(width * playedFraction);
       ctx.save();

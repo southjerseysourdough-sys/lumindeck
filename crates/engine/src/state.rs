@@ -78,9 +78,16 @@ pub struct DeckSnapshot {
     pub cue: f64,
     /// Plays only while a cue is held, then returns to it.
     pub previewing: bool,
+    /// The last loop set, in frames; both 0 without one.
+    pub loop_start: f64,
+    pub loop_end: f64,
+    /// That loop repeats now.
+    pub looping: bool,
+    /// The playhead came round the loop, so just after its start the end of it is still heard.
+    pub lapped: bool,
 }
 
-const DECK_WORDS: usize = 10;
+const DECK_WORDS: usize = 12;
 /// Pitch is stored XORed with 1.0, so the zeroed state before the first publish reads as 1.0.
 const UNITY_BITS: u64 = 1.0f64.to_bits();
 
@@ -94,6 +101,8 @@ impl DeckState {
         let flags = u64::from(s.playing) | (u64::from(s.loading) << 1)
             | (u64::from(s.key_lock) << 2)
             | (u64::from(s.previewing) << 3)
+            | (u64::from(s.looping) << 4)
+            | (u64::from(s.lapped) << 5)
             // The shift fills the top half, sign included.
             | (u64::from(s.key_shift.cast_unsigned()) << 32);
         self.0.write(&[
@@ -107,6 +116,8 @@ impl DeckState {
             u64::from(s.sample_rate),
             s.pitch.to_bits() ^ UNITY_BITS,
             s.cue.to_bits(),
+            s.loop_start.to_bits(),
+            s.loop_end.to_bits(),
         ]);
     }
 
@@ -127,6 +138,10 @@ impl DeckState {
             key_shift: ((w[1] >> 32) as u32).cast_signed(),
             cue: f64::from_bits(w[9]),
             previewing: w[1] & 8 != 0,
+            loop_start: f64::from_bits(w[10]),
+            loop_end: f64::from_bits(w[11]),
+            looping: w[1] & 16 != 0,
+            lapped: w[1] & 32 != 0,
         }
     }
 }
@@ -353,6 +368,10 @@ mod tests {
             key_shift: -5,
             cue: 678.25,
             previewing: true,
+            loop_start: 1.5,
+            loop_end: 9_000.0,
+            looping: true,
+            lapped: true,
         };
         state.publish(&s);
         assert_eq!(state.snapshot(), s);

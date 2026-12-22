@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use crate::keylock::{CHUNK, KeyLock, Motion, Source};
+use crate::keylock::{CHUNK, KeyLock, Motion};
+use crate::looping::{Loop, SEAM, Source, Tail, mix};
 use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::platter::{Drive, Platter, STOPPED, speed_gain};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
@@ -62,6 +63,35 @@ pub enum EngineCommand {
     /// The cue or hot cue is let go: a deck that only played because of it goes back to it.
     CueEnd {
         deck: usize,
+    },
+    /// Repeats a stretch of track from now on. A playhead past its end goes back into it, in time.
+    SetLoop {
+        deck: usize,
+        start: f64,
+        end: f64,
+    },
+    /// Like [`SetLoop`](Self::SetLoop), but [`EndRoll`](Self::EndRoll) carries on where the track
+    /// would be without it.
+    Roll {
+        deck: usize,
+        start: f64,
+        end: f64,
+    },
+    EndRoll {
+        deck: usize,
+    },
+    /// Leaves the loop. The deck plays on from where it is.
+    ExitLoop {
+        deck: usize,
+    },
+    /// Goes back to the last loop.
+    Reloop {
+        deck: usize,
+    },
+    /// Moves the playhead by this many frames without losing the beat.
+    Jump {
+        deck: usize,
+        frames: f64,
     },
     /// Puts the cue at a frame position without moving the record.
     SetCue {
@@ -177,6 +207,14 @@ struct Deck {
     cue: f64,
     /// Where the deck goes back to when the cue that made it play is let go.
     preview: Option<f64>,
+    /// The last loop set, repeating or not.
+    last_loop: Option<Loop>,
+    looping: bool,
+    /// The playhead has come round at least once.
+    lapped: bool,
+    /// Where the track would be without the roll that is held.
+    roll: Option<f64>,
+    tail: Option<Tail>,
 }
 
 impl Deck {
@@ -197,6 +235,11 @@ impl Deck {
             coasting: false,
             cue: 0.0,
             preview: None,
+            last_loop: None,
+            looping: false,
+            lapped: false,
+            roll: None,
+            tail: None,
         }
     }
 
@@ -240,6 +283,19 @@ impl Deck {
     fn seek(&mut self, frame: f64) {
         let frame = frame.max(0.0);
         self.rise = 1.0 / RAMP_FRAMES;
+        self.lapped = false;
+        let old = self.looped();
+        // A roll has nowhere to carry on from any more.
+        if self.roll.take().is_some() || old.is_some_and(|l| !l.contains(frame)) {
+            self.looping = false;
+            if old.is_some_and(|l| !l.is_clear_at(self.position)) {
+                self.tail = Some(Tail {
+                    looped: old,
+                    offset: 0.0,
+                    left: SEAM,
+                });
+            }
+        }
         if self.hand.is_some() {
             self.position = frame;
             self.hand = Some(frame);
@@ -300,6 +356,116 @@ impl Deck {
             }
             self.pause();
         }
+    }
+
+    /// The loop that repeats now.
+    fn looped(&self) -> Option<Loop> {
+        self.last_loop.filter(|_| self.looping)
+    }
+
+    /// Changes how the track goes on: which loop repeats, and where the playhead is. The old way
+    /// fades into the new one, so it can happen at any moment.
+    fn reroute(&mut self, looped: Option<Loop>, position: f64, lock: &mut KeyLock) {
+        let old = self.looped();
+        let here = self.position;
+        if looped.is_some() {
+            self.last_loop = looped;
+        }
+        self.looping = looped.is_some();
+        self.lapped = false;
+        self.position = position;
+        let offset = here - position;
+        if let Some(target) = self.hand.as_mut() {
+            *target -= offset;
+        }
+        if !self.running || self.gain <= 0.0 {
+            if offset != 0.0 {
+                lock.jumped();
+            }
+            return;
+        }
+        let clear = |l: Option<Loop>, at: f64| l.is_none_or(|l| l.is_clear_at(at));
+        if offset != 0.0 || !clear(old, here) || !clear(looped, here) {
+            self.tail = Some(Tail {
+                looped: old,
+                offset,
+                left: SEAM,
+            });
+        }
+        lock.moved(-offset);
+        lock.rerouted(|head| offset == 0.0 && clear(old, head) && clear(looped, head));
+    }
+
+    fn set_loop(&mut self, start: f64, end: f64, roll: bool, lock: &mut KeyLock) {
+        let Some(track) = self.track.as_deref() else {
+            return;
+        };
+        let total = track.frames_estimate() as f64;
+        let Some(new) = Loop::new(start.max(0.0), end.min(total)) else {
+            return;
+        };
+        if !roll {
+            self.roll = None;
+        } else if self.roll.is_none() {
+            self.roll = Some(self.position);
+        }
+        self.reroute(Some(new), new.place(self.position), lock);
+    }
+
+    fn end_roll(&mut self, lock: &mut KeyLock) {
+        if let Some(position) = self.roll.take() {
+            self.reroute(None, position, lock);
+        }
+    }
+
+    fn exit_loop(&mut self, lock: &mut KeyLock) {
+        self.roll = None;
+        self.reroute(None, self.position, lock);
+    }
+
+    fn reloop(&mut self, lock: &mut KeyLock) {
+        let Some(last) = self.last_loop else {
+            return;
+        };
+        self.roll = None;
+        let to = if last.contains(self.position) {
+            self.position
+        } else {
+            last.start
+        };
+        self.reroute(Some(last), to, lock);
+    }
+
+    fn jump(&mut self, frames: f64, lock: &mut KeyLock) {
+        let Some(track) = self.track.as_deref() else {
+            return;
+        };
+        let to = self.position + frames;
+        // There is no beat to keep before the start or after the end of the track.
+        if !frames.is_finite() || to < 0.0 || to >= track.frames_estimate() as f64 {
+            return;
+        }
+        let rolling = self.roll.take().is_some();
+        let kept = self.looped().filter(|l| !rolling && l.contains(to));
+        self.reroute(kept, to, lock);
+    }
+
+    /// Takes a playhead that ran past the end of the loop back into it.
+    fn wrap(&mut self, lock: &mut KeyLock) {
+        let Some(l) = self.looped() else { return };
+        let offset = l.place(self.position) - self.position;
+        if offset == 0.0 {
+            return;
+        }
+        self.lapped = true;
+        self.position += offset;
+        if let Some(target) = self.hand.as_mut() {
+            *target += offset;
+        }
+        if let Some(tail) = self.tail.as_mut() {
+            tail.offset -= offset;
+        }
+        lock.moved(offset);
     }
 
     fn set_pitch(&mut self, ratio: f64) {
@@ -375,9 +541,11 @@ impl Deck {
     fn advance(&mut self, ready: usize, complete: bool, path: &mut [Step]) -> (usize, f64) {
         let ramp = 1.0 / RAMP_FRAMES;
         let mut made = 0;
+        // A loop that is decoded never runs out of track.
+        let repeats = self.looped().is_some_and(|l| l.end <= ready as f64);
         for step in path {
             let pos = self.position;
-            if pos >= ready as f64 {
+            if pos >= ready as f64 && !repeats {
                 if let Some(seek) = self.pending_seek.take() {
                     // Silent already, so there is no fade to wait for.
                     self.position = seek;
@@ -416,6 +584,9 @@ impl Deck {
             }
             let drive = self.drive();
             let speed = self.platter.step(&mut self.position, drive);
+            if let Some(position) = self.roll.as_mut() {
+                *position = (*position + self.position - pos).max(0.0);
+            }
             *step = Step {
                 position: pos,
                 gain: self.gain * speed_gain(speed),
@@ -483,6 +654,7 @@ impl Deck {
             track,
             ready: track.frames_ready(),
             complete: track.is_complete(),
+            looped: self.looped(),
         };
         if !self.running {
             channel.settle();
@@ -502,18 +674,37 @@ impl Deck {
                 self.motion(),
                 made,
             );
+            let tail = self.tail;
+            let before = Source {
+                looped: tail.and_then(|t| t.looped),
+                ..source
+            };
             let (now, later) = out.split_at_mut(made);
             let (cued, cued_later) = phones.split_at_mut(made);
             for (i, ((frame, cued), step)) in now.iter_mut().zip(cued).zip(&path).enumerate() {
                 let plain = if lock.covers() {
                     [0.0; 2]
                 } else {
-                    cubic(track, step.position, source.ready)
+                    let sound = source.read(step.position);
+                    match tail {
+                        Some(tail) if tail.left > i as f64 => {
+                            let old = before.read(step.position + tail.offset);
+                            mix(sound, old, ((tail.left - i as f64) / SEAM) as f32)
+                        }
+                        _ => sound,
+                    }
                 };
                 channel.add(frame, cued, lock.blend(i, plain), step.gain);
             }
             out = later;
             phones = cued_later;
+            self.tail = tail
+                .map(|t| Tail {
+                    left: t.left - made as f64,
+                    ..t
+                })
+                .filter(|t| t.left > 0.0);
+            self.wrap(lock);
         }
     }
 
@@ -542,6 +733,10 @@ impl Deck {
                 pitch: self.pitch,
                 cue: self.cue,
                 previewing: self.preview.is_some(),
+                loop_start: self.last_loop.map_or(0.0, |l| l.start),
+                loop_end: self.last_loop.map_or(0.0, |l| l.end),
+                looping: self.looping,
+                lapped: self.lapped,
                 ..DeckSnapshot::default()
             },
         }
@@ -726,6 +921,48 @@ impl Renderer {
                 EngineCommand::CueEnd { deck } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.cue_end();
+                    }
+                }
+                EngineCommand::SetLoop { deck, start, end } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.set_loop(start, end, false, lock);
+                    }
+                }
+                EngineCommand::Roll { deck, start, end } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.set_loop(start, end, true, lock);
+                    }
+                }
+                EngineCommand::EndRoll { deck } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.end_roll(lock);
+                    }
+                }
+                EngineCommand::ExitLoop { deck } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.exit_loop(lock);
+                    }
+                }
+                EngineCommand::Reloop { deck } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.reloop(lock);
+                    }
+                }
+                EngineCommand::Jump { deck, frames } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.jump(frames, lock);
                     }
                 }
                 EngineCommand::SetCue { deck, frame } => {

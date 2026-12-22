@@ -12,6 +12,17 @@ import {
 import { heldPitch } from '@/lib/performance/pitch';
 import { clearHotCue, pressCue, pressHotCue, releaseCue, releaseCues } from '@/stores/cues';
 import { deckSnapshot, useEngineStore } from '@/stores/engine';
+import {
+  beatJump,
+  loopIn,
+  loopOut,
+  pressRoll,
+  releaseRoll,
+  releaseRolls,
+  reloop,
+  resizeLoop,
+  toggleLoop,
+} from '@/stores/loops';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
 import { faderLevel, filterPosition, setFader, setFilter, toggleKill } from '@/stores/tone';
@@ -111,6 +122,27 @@ export function usePerformanceKeys(): void {
         case 'hotCue':
           pressHotCue(targetDeck(action.otherDeck), action.slot, code);
           break;
+        case 'loop':
+          toggleLoop(targetDeck(action.otherDeck));
+          break;
+        case 'loopSize':
+          resizeLoop(targetDeck(action.otherDeck), action.direction);
+          break;
+        case 'reloop':
+          reloop(targetDeck(action.otherDeck));
+          break;
+        case 'roll':
+          pressRoll(targetDeck(action.otherDeck), code);
+          break;
+        case 'loopIn':
+          loopIn(targetDeck(action.otherDeck));
+          break;
+        case 'loopOut':
+          loopOut(targetDeck(action.otherDeck));
+          break;
+        case 'jump':
+          beatJump(targetDeck(action.otherDeck), action.direction);
+          break;
         case 'cut':
           state.pressCut(code);
           break;
@@ -157,6 +189,7 @@ export function usePerformanceKeys(): void {
         case 'releaseAll':
           state.releaseAll();
           releaseCues();
+          releaseRolls();
           break;
       }
     };
@@ -184,6 +217,7 @@ export function usePerformanceKeys(): void {
       }
       const state = store.getState();
       if (action.type === 'cue' || action.type === 'hotCue') releaseCue(event.code);
+      if (action.type === 'roll') releaseRoll(event.code);
       if (action.type === 'cut') state.releaseCut(event.code);
       if (action.type === 'glide') state.releaseGlide(event.code);
       if (action.type === 'sweep') state.releaseSweep(event.code);
@@ -203,6 +237,7 @@ export function usePerformanceKeys(): void {
     const onBlur = () => {
       store.getState().releaseAll();
       releaseCues();
+      releaseRolls();
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -217,6 +252,7 @@ export function usePerformanceKeys(): void {
       if (frame !== 0) cancelAnimationFrame(frame);
       store.getState().releaseAll();
       releaseCues();
+      releaseRolls();
     };
   }, []);
 }

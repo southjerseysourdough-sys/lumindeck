@@ -110,7 +110,8 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `Z`, `X` | Crossfader glides toward A / toward B while held.                                                                              |
 | `C`      | Crossfader to centre.                                                                                                          |
 | `V`      | Spinback. `B`: brake.                                                                                                          |
-| `Q`      | Auto loop (4 beats) on/off. `W`, `E`: halve / double. `R`: reloop.                                                             |
+| `Q`      | Loop on/off, 4 beats unless changed. `W`, `E`: halve / double. `R`: back into the last loop, or out of it.                     |
+| `T`      | Roll: loops while held, then carries on where the track would be.                                                              |
 | `1`–`4`  | Hot cues 1–4 (Ctrl+key clears).                                                                                                |
 | `` ` ``  | Swap focus to the other deck.                                                                                                  |
 | `Esc`    | Release everything: grabbed record, held cuts, pointer lock.                                                                   |
@@ -126,6 +127,8 @@ but never click.
 | Key           | Action                                                                      |
 | ------------- | --------------------------------------------------------------------------- |
 | `5`–`8`       | Hot cues 5–8                                                                |
+| `I`, `O`      | Loop in / loop out, on the nearest beat                                     |
+| `←` / `→`     | Jump back / ahead by the loop length                                        |
 | `↑` / `↓`     | Channel fader up / down (Shift: other deck)                                 |
 | `[` / `]`     | Pitch bend down / up while held (4 percent)                                 |
 | `-` / `=`     | Pitch fader step down / up; hold to run                                     |

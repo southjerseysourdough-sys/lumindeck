@@ -1,8 +1,7 @@
 import { toast } from 'sonner';
 import { create } from 'zustand';
-import { predictPosition } from '@/lib/engine/clock';
 import { engine, errorMessage } from '@/lib/engine/client';
-import { deckSnapshot, engineClock } from '@/stores/engine';
+import { deckSnapshot, heardSeconds } from '@/stores/engine';
 import { useTracksStore } from '@/stores/tracks';
 
 /** Seconds of each hot cue; `null` where there is none. */
@@ -55,11 +54,7 @@ export function pressHotCue(deck: number, slot: number, code: string): void {
     engine.hotCue(deck, seconds).catch(report);
     return;
   }
-  // What is heard now, not what the engine last reported.
-  const position = engineClock.ready
-    ? predictPosition(snapshot, engineClock.engineNs(performance.now()))
-    : snapshot.position;
-  putHotCue(deck, set.trackId, slot, Math.max(0, position / Math.max(snapshot.sampleRate, 1)));
+  putHotCue(deck, set.trackId, slot, heardSeconds(snapshot));
 }
 
 /** A key or pad comes up. The deck goes back once nothing holds a cue on it any more. */

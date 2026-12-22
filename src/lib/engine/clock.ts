@@ -40,7 +40,14 @@ export class ClockSync {
  */
 export function predictPosition(snapshot: DeckSnapshot, engineNowNs: number): number {
   const dtSeconds = (engineNowNs - snapshot.engineTimeNs) / 1e9;
-  const position = snapshot.position + dtSeconds * snapshot.rate * snapshot.sampleRate;
+  let position = snapshot.position + dtSeconds * snapshot.rate * snapshot.sampleRate;
+  const { looping, lapped, loopStart, loopEnd } = snapshot;
+  const length = loopEnd - loopStart;
+  if (looping && length > 0) {
+    // The engine is ahead of what is heard, so the end of the last round may still be playing.
+    if (lapped && position < loopStart && snapshot.position >= loopStart) position += length;
+    if (position >= loopEnd) position = loopStart + ((position - loopStart) % length);
+  }
   const end = snapshot.framesTotal > 0 ? snapshot.framesTotal : Number.POSITIVE_INFINITY;
   return Math.min(Math.max(position, 0), end);
 }

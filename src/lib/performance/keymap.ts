@@ -5,6 +5,13 @@ export type PerformanceAction =
   | { type: 'playPause'; otherDeck: boolean }
   | { type: 'cue'; otherDeck: boolean }
   | { type: 'hotCue'; slot: number; otherDeck: boolean }
+  | { type: 'loop'; otherDeck: boolean }
+  | { type: 'loopSize'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'reloop'; otherDeck: boolean }
+  | { type: 'roll'; otherDeck: boolean }
+  | { type: 'loopIn'; otherDeck: boolean }
+  | { type: 'loopOut'; otherDeck: boolean }
+  | { type: 'jump'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'cut' }
   | { type: 'toggleFaderMode' }
   | { type: 'glide'; direction: -1 | 1 }
@@ -21,6 +28,7 @@ export type PerformanceAction =
 export const HELD_ACTIONS = new Set<PerformanceAction['type']>([
   'cue',
   'hotCue',
+  'roll',
   'cut',
   'glide',
   'sweep',
@@ -48,6 +56,24 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
     case 'Digit7':
     case 'Digit8':
       return { type: 'hotCue', slot: Number(code.slice(-1)) - 1, otherDeck: shift };
+    case 'KeyQ':
+      return { type: 'loop', otherDeck: shift };
+    case 'KeyW':
+      return { type: 'loopSize', direction: -1, otherDeck: shift };
+    case 'KeyE':
+      return { type: 'loopSize', direction: 1, otherDeck: shift };
+    case 'KeyR':
+      return { type: 'reloop', otherDeck: shift };
+    case 'KeyT':
+      return { type: 'roll', otherDeck: shift };
+    case 'KeyI':
+      return { type: 'loopIn', otherDeck: shift };
+    case 'KeyO':
+      return { type: 'loopOut', otherDeck: shift };
+    case 'ArrowLeft':
+      return { type: 'jump', direction: -1, otherDeck: shift };
+    case 'ArrowRight':
+      return { type: 'jump', direction: 1, otherDeck: shift };
     case 'KeyD':
     case 'KeyF':
       return { type: 'cut' };

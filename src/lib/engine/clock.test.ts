@@ -17,7 +17,29 @@ const base: DeckSnapshot = {
   keyShift: 0,
   cue: 0,
   previewing: false,
+  loopStart: 0,
+  loopEnd: 0,
+  looping: false,
+  lapped: false,
 };
+
+describe('a looping deck', () => {
+  const deck = { ...base, playing: true, rate: 1, sampleRate: 1000, framesTotal: 90_000 };
+  const loop = { ...deck, looping: true, loopStart: 2000, loopEnd: 3000, engineTimeNs: 1e9 };
+
+  it('comes round instead of running on', () => {
+    const at = (ms: number) => predictPosition({ ...loop, position: 2990 }, 1e9 + ms * 1e6);
+    expect(at(5)).toBeCloseTo(2995);
+    expect(at(40)).toBeCloseTo(2030);
+  });
+
+  it('still hears the end of the last round just after the start', () => {
+    const early = { ...loop, position: 2010 };
+    expect(predictPosition({ ...early, lapped: true }, 1e9 - 30e6)).toBeCloseTo(2980);
+    // On the first round it is what came before the loop.
+    expect(predictPosition(early, 1e9 - 30e6)).toBeCloseTo(1980);
+  });
+});
 
 describe('ClockSync', () => {
   it('uses the smallest observed offset', () => {

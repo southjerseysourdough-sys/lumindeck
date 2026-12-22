@@ -4,8 +4,10 @@ import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { predictPosition } from '@/lib/engine/clock';
 import { bandColors, drawGrid, ScrollingTiles, type BandColors } from '@/lib/waveform/draw';
 import { cueColors, cueMarks, drawCues } from '@/lib/waveform/cues';
+import { drawLoops, loopMarks } from '@/lib/waveform/loops';
 import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
+import { loopStart } from '@/stores/loops';
 import { deckWaveform, useFactsStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
 
 /**
@@ -46,7 +48,10 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     const set = deckCues(deck);
     const hotCues = set?.trackId === snap?.trackId ? set?.cues : undefined;
     const cueSeconds = (snap?.cue ?? 0) / Math.max(snap?.sampleRate ?? 0, 1);
-    const place = [width, height, centreSeconds, secondsPerPixel, cueSeconds, hotCues?.join()];
+    const loops = loopMarks(snap, loopStart(deck));
+    const loopKey = loops.map((l) => [l.start, l.end, l.on].join());
+    const marked = [cueSeconds, hotCues?.join(), ...loopKey];
+    const place = [width, height, centreSeconds, secondsPerPixel, ...marked];
     const key = [shown?.trackId, shown?.bins.count, tempo != null, ...place].join(' ');
     if (key === drawn.current) return;
     const ctx = canvas.getContext('2d');
@@ -66,7 +71,9 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     cues.current ??= { hot: cueColors(), point: bandColors(deck)[1] };
     const marks = cueMarks(hotCues, cueSeconds, cues.current.hot, cues.current.point);
     const leftSeconds = centreSeconds - (width / 2) * secondsPerPixel;
-    drawCues(ctx, marks, { width, height, leftSeconds, secondsPerPixel }, dpr, true);
+    const area = { width, height, leftSeconds, secondsPerPixel };
+    drawLoops(ctx, loops, area, cues.current.point, dpr);
+    drawCues(ctx, marks, area, dpr, true);
   });
 
   return (

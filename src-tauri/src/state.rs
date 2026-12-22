@@ -174,6 +174,16 @@ impl Performance {
                 deck,
                 frame: was.position * moved,
             })?;
+            if was.loop_end > 0.0 {
+                send(EngineCommand::SetLoop {
+                    deck,
+                    start: was.loop_start * moved,
+                    end: was.loop_end * moved,
+                })?;
+                if !was.looping {
+                    send(EngineCommand::ExitLoop { deck })?;
+                }
+            }
             // A cue that was held is let go: its key will not come up on the new engine.
             if was.playing && !was.previewing {
                 send(EngineCommand::Play { deck })?;

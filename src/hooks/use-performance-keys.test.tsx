@@ -6,6 +6,7 @@ import { useCuesStore } from '@/stores/cues';
 import { useEngineStore } from '@/stores/engine';
 import { startBendSync, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, usePitchStore } from '@/stores/pitch';
+import { useFactsStore } from '@/stores/waveforms';
 import { faderLevel, filterPosition, useToneStore } from '@/stores/tone';
 import { mixerSnapshot } from '@/test/mixer';
 import { usePerformanceKeys } from './use-performance-keys';
@@ -19,6 +20,9 @@ vi.mock('@/lib/engine/client', () => ({
     hotCue: vi.fn(() => Promise.resolve(null)),
     saveHotCue: vi.fn(() => Promise.resolve(null)),
     bend: vi.fn(() => Promise.resolve(null)),
+    setLoop: vi.fn(() => Promise.resolve(null)),
+    endRoll: vi.fn(() => Promise.resolve(null)),
+    beatJump: vi.fn(() => Promise.resolve(null)),
     setPitch: vi.fn(() => Promise.resolve(null)),
     setMixer: vi.fn(() => Promise.resolve(null)),
   },
@@ -40,6 +44,10 @@ const deck = (trackId: number, playing: boolean): DeckSnapshot => ({
   keyShift: 0,
   cue: 0,
   previewing: false,
+  loopStart: 0,
+  loopEnd: 0,
+  looping: false,
+  lapped: false,
 });
 
 function key(type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}) {
@@ -246,5 +254,27 @@ describe('usePerformanceKeys', () => {
     // Other Ctrl combinations are not ours.
     expect(key('keydown', 'KeyA', { ctrlKey: true }).defaultPrevented).toBe(false);
     unmount();
+  });
+
+  it('loops, rolls while held and jumps on the focused or the other deck', () => {
+    const beats = Array.from({ length: 100 }, (_, n) => n / 2);
+    const facts = { tempo: { bpm: 120, beats, firstBar: 0 }, key: null, loudness: null };
+    useFactsStore.setState({ decks: { 0: facts, 1: facts } });
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'KeyQ');
+    expect(vi.mocked(engine.setLoop).mock.lastCall?.[0]).toBe(0);
+    expect(vi.mocked(engine.setLoop).mock.lastCall?.[3]).toBe(false);
+    key('keydown', 'KeyT', { shiftKey: true });
+    expect(vi.mocked(engine.setLoop).mock.lastCall?.[0]).toBe(1);
+    expect(vi.mocked(engine.setLoop).mock.lastCall?.[3]).toBe(true);
+    key('keydown', 'ArrowRight');
+    expect(engine.beatJump).toHaveBeenCalledTimes(1);
+    expect(engine.endRoll).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('blur'));
+    expect(engine.endRoll).toHaveBeenCalledWith(1);
+    unmount();
+    useFactsStore.setState({ decks: {} });
   });
 });

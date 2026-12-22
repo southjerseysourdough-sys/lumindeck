@@ -31,6 +31,15 @@ export const engine = {
   /** Jumps to a hot cue; `cueEnd` when it is let go. */
   hotCue: (deck: number, seconds: number) => invoke<null>('hot_cue', { deck, seconds }),
   cueEnd: (deck: number) => invoke<null>('cue_end', { deck }),
+  /** Repeats a stretch of track. A roll ends with `endRoll`, where the track would be by then. */
+  setLoop: (deck: number, start: number, end: number, roll: boolean) =>
+    invoke<null>('set_loop', { deck, start, end, roll }),
+  endRoll: (deck: number) => invoke<null>('end_roll', { deck }),
+  exitLoop: (deck: number) => invoke<null>('exit_loop', { deck }),
+  /** Goes back to the last loop. */
+  reloop: (deck: number) => invoke<null>('reloop', { deck }),
+  /** Moves the playhead without losing the beat. */
+  beatJump: (deck: number, seconds: number) => invoke<null>('beat_jump', { deck, seconds }),
   hotCues: (deck: number, trackId: number) =>
     invoke<(number | null)[]>('hot_cues', { deck, trackId }),
   saveHotCue: (deck: number, trackId: number, slot: number, seconds: number | null) =>

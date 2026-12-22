@@ -150,6 +150,10 @@ mod tests {
             key_shift: 0,
             cue: 2400.0,
             previewing: false,
+            loop_start: 24_000.0,
+            loop_end: 48_000.0,
+            looping: true,
+            lapped: false,
         };
         let stats = EngineStats {
             callbacks: 10,

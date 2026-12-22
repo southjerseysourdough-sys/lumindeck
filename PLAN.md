@@ -622,8 +622,19 @@ table and do not depend on the file's date, so editing tags does not lose them.
   matches files by content.
 - A hot cue lands where it was pressed. Snapping to the beat comes with loops and sync.
 
-Next: loops with roll, beat jump and quantise, then sync, brake and spinback, CDJ mode and the scratch
-settings.
+**Loop slice built (2026-12-22).** `looping.rs` reads a looped track as if the loop repeated forever:
+the last 5 ms before the end fade into what comes just before the start, so nothing clicks at the seam.
+Key lock reads ahead through the same function and never falls out of key at the seam. Every other
+change of course (resizing, leaving, rolls, beat jumps) cross-fades from the old reading to the new one.
+
+- Loops snap to the beat grid. Without one, only in and out work, unsnapped.
+- A snapshot says whether the playhead has come round (`lapped`), because the page draws what is heard,
+  which is a little behind the engine.
+- Not saved with the track yet: saved loops from the brief are still to do.
+- A roll replaces the last loop, so R afterwards goes to the roll.
+
+Next: sync with a leader deck and quantised hot cues, then saved loops, brake, spinback and reverse, CDJ
+mode and the scratch settings.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

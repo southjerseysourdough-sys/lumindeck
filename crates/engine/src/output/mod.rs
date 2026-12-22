@@ -203,6 +203,12 @@ impl Engine {
             | EngineCommand::HotCue { deck, .. }
             | EngineCommand::CueEnd { deck }
             | EngineCommand::SetCue { deck, .. }
+            | EngineCommand::SetLoop { deck, .. }
+            | EngineCommand::Roll { deck, .. }
+            | EngineCommand::EndRoll { deck }
+            | EngineCommand::ExitLoop { deck }
+            | EngineCommand::Reloop { deck }
+            | EngineCommand::Jump { deck, .. }
             | EngineCommand::SetPitch { deck, .. }
             | EngineCommand::Bend { deck, .. }
             | EngineCommand::KeyLock { deck, .. }

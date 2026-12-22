@@ -27,7 +27,7 @@
 
 .gear-plinth {
   /* Everything above and below it on the page. In a low window the turntable gives way first. */
-  --around: 494px;
+  --around: 532px;
 
   align-self: center;
   width: min(100%, (100vh - var(--around)) * var(--aspect));
@@ -106,7 +106,8 @@
 }
 
 .gear-key-lock,
-.gear-key-shift button {
+.gear-key-shift button,
+.gear-loop-row button {
   position: relative;
   height: 26px;
   border-radius: 4px;
@@ -140,6 +141,7 @@
   box-shadow: 0 0 6px var(--strip-accent);
 }
 
+.gear-loop-row button:active:not(:disabled),
 .gear-key-lock:active,
 .gear-key-shift button:active:not(:disabled) {
   transform: translateY(1px);
@@ -156,10 +158,12 @@
   font-size: 14px;
 }
 
+.gear-loop-row button:disabled,
 .gear-key-shift button:disabled {
   color: var(--gear-print-dim);
 }
 
+.gear-loop-row output,
 .gear-key-shift output {
   width: 36px;
   border-radius: 3px;
@@ -217,6 +221,38 @@
 .gear-pad:disabled {
   --cue: transparent;
   color: var(--gear-print-dim);
+}
+
+.gear-loop-row {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr 32px 1fr 1fr 1.25fr 1fr 1.4fr 0.9fr 0.9fr;
+  align-items: center;
+  gap: 4px;
+}
+
+.gear-loop-row button {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  touch-action: none;
+}
+
+.gear-loop-row svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gear-loop-row output {
+  width: 100%;
+}
+
+.gear-loop-row :is([aria-pressed='true'], [data-lit]) {
+  background: var(--strip-accent);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff66,
+    0 0 0 1px #0c0b0a,
+    0 0 8px -2px var(--strip-accent);
+  color: #0c0b0a;
 }
 
 /* 33 / 45 */
@@ -1032,6 +1068,6 @@
 /* Matches the tighter spacing in App.tsx and deck-panel.tsx. */
 @media (max-height: 820px) {
   .gear-plinth {
-    --around: 446px;
+    --around: 480px;
   }
 }

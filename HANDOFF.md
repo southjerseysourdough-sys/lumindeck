@@ -6,8 +6,7 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 3 is complete as version 0.3.0. It goes into `main` and gets its tag once CI is green
-on its release commit; `git tag` shows whether that has happened. The owner's listening checks and a
+**Phase:** Phase 3 is in `main`, tagged v0.3.0. The owner's listening checks and a
 test with real tracks are open. Windows is the sole target.
 
 **Built this session**
@@ -79,8 +78,8 @@ provides an inert stub for every Vitest run.
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. The cue
-   button and hot cues are built; next are loops with roll, beat jump, quantise and sync. See PLAN.md and docs/performance-ui.md.
+3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. Cue, hot
+   cues, loops, roll and beat jump are built; next is sync. See PLAN.md and docs/performance-ui.md.
 
 ## Session log
 
@@ -104,4 +103,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |
 | 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |
 | 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |
-| 2026-12-22 | Claude Code | Started phase 4: cue button and saved hot cues.                                            |
+| 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, roll, beat jump.                     |

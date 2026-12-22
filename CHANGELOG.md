@@ -12,6 +12,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Eight hot cues per track on keys 1 to 8 and on pads, saved with the track. An empty one is set where
   the track is; a set one jumps there, or plays from it while held on a stopped deck. Ctrl and the key,
   or a right-click, clears it, with an undo. Both waveforms show them in their colours.
+- Beat loops from 1/8 to 32 beats (Q), halved and doubled while they play (W, E), and loop in and out
+  (I, O). They start on the nearest beat, repeat without a click, stay in key with key lock on, and
+  show on both waveforms. R goes back into the last loop or leaves it.
+- Loop roll (T): loops while held, then carries on where the track would have been.
+- Beat jump by the loop length (left and right arrow) without losing the beat.
 
 ### Fixed
 

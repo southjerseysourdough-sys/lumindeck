@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTextEntry, resolveKey } from './keymap';
+import { isTextEntry, HELD_ACTIONS, resolveKey } from './keymap';
 
 describe('resolveKey', () => {
   it('maps the left-hand live keys by physical position', () => {
@@ -29,6 +29,18 @@ describe('resolveKey', () => {
   it('ignores keys that have no action yet', () => {
     expect(resolveKey('KeyP', false)).toBeNull();
     expect(resolveKey('Digit9', false)).toBeNull();
+  });
+
+  it('puts loops on the row above the live keys and jumps on the arrows', () => {
+    expect(resolveKey('KeyQ', false)).toEqual({ type: 'loop', otherDeck: false });
+    expect(resolveKey('KeyW', true)).toEqual({ type: 'loopSize', direction: -1, otherDeck: true });
+    expect(resolveKey('KeyT', false)).toEqual({ type: 'roll', otherDeck: false });
+    expect(resolveKey('ArrowRight', false)).toEqual({
+      type: 'jump',
+      direction: 1,
+      otherDeck: false,
+    });
+    expect(HELD_ACTIONS.has('roll')).toBe(true);
   });
 
   it('gives the number row to the hot cues', () => {

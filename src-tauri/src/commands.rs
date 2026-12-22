@@ -163,6 +163,58 @@ pub fn cue_end(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     state.send(EngineCommand::CueEnd { deck })
 }
 
+/// Repeats a stretch of track. A `roll` ends with [`end_roll`], where the track would be by then.
+#[tauri::command]
+pub fn set_loop(
+    state: State<'_, AppState>,
+    deck: usize,
+    start: f64,
+    end: f64,
+    roll: bool,
+) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !start.is_finite() || !end.is_finite() || start < 0.0 || end <= start {
+        return Err("Invalid loop".into());
+    }
+    let rate = f64::from(state.engine()?.sample_rate());
+    let (start, end) = (start * rate, end * rate);
+    state.send(if roll {
+        EngineCommand::Roll { deck, start, end }
+    } else {
+        EngineCommand::SetLoop { deck, start, end }
+    })
+}
+
+#[tauri::command]
+pub fn end_roll(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::EndRoll { deck })
+}
+
+#[tauri::command]
+pub fn exit_loop(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::ExitLoop { deck })
+}
+
+/// Goes back to the last loop.
+#[tauri::command]
+pub fn reloop(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Reloop { deck })
+}
+
+/// Moves the playhead by some seconds without losing the beat.
+#[tauri::command]
+pub fn beat_jump(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !seconds.is_finite() {
+        return Err("Invalid jump".into());
+    }
+    let frames = seconds * f64::from(state.engine()?.sample_rate());
+    state.send(EngineCommand::Jump { deck, frames })
+}
+
 /// Seconds of each hot cue of the track on a deck, `None` where there is none.
 #[tauri::command(async)]
 pub fn hot_cues(

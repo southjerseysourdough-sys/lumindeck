@@ -30,6 +30,10 @@ it('updates the accessible duration on replacement and clears the position on ej
     keyShift: 0,
     cue: 0,
     previewing: false,
+    loopStart: 0,
+    loopEnd: 0,
+    looping: false,
+    lapped: false,
   };
   const onSeek = vi.fn();
   useEngineStore.setState({ decks: [track] });

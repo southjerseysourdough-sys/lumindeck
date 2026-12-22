@@ -15,8 +15,7 @@
 
 use lumindeck_stretch::Stretch;
 
-use crate::renderer::cubic;
-use crate::track::TrackBuffer;
+use crate::looping::Source;
 
 /// Most frames rendered in one go.
 pub const CHUNK: usize = 256;
@@ -55,22 +54,6 @@ pub enum Motion {
     Free,
 }
 
-/// The readable part of a track during one block.
-#[derive(Clone, Copy)]
-pub struct Source<'a> {
-    pub track: &'a TrackBuffer,
-    pub ready: usize,
-    pub complete: bool,
-}
-
-impl Source<'_> {
-    /// All audio before `end` can be read, or never will be.
-    fn has(&self, end: f64) -> bool {
-        // Two frames of margin for the interpolation.
-        self.complete || end + 2.0 <= self.ready as f64
-    }
-}
-
 #[derive(Debug)]
 pub struct KeyLock {
     stretch: Stretch,
@@ -87,6 +70,8 @@ pub struct KeyLock {
     mix: f32,
     mix_step: f32,
     fading_in: bool,
+    /// What it has read ahead will not be played: fade to the plain sound and run up again.
+    stale: bool,
     history: Box<[f32]>,
     input: Box<[f32]>,
     output: Box<[f32]>,
@@ -110,6 +95,7 @@ impl KeyLock {
             mix: 0.0,
             mix_step: (1.0 / (FADE_S * rate)) as f32,
             fading_in: false,
+            stale: false,
         }
     }
 
@@ -133,6 +119,25 @@ impl KeyLock {
     pub fn jumped(&mut self) {
         self.phase = Phase::Cold;
         self.mix = 0.0;
+        self.stale = false;
+    }
+
+    /// The playhead moved by `offset` to a place where the track reads the same as where it was.
+    pub fn moved(&mut self, offset: f64) {
+        self.at += offset;
+        if let Phase::Warming { head } | Phase::Live { head } = &mut self.phase {
+            *head += offset;
+        }
+    }
+
+    /// The track will not go on the way it did. `clear` tells whether what was read so far, up to
+    /// a position, still holds.
+    pub fn rerouted(&mut self, clear: impl Fn(f64) -> bool) {
+        match self.phase {
+            Phase::Warming { head } if !clear(head) => self.jumped(),
+            Phase::Live { head } if !clear(head) => self.stale = true,
+            _ => {}
+        }
     }
 
     fn wanted(&self) -> bool {
@@ -243,6 +248,7 @@ impl KeyLock {
             Motion::Settling => live,
             Motion::Free => false,
         } && self.wanted()
+            && !self.stale
             && SPEEDS.contains(&speed);
         self.fading_in = allowed;
         if allowed && !live {
@@ -308,7 +314,7 @@ impl KeyLock {
 /// Reads interleaved audio from `from` in steps of `speed`, with silence outside the track.
 fn read(source: Source, from: f64, speed: f64, into: &mut [f32]) {
     for (i, frame) in into.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-        *frame = cubic(source.track, from + i as f64 * speed, source.ready);
+        *frame = source.read(from + i as f64 * speed);
     }
 }
 

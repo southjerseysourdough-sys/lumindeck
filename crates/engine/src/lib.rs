@@ -8,6 +8,7 @@
 
 pub mod decode;
 mod keylock;
+mod looping;
 pub mod mixer;
 mod mp4;
 pub mod output;

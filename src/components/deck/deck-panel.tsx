@@ -12,6 +12,7 @@ import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { CuePads } from './cue-pads';
 import { KeyControls } from './key-controls';
+import { LoopControls } from './loop-controls';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
 import { TrackFacts } from './track-facts';
@@ -173,6 +174,7 @@ export function DeckPanel({ deck }: { deck: number }) {
       />
 
       <CuePads deck={deck} letter={letter} />
+      <LoopControls deck={deck} letter={letter} />
       <KeyControls deck={deck} letter={letter} />
 
       <Turntable

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ClockSync } from '@/lib/engine/clock';
+import { ClockSync, predictPosition } from '@/lib/engine/clock';
 import type {
   AppInfo,
   DeckSnapshot,
@@ -41,6 +41,14 @@ export const useEngineStore = create<EngineState>()((set) => ({
 }));
 
 /** Latest snapshot for a deck, read outside React (render loops). */
+/** Where a deck is in its track as heard now, not when the engine last reported it. */
+export function heardSeconds(snapshot: DeckSnapshot): number {
+  const position = engineClock.ready
+    ? predictPosition(snapshot, engineClock.engineNs(performance.now()))
+    : snapshot.position;
+  return Math.max(0, position / Math.max(snapshot.sampleRate, 1));
+}
+
 export function deckSnapshot(deck: number): DeckSnapshot | undefined {
   return useEngineStore.getState().decks[deck];
 }

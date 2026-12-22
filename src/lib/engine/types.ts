@@ -117,6 +117,13 @@ export interface DeckSnapshot {
   cue: number;
   /** Plays only while a cue is held, then returns to it. */
   previewing: boolean;
+  /** The last loop set, in frames; both 0 without one. */
+  loopStart: number;
+  loopEnd: number;
+  /** That loop repeats now. */
+  looping: boolean;
+  /** The playhead came round the loop at least once. */
+  lapped: boolean;
 }
 
 export interface EngineStats {

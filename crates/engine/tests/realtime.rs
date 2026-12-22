@@ -90,6 +90,24 @@ fn render_and_commands_never_allocate() {
         },
         EngineCommand::Cue { deck: 0 },
         EngineCommand::CueEnd { deck: 0 },
+        EngineCommand::SetLoop {
+            deck: 0,
+            start: 9_000.0,
+            end: 10_000.0,
+        },
+        EngineCommand::ExitLoop { deck: 0 },
+        EngineCommand::Reloop { deck: 0 },
+        EngineCommand::Jump {
+            deck: 0,
+            frames: 300.0,
+        },
+        EngineCommand::Roll {
+            deck: 0,
+            start: 9_000.0,
+            end: 9_700.0,
+        },
+        EngineCommand::EndRoll { deck: 0 },
+        EngineCommand::Reloop { deck: 0 },
         EngineCommand::ScratchGrab { deck: 0 },
         EngineCommand::ScratchMove {
             deck: 0,

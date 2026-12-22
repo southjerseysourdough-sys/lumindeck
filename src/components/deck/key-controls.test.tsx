@@ -30,6 +30,10 @@ function setDeck(keyLock: boolean, keyShift: number) {
         keyShift,
         cue: 0,
         previewing: false,
+        loopStart: 0,
+        loopEnd: 0,
+        looping: false,
+        lapped: false,
       },
     ],
   });
