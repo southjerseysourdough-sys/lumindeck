@@ -43,7 +43,7 @@ pub struct EngineEvent {
 mod tests {
     use super::*;
     use lumindeck_engine::MixerControl;
-    use lumindeck_engine::mixer::{Curve, Side};
+    use lumindeck_engine::mixer::{Band, Curve, Side};
     use std::path::PathBuf;
 
     fn contract_path() -> PathBuf {
@@ -114,6 +114,9 @@ mod tests {
                 MixerControl::Trim { deck: 0, db: -3.0 },
                 MixerControl::Fader { deck: 1, level: 0.5 },
                 MixerControl::Assignment { deck: 1, side: Side::Thru },
+                MixerControl::Eq { deck: 0, band: Band::Low, db: -12.0 },
+                MixerControl::Kill { deck: 1, band: Band::High, on: true },
+                MixerControl::Filter { deck: 0, position: -0.25 },
                 MixerControl::Master { db: -6.0 },
             ],
         })

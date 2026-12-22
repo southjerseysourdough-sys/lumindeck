@@ -152,8 +152,12 @@
     height: 2.25rem;
   }
 
-  .gear-strip-throw {
-    height: 9.25rem;
+  .gear-knob[data-size='small'] {
+    width: 42px;
+  }
+
+  .gear-tone {
+    row-gap: 4px;
   }
 }
 

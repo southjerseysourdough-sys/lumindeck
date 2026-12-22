@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { errorMessage } from '@/lib/engine/client';
+import { engine, errorMessage } from '@/lib/engine/client';
+import { latestSender } from '@/lib/engine/latest';
+import type { MixerControl } from '@/lib/engine/types';
 
 /**
- * State for a control that drives the engine. The control moves at once; while a send is in
- * flight, newer values replace each other so only the latest goes next. If the engine refuses a
- * value, the control returns to the last one it accepted.
+ * State for a control that drives the engine. The control moves at once and only the latest value
+ * is sent. If the engine refuses a value, the control returns to the last one it accepted.
  */
 export function useEngineControl<T>(
   initial: T,
@@ -13,40 +14,33 @@ export function useEngineControl<T>(
   failure: string,
 ) {
   const [value, setValue] = useState(initial);
-  const sendState = useRef({
-    accepted: initial,
-    pending: null as { value: T } | null,
-    busy: false,
+  const latest = useRef({ send, failure });
+  useEffect(() => {
+    latest.current = { send, failure };
   });
+  const push = useRef<((value: T) => void) | null>(null);
 
   function change(next: T) {
     setValue(next);
-    const queue = sendState.current;
-    queue.pending = { value: next };
-    if (queue.busy) return;
-    queue.busy = true;
-    const takePending = () => {
-      const pending = queue.pending;
-      queue.pending = null;
-      return pending;
-    };
-    void (async () => {
-      for (let pending = takePending(); pending; pending = takePending()) {
-        const latest = pending.value;
-        if (Object.is(latest, queue.accepted)) continue;
-        try {
-          await send(latest);
-          queue.accepted = latest;
-        } catch (error) {
-          if (!queue.pending) {
-            setValue(queue.accepted);
-            toast.error(failure, { description: errorMessage(error) });
-          }
-        }
-      }
-      queue.busy = false;
-    })();
+    push.current ??= latestSender(
+      initial,
+      (value) => latest.current.send(value),
+      (accepted, error) => {
+        setValue(accepted);
+        toast.error(latest.current.failure, { description: errorMessage(error) });
+      },
+    );
+    push.current(next);
   }
 
   return [value, change] as const;
+}
+
+/** An engine control that belongs to the mixer. */
+export function useMixerControl<T>(initial: T, command: (value: T) => MixerControl) {
+  return useEngineControl(
+    initial,
+    (value: T) => engine.setMixer(command(value)),
+    'Could not update the mixer',
+  );
 }

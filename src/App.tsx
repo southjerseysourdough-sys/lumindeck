@@ -98,7 +98,7 @@ export function App() {
         >
           <EngineError />
           {deckCount > 0 && (
-            <div className="grid grid-cols-[minmax(0,1fr)_clamp(400px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
               <DeckPanel deck={0} />
               <MixerPanel />
               {deckCount > 1 && <DeckPanel deck={1} />}

@@ -1,7 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { engine } from '@/lib/engine/client';
 import { useEngineStore } from '@/stores/engine';
 import { startCrossfaderSync, usePerformanceStore } from '@/stores/performance';
+import { useToneStore } from '@/stores/tone';
+import { mixerSnapshot } from '@/test/mixer';
 import { MixerPanel } from './mixer-panel';
 
 vi.mock('@/lib/engine/client', () => ({
@@ -11,7 +14,8 @@ vi.mock('@/lib/engine/client', () => ({
 
 afterEach(() => {
   cleanup();
-  vi.resetAllMocks();
+  vi.clearAllMocks();
+  useToneStore.setState({ kills: {}, filters: {} });
   useEngineStore.setState({ mixer: null });
   usePerformanceStore.setState(usePerformanceStore.getInitialState());
 });
@@ -19,15 +23,7 @@ afterEach(() => {
 it('moves the crossfader by hand, follows held cuts, and shows the fader mode', () => {
   const send = vi.fn(() => Promise.resolve(null));
   const stop = startCrossfaderSync(send);
-  useEngineStore.setState({
-    mixer: {
-      crossfader: 0,
-      curve: 'blend',
-      masterDb: 0,
-      masterPeak: 0,
-      channels: (['a', 'b'] as const).map((side) => ({ side, trimDb: 0, fader: 1, peak: 0 })),
-    },
-  });
+  useEngineStore.setState({ mixer: mixerSnapshot() });
 
   render(<MixerPanel />);
   const slider = screen.getByRole('slider', { name: 'Crossfader' });
@@ -50,4 +46,38 @@ it('moves the crossfader by hand, follows held cuts, and shows the fader mode', 
   fireEvent.click(screen.getByRole('radio', { name: 'Rest closed' }));
   expect(usePerformanceStore.getState().faderMode).toBe('closed');
   stop();
+});
+
+it('drives EQ, kills and filter per channel', () => {
+  useEngineStore.setState({ mixer: mixerSnapshot() });
+  render(<MixerPanel />);
+
+  const low = screen.getByRole('slider', { name: 'Channel B low EQ' });
+  fireEvent.keyDown(low, { key: 'Home' });
+  expect(low.getAttribute('aria-valuetext')).toBe('Off');
+  expect(engine.setMixer).toHaveBeenCalledWith({ type: 'eq', deck: 1, band: 'low', db: -26 });
+
+  const kill = screen.getByRole('button', { name: 'Kill channel A high' });
+  fireEvent.click(kill);
+  expect(kill.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(kill);
+  expect(kill.getAttribute('aria-pressed')).toBe('false');
+  expect(engine.setMixer).toHaveBeenCalledWith({ type: 'kill', deck: 0, band: 'high', on: true });
+  expect(engine.setMixer).toHaveBeenCalledWith({ type: 'kill', deck: 0, band: 'high', on: false });
+
+  const filter = screen.getByRole('slider', { name: 'Channel A filter' });
+  fireEvent.keyDown(filter, { key: 'End' });
+  expect(filter.getAttribute('aria-valuetext')).toBe('HP 10.0 kHz');
+  expect(engine.setMixer).toHaveBeenCalledWith({ type: 'filter', deck: 0, position: 1 });
+});
+
+it('puts a kill back when the engine refuses it', async () => {
+  useEngineStore.setState({ mixer: mixerSnapshot() });
+  render(<MixerPanel />);
+  vi.mocked(engine.setMixer).mockRejectedValueOnce(new Error('engine stopped'));
+  const kill = screen.getByRole('button', { name: 'Kill channel A low' });
+  fireEvent.click(kill);
+  await waitFor(() => {
+    expect(kill.getAttribute('aria-pressed')).toBe('false');
+  });
 });

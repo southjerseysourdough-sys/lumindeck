@@ -1,11 +1,20 @@
 //! Fixed-size mixer controls and level snapshots shared with the app.
 
+use lumindeck_dsp::Ramp;
+use lumindeck_dsp::eq::ThreeBand;
+use lumindeck_dsp::filter::SweepFilter;
+use lumindeck_dsp::limiter::Limiter;
 use serde::{Deserialize, Serialize};
 
 use crate::renderer::MAX_DECKS;
 use crate::state::SeqLock;
 
 const SMOOTH_FRAMES: u32 = 96;
+/// EQ knob range. The bottom stop is fully off, like an isolator.
+const EQ_MIN_DB: f32 = -26.0;
+const EQ_MAX_DB: f32 = 6.0;
+/// The master never leaves the engine louder than this (-0.5 dBFS).
+const CEILING: f32 = 0.944_060_9;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +32,32 @@ pub enum Side {
     B,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Band {
+    Low,
+    Mid,
+    High,
+}
+
+/// One value per EQ band.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct Bands<T> {
+    pub low: T,
+    pub mid: T,
+    pub high: T,
+}
+
+impl<T> Bands<T> {
+    fn get_mut(&mut self, band: Band) -> &mut T {
+        match band {
+            Band::Low => &mut self.low,
+            Band::Mid => &mut self.mid,
+            Band::High => &mut self.high,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MixerControl {
@@ -31,16 +66,22 @@ pub enum MixerControl {
     Trim { deck: usize, db: f32 },
     Fader { deck: usize, level: f32 },
     Assignment { deck: usize, side: Side },
+    Eq { deck: usize, band: Band, db: f32 },
+    Kill { deck: usize, band: Band, on: bool },
+    Filter { deck: usize, position: f32 },
     Master { db: f32 },
 }
 
 impl MixerControl {
     pub fn deck(self) -> Option<usize> {
         match self {
-            Self::Trim { deck, .. } | Self::Fader { deck, .. } | Self::Assignment { deck, .. } => {
-                Some(deck)
-            }
-            _ => None,
+            Self::Trim { deck, .. }
+            | Self::Fader { deck, .. }
+            | Self::Assignment { deck, .. }
+            | Self::Eq { deck, .. }
+            | Self::Kill { deck, .. }
+            | Self::Filter { deck, .. } => Some(deck),
+            Self::Crossfader { .. } | Self::Curve { .. } | Self::Master { .. } => None,
         }
     }
 }
@@ -51,6 +92,10 @@ pub struct ChannelSnapshot {
     pub trim_db: f32,
     pub fader: f32,
     pub side: Side,
+    pub eq_db: Bands<f32>,
+    pub kills: Bands<bool>,
+    /// -1 is low pass closed, 0 off, 1 high pass fully up.
+    pub filter: f32,
     /// Linear peak after the channel fader, before the crossfader.
     pub peak: f32,
 }
@@ -62,6 +107,8 @@ pub struct MixerSnapshot {
     pub curve: Curve,
     pub master_db: f32,
     pub master_peak: f32,
+    /// How far the limiter is pulling the master down, in dB (0 when idle).
+    pub limiter_db: f32,
     pub channels: [ChannelSnapshot; MAX_DECKS],
 }
 
@@ -72,6 +119,7 @@ impl Default for MixerSnapshot {
             curve: Curve::Blend,
             master_db: 0.0,
             master_peak: 0.0,
+            limiter_db: 0.0,
             channels: std::array::from_fn(|deck| ChannelSnapshot {
                 trim_db: 0.0,
                 fader: 1.0,
@@ -80,13 +128,18 @@ impl Default for MixerSnapshot {
                     1 => Side::B,
                     _ => Side::Thru,
                 },
+                eq_db: Bands::default(),
+                kills: Bands::default(),
+                filter: 0.0,
                 peak: 0.0,
             }),
         }
     }
 }
 
-const MIXER_WORDS: usize = 4 + MAX_DECKS * 4;
+const MASTER_WORDS: usize = 5;
+const CHANNEL_WORDS: usize = 9;
+const MIXER_WORDS: usize = MASTER_WORDS + MAX_DECKS * CHANNEL_WORDS;
 
 #[derive(Debug, Default)]
 pub(crate) struct MixerState(SeqLock<MIXER_WORDS>);
@@ -94,19 +147,27 @@ pub(crate) struct MixerState(SeqLock<MIXER_WORDS>);
 impl MixerState {
     pub(crate) fn publish(&self, s: MixerSnapshot) {
         let mut words = [0; MIXER_WORDS];
-        let (master, channels) = words.split_at_mut(4);
+        let (master, channels) = words.split_at_mut(MASTER_WORDS);
         master.copy_from_slice(&[
             pack(s.crossfader),
             s.curve as u64,
             pack(s.master_db),
             pack(s.master_peak),
+            pack(s.limiter_db),
         ]);
-        for (words, channel) in channels.as_chunks_mut::<4>().0.iter_mut().zip(s.channels) {
+        let channels = channels.as_chunks_mut::<CHANNEL_WORDS>().0;
+        for (words, channel) in channels.iter_mut().zip(s.channels) {
+            let kills = channel.kills;
             *words = [
                 pack(channel.trim_db),
                 pack(channel.fader),
                 channel.side as u64,
                 pack(channel.peak),
+                pack(channel.eq_db.low),
+                pack(channel.eq_db.mid),
+                pack(channel.eq_db.high),
+                u64::from(kills.low) | (u64::from(kills.mid) << 1) | (u64::from(kills.high) << 2),
+                pack(channel.filter),
             ];
         }
         self.0.write(&words);
@@ -114,8 +175,8 @@ impl MixerState {
 
     pub(crate) fn snapshot(&self) -> MixerSnapshot {
         let words = self.0.read();
-        let (master, channels) = words.split_at(4);
-        let channels = channels.as_chunks::<4>().0;
+        let (master, channels) = words.split_at(MASTER_WORDS);
+        let channels = channels.as_chunks::<CHANNEL_WORDS>().0;
         MixerSnapshot {
             crossfader: unpack(master[0]),
             curve: if master[1] == Curve::Cut as u64 {
@@ -125,8 +186,9 @@ impl MixerState {
             },
             master_db: unpack(master[2]),
             master_peak: unpack(master[3]),
+            limiter_db: unpack(master[4]),
             channels: std::array::from_fn(|deck| {
-                let [trim, fader, side, peak] = channels[deck];
+                let [trim, fader, side, peak, low, mid, high, kills, filter] = channels[deck];
                 ChannelSnapshot {
                     trim_db: unpack(trim),
                     fader: unpack(fader),
@@ -135,6 +197,17 @@ impl MixerState {
                         n if n == Side::B as u64 => Side::B,
                         _ => Side::Thru,
                     },
+                    eq_db: Bands {
+                        low: unpack(low),
+                        mid: unpack(mid),
+                        high: unpack(high),
+                    },
+                    kills: Bands {
+                        low: kills & 1 != 0,
+                        mid: kills & 2 != 0,
+                        high: kills & 4 != 0,
+                    },
+                    filter: unpack(filter),
                     peak: unpack(peak),
                 }
             }),
@@ -150,53 +223,16 @@ fn unpack(word: u64) -> f32 {
     f32::from_bits(word as u32)
 }
 
-#[derive(Debug)]
-struct GainRamp {
-    gain: f32,
-    target: f32,
-    step: f32,
-    remaining: u32,
-}
-
-impl GainRamp {
-    fn new(gain: f32) -> Self {
-        Self {
-            gain,
-            target: gain,
-            step: 0.0,
-            remaining: 0,
-        }
-    }
-
-    fn set(&mut self, target: f32) {
-        if target != self.target {
-            self.target = target;
-            self.step = (target - self.gain) / SMOOTH_FRAMES as f32;
-            self.remaining = SMOOTH_FRAMES;
-        }
-    }
-
-    fn settle(&mut self) {
-        self.gain = self.target;
-        self.remaining = 0;
-    }
-
-    #[inline]
-    fn next(&mut self) -> f32 {
-        let gain = self.gain;
-        if self.remaining > 0 {
-            self.remaining -= 1;
-            self.gain += self.step;
-            if self.remaining == 0 {
-                self.gain = self.target;
-            }
-        }
-        gain
-    }
-}
-
 fn db_gain(db: f32) -> f32 {
     10.0_f32.powf(db / 20.0)
+}
+
+fn eq_gain(db: f32, killed: bool) -> f32 {
+    if killed || db <= EQ_MIN_DB {
+        0.0
+    } else {
+        db_gain(db)
+    }
 }
 
 fn crossfade(position: f32, curve: Curve) -> [f32; 2] {
@@ -234,8 +270,10 @@ fn routed_gain(side: Side, [a, b]: [f32; 2]) -> f32 {
 #[derive(Debug)]
 pub(crate) struct Channel {
     state: ChannelSnapshot,
-    level: GainRamp,
-    cross: GainRamp,
+    eq: ThreeBand,
+    filter: SweepFilter,
+    level: Ramp,
+    cross: Ramp,
 }
 
 impl Channel {
@@ -244,18 +282,30 @@ impl Channel {
             .set(db_gain(self.state.trim_db) * self.state.fader);
     }
 
+    fn update_eq(&mut self) {
+        let ChannelSnapshot { eq_db, kills, .. } = self.state;
+        self.eq.set_gain(0, eq_gain(eq_db.low, kills.low));
+        self.eq.set_gain(1, eq_gain(eq_db.mid, kills.mid));
+        self.eq.set_gain(2, eq_gain(eq_db.high, kills.high));
+    }
+
+    /// Finishes every control move at once, while the channel is silent.
     pub(crate) fn settle(&mut self) {
+        self.eq.settle();
+        self.filter.settle();
         self.level.settle();
         self.cross.settle();
     }
 
+    /// Mixes one frame in. `transport` is the deck's own fade; it comes after the EQ and filter
+    /// so their tails fade with it and nothing is left ringing when the deck stops.
     #[inline]
-    pub(crate) fn add(&mut self, out: &mut [f32; 2], [left, right]: [f32; 2], transport: f32) {
-        let gain = transport * self.level.next();
-        let left = left * gain;
-        let right = right * gain;
+    pub(crate) fn add(&mut self, out: &mut [f32; 2], sample: [f32; 2], transport: f32) {
+        let shaped = self.filter.run(self.eq.run(sample.map(f64::from)));
+        let gain = transport * self.level.next_value();
+        let [left, right] = shaped.map(|s| s as f32 * gain);
         self.state.peak = self.state.peak.max(left.abs()).max(right.abs());
-        let cross = self.cross.next();
+        let cross = self.cross.next_value();
         out[0] += left * cross;
         out[1] += right * cross;
     }
@@ -267,30 +317,39 @@ pub(crate) struct Mixer {
     crossfader: f32,
     curve: Curve,
     master_db: f32,
-    master: GainRamp,
+    master: Ramp,
     master_peak: f32,
+    limiter: Limiter,
+    limiter_db: f32,
 }
 
-impl Default for Mixer {
-    fn default() -> Self {
+impl Mixer {
+    pub(crate) fn new(sample_rate: u32) -> Self {
         let snapshot = MixerSnapshot::default();
         let weights = crossfade(snapshot.crossfader, snapshot.curve);
         Self {
             channels: snapshot.channels.map(|state| Channel {
-                level: GainRamp::new(1.0),
-                cross: GainRamp::new(routed_gain(state.side, weights)),
+                eq: ThreeBand::new(sample_rate),
+                filter: SweepFilter::new(sample_rate),
+                level: Ramp::new(1.0, SMOOTH_FRAMES),
+                cross: Ramp::new(routed_gain(state.side, weights), SMOOTH_FRAMES),
                 state,
             }),
             crossfader: snapshot.crossfader,
             curve: snapshot.curve,
             master_db: snapshot.master_db,
-            master: GainRamp::new(1.0),
+            master: Ramp::new(1.0, SMOOTH_FRAMES),
             master_peak: 0.0,
+            limiter: Limiter::new(sample_rate, CEILING),
+            limiter_db: 0.0,
         }
     }
-}
 
-impl Mixer {
+    /// Frames the limiter's look-ahead adds between a deck and the output.
+    pub(crate) fn latency_frames(&self) -> usize {
+        self.limiter.latency_frames()
+    }
+
     fn route(&mut self) {
         let weights = crossfade(self.crossfader, self.curve);
         for channel in &mut self.channels {
@@ -327,6 +386,24 @@ impl Mixer {
                     channel.cross.set(routed_gain(side, weights));
                 }
             }
+            MixerControl::Eq { deck, band, db } if db.is_finite() => {
+                if let Some(channel) = self.channels.get_mut(deck) {
+                    *channel.state.eq_db.get_mut(band) = db.clamp(EQ_MIN_DB, EQ_MAX_DB);
+                    channel.update_eq();
+                }
+            }
+            MixerControl::Kill { deck, band, on } => {
+                if let Some(channel) = self.channels.get_mut(deck) {
+                    *channel.state.kills.get_mut(band) = on;
+                    channel.update_eq();
+                }
+            }
+            MixerControl::Filter { deck, position } if position.is_finite() => {
+                if let Some(channel) = self.channels.get_mut(deck) {
+                    channel.state.filter = position.clamp(-1.0, 1.0);
+                    channel.filter.set(channel.state.filter);
+                }
+            }
             MixerControl::Master { db } if db.is_finite() => {
                 self.master_db = db.clamp(-60.0, 0.0);
                 self.master.set(db_gain(self.master_db));
@@ -341,15 +418,25 @@ impl Mixer {
             channel.state.peak *= decay;
         }
         self.master_peak *= decay;
+        self.limiter_db *= decay;
+        if self.limiter_db < 0.01 {
+            self.limiter_db = 0.0;
+        }
     }
 
     pub(crate) fn finish(&mut self, out: &mut [f32]) {
-        // The dedicated master limiter will replace this output guard later in phase 2.
-        for [left, right] in out.as_chunks_mut::<2>().0 {
-            let gain = self.master.next();
-            *left = (*left * gain).clamp(-1.0, 1.0);
-            *right = (*right * gain).clamp(-1.0, 1.0);
-            self.master_peak = self.master_peak.max(left.abs()).max(right.abs());
+        let mut lowest = 1.0_f32;
+        for frame in out.as_chunks_mut::<2>().0 {
+            let level = self.master.next_value();
+            let (limited, gain) = self.limiter.run(frame.map(|s| s * level));
+            *frame = limited;
+            lowest = lowest.min(gain);
+            self.master_peak = self.master_peak.max(limited[0].abs()).max(limited[1].abs());
+        }
+        self.limiter_db = self.limiter_db.max(-20.0 * lowest.max(1e-6).log10());
+        for channel in &mut self.channels {
+            channel.eq.tidy();
+            channel.filter.tidy();
         }
     }
 
@@ -359,6 +446,7 @@ impl Mixer {
             curve: self.curve,
             master_db: self.master_db,
             master_peak: self.master_peak,
+            limiter_db: self.limiter_db,
             channels: std::array::from_fn(|deck| self.channels[deck].state),
         }
     }

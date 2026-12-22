@@ -338,13 +338,120 @@
 .gear-strip {
   display: grid;
   min-width: 0;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   justify-items: center;
-  gap: 12px;
-  padding: 10px 8px 12px;
+  gap: 10px;
+  padding: 10px 6px 12px;
+  container-type: inline-size;
+}
+
+.gear-strip > * {
+  max-width: 100%;
+}
+
+.gear-strip-body {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Knobs on the left, their kill keys beside them. */
+.gear-tone {
+  display: grid;
+  grid-template-columns: 56px 26px;
+  align-items: start;
+  gap: 7px 2px;
+}
+
+.gear-kill {
+  position: relative;
+  width: 26px;
+  height: 36px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-radius: 4px;
+  background: var(--gear-grain), linear-gradient(165deg, #4d4943, #302d29 55%, #23211e);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff33,
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--gear-print);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Widens the target to 36 px, away from the knob. */
+.gear-kill::before {
+  position: absolute;
+  inset: 0 -8px 0 -2px;
+  content: '';
+}
+
+.gear-kill::after {
+  position: absolute;
+  top: 6px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 4px;
+  border-radius: 1.5px;
+  background: #2a1210;
+  box-shadow: inset 0 0 1px #000;
+  content: '';
+}
+
+.gear-kill:active {
+  transform: translateY(1px);
+}
+
+.gear-kill[aria-pressed='true'] {
+  background: var(--gear-grain), linear-gradient(165deg, #2b2825, #3b3833);
+  box-shadow:
+    inset 0 2px 4px #000c,
+    0 0 0 1px #0c0b0a;
+}
+
+.gear-kill[aria-pressed='true']::after {
+  background: var(--danger);
+  box-shadow: 0 0 6px var(--danger);
+}
+
+.gear-key-hint {
+  align-self: center;
+  color: var(--gear-print-dim);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gear-lamp {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gear-print-dim);
+}
+
+.gear-lamp::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #33280f;
+  box-shadow: inset 0 0 1px #000;
+  content: '';
+}
+
+.gear-lamp[data-lit] {
+  color: var(--gear-print);
+}
+
+.gear-lamp[data-lit]::before {
+  background: var(--warn);
+  box-shadow: 0 0 6px var(--warn);
 }
 
 .gear-master {
+  grid-template-rows: auto auto auto 1fr auto;
+  container-type: normal;
   box-shadow:
     inset 1px 0 0 #0000008c,
     inset -1px 0 0 #ffffff1c,
@@ -358,14 +465,13 @@
 
 .gear-strip-throw {
   display: flex;
-  height: 210px;
   align-items: stretch;
-  gap: 8px;
+  gap: 6px;
 }
 
 .gear-meters {
   display: flex;
-  height: 100%;
+  align-self: stretch;
   gap: 5px;
 }
 
@@ -544,7 +650,6 @@
   position: relative;
   display: flex;
   width: 11px;
-  height: 100%;
   flex-direction: column-reverse;
   gap: 2px;
   padding: 4px 0;
@@ -593,11 +698,15 @@
  */
 .gear-knob {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  aspect-ratio: 1;
   border-radius: 50%;
   cursor: ns-resize;
   touch-action: none;
+}
+
+.gear-knob[data-size='large'] {
+  width: 64px;
 }
 
 .gear-knob > span {
@@ -620,13 +729,13 @@
 }
 
 .gear-knob-skirt {
-  inset: 8px;
+  inset: 12.5%;
   transform: rotate(var(--knob-turn));
   background: repeating-conic-gradient(#0d0c0b 0 4deg, #4b4741 5deg 7deg, #0d0c0b 8deg 9deg);
 }
 
 .gear-knob-light {
-  inset: 8px;
+  inset: 12.5%;
   background: linear-gradient(140deg, #ffffff42, transparent 42%, #000000a6);
   box-shadow:
     0 0 0 1px #0b0a09,
@@ -636,7 +745,7 @@
 
 .gear-knob-face {
   --sheen: #00000057;
-  inset: 13px;
+  inset: 20.3%;
   background:
     linear-gradient(140deg, #ffffff40, transparent 45%, #00000059),
     repeating-radial-gradient(circle, #00000014 0 0.7px, transparent 0.7px 1.4px),
@@ -660,15 +769,62 @@
 }
 
 .gear-knob > .gear-knob-mark {
-  top: 9px;
+  top: 14%;
   left: calc(50% - 1.5px);
   width: 3px;
-  height: 17px;
+  height: 26.5%;
   transform: rotate(var(--knob-turn));
-  transform-origin: 50% 23px;
+  transform-origin: 50% 135.8%;
   border-radius: 1.5px;
   background: #14110d;
   box-shadow:
     inset 0 0 0 0.75px var(--strip-accent),
     0.5px 0.5px 0 #ffffff66;
+}
+
+/* The printed name gives way to the value while the knob is in use. */
+.gear-knob-unit {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+}
+
+.gear-knob-text {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+
+.gear-knob-text > span {
+  grid-area: 1 / 1;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.gear-knob-text > :last-child {
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+
+.gear-knob-unit[data-show-value] .gear-knob-text > :last-child,
+.gear-knob:is(:hover, :active, :focus-visible) + .gear-knob-text > :last-child {
+  opacity: 1;
+}
+
+.gear-knob-unit[data-show-value] .gear-knob-text > :first-child,
+.gear-knob:is(:hover, :active, :focus-visible) + .gear-knob-text > :first-child {
+  opacity: 0;
+}
+
+/* Narrow strips keep the fader marks and drop their numbers. */
+@container (max-width: 156px) {
+  .gear-strip .gear-fader-marks b {
+    display: none;
+  }
+
+  .gear-strip .gear-fader-marks {
+    width: 7px;
+  }
 }

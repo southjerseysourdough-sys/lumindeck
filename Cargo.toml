@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/engine", "tools/fixtures"]
+members = ["src-tauri", "crates/dsp", "crates/engine", "tools/fixtures"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +9,7 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+biquad = "0.6.0"
 cpal = "0.18.2"
 symphonia = { version = "0.6.1", default-features = false }
 rubato = "5.1.1"
@@ -29,6 +30,10 @@ panic = "warn"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# The filters run per sample, so an unoptimized build could miss the audio deadline in development.
+[profile.dev.package.lumindeck-dsp]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

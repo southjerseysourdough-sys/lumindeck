@@ -18,6 +18,14 @@ describe('resolveKey', () => {
     expect(resolveKey('Space', true)).toEqual({ type: 'playPause', otherDeck: true });
   });
 
+  it('maps kills and filter sweeps, with Shift for the other deck', () => {
+    expect(resolveKey('KeyH', false)).toEqual({ type: 'kill', band: 'low', otherDeck: false });
+    expect(resolveKey('KeyJ', true)).toEqual({ type: 'kill', band: 'mid', otherDeck: true });
+    expect(resolveKey('KeyK', false)).toEqual({ type: 'kill', band: 'high', otherDeck: false });
+    expect(resolveKey('KeyN', false)).toEqual({ type: 'sweep', direction: -1, otherDeck: false });
+    expect(resolveKey('KeyM', true)).toEqual({ type: 'sweep', direction: 1, otherDeck: true });
+  });
+
   it('ignores keys that have no action yet', () => {
     expect(resolveKey('KeyA', false)).toBeNull();
     expect(resolveKey('Digit1', false)).toBeNull();

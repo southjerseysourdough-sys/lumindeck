@@ -1,6 +1,9 @@
 import { Slider, ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
-import type { MixerSide } from '@/lib/engine/types';
+import { useMixerControl } from '@/hooks/use-engine-control';
+import type { EqBand, MixerChannel, MixerSide } from '@/lib/engine/types';
+import { formatFilter } from '@/lib/performance/filter';
+import { setFilter, toggleKill, useFilter, useKill } from '@/stores/tone';
 
 const SIDES = [
   ['a', 'A'],
@@ -10,60 +13,139 @@ const SIDES = [
 
 const FADER_MARKS = Array.from({ length: 11 }, (_, i) => 10 - i);
 
-interface GearStripProps {
+const EQ_MIN_DB = -26;
+const EQ_MAX_DB = 6;
+
+/** The bottom stop of an EQ knob is fully off, like an isolator. */
+const formatEq = (db: number) =>
+  db <= EQ_MIN_DB ? 'Off' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+
+interface EqRowProps {
+  deck: number;
   letter: string;
-  trim: number;
-  onTrim: (db: number) => void;
-  level: number;
-  onLevel: (level: number) => void;
-  side: MixerSide;
-  onSide: (side: MixerSide) => void;
+  band: EqBand;
+  legend: string;
+  shortcut: string;
+  initial: number;
 }
 
-/** A mixer channel drawn as hardware: gain, long fader and crossfader switch. */
-export function GearStrip(props: GearStripProps) {
-  const { letter, trim, onTrim, level, onLevel, side, onSide } = props;
+function EqRow({ deck, letter, band, legend, shortcut, initial }: EqRowProps) {
+  const [db, setDb] = useMixerControl(initial, (value) => ({ type: 'eq', deck, band, db: value }));
+  const killed = useKill(deck, band);
+  return (
+    <>
+      <Knob
+        label={`Channel ${letter} ${band} EQ`}
+        legend={legend}
+        min={EQ_MIN_DB}
+        max={EQ_MAX_DB}
+        resetValue={0}
+        format={formatEq}
+        value={db}
+        onValueChange={setDb}
+      />
+      <button
+        type="button"
+        className="gear-kill"
+        aria-label={`Kill channel ${letter} ${band}`}
+        aria-pressed={killed}
+        aria-keyshortcuts={shortcut}
+        title={`Kill ${band} (${shortcut})`}
+        onClick={() => {
+          toggleKill(deck, band);
+        }}
+      >
+        {shortcut}
+      </button>
+    </>
+  );
+}
+
+/** A mixer channel: trim, isolator EQ with kills, filter, long fader and crossfader switch. */
+export function GearStrip({ deck, initial }: { deck: number; initial: MixerChannel }) {
+  const letter = deck === 0 ? 'A' : 'B';
+  const [trim, setTrim] = useMixerControl(initial.trimDb, (db) => ({ type: 'trim', deck, db }));
+  const [level, setLevel] = useMixerControl(initial.fader, (value) => ({
+    type: 'fader',
+    deck,
+    level: value,
+  }));
+  const [side, setSide] = useMixerControl(initial.side, (value: MixerSide) => ({
+    type: 'assignment',
+    deck,
+    side: value,
+  }));
+  const filter = useFilter(deck);
+  const eq = { deck, letter };
+
   return (
     <section className="gear-strip" data-deck-color={letter} aria-label={`Channel ${letter}`}>
       <h3 className="gear-legend gear-strip-name">Channel {letter}</h3>
-      <Knob
-        label={`${letter} Trim`}
-        min={-12}
-        max={12}
-        resetValue={0}
-        value={trim}
-        onValueChange={onTrim}
-      />
-      <div className="gear-strip-throw">
-        <div className="gear-fader-marks" aria-hidden>
-          {FADER_MARKS.map((mark) => (
-            <span key={mark} data-major={mark % 5 === 0 || undefined}>
-              {mark % 5 === 0 && mark}
-            </span>
-          ))}
-        </div>
-        <Slider.Root
-          orientation="vertical"
-          max={100}
-          value={[Math.round(level * 100)]}
-          onValueChange={([value]) => {
-            if (value !== undefined) onLevel(value / 100);
-          }}
-          className="gear-fader"
-        >
-          <Slider.Track className="gear-fader-rail" />
-          <Slider.Thumb
-            className="gear-fader-cap"
-            aria-label={`Channel ${letter} fader`}
-            aria-valuetext={`${(level * 100).toFixed(0)} percent`}
+      <div className="gear-strip-body">
+        <div className="gear-tone">
+          <Knob
+            label={`Channel ${letter} trim`}
+            legend="Trim"
+            min={-12}
+            max={12}
+            resetValue={0}
+            value={trim}
+            onValueChange={setTrim}
           />
-        </Slider.Root>
+          <span />
+          <EqRow {...eq} band="high" legend="Hi" shortcut="K" initial={initial.eqDb.high} />
+          <EqRow {...eq} band="mid" legend="Mid" shortcut="J" initial={initial.eqDb.mid} />
+          <EqRow {...eq} band="low" legend="Low" shortcut="H" initial={initial.eqDb.low} />
+          <Knob
+            label={`Channel ${letter} filter`}
+            legend="Filter"
+            min={-1}
+            max={1}
+            resetValue={0}
+            step={0.05}
+            fineStep={0.01}
+            format={formatFilter}
+            showValue={filter !== 0}
+            value={filter}
+            onValueChange={(position) => {
+              setFilter(deck, position);
+            }}
+          />
+          <span className="gear-key-hint" aria-hidden>
+            N M
+          </span>
+        </div>
+        <div className="gear-strip-throw">
+          <div className="gear-fader-marks" aria-hidden>
+            {FADER_MARKS.map((mark) => (
+              <span key={mark} data-major={mark % 5 === 0 || undefined}>
+                {mark % 5 === 0 && <b>{mark}</b>}
+              </span>
+            ))}
+          </div>
+          <Slider.Root
+            orientation="vertical"
+            max={100}
+            value={[Math.round(level * 100)]}
+            onValueChange={([value]) => {
+              if (value !== undefined) setLevel(value / 100);
+            }}
+            className="gear-fader"
+          >
+            <Slider.Track className="gear-fader-rail" />
+            <Slider.Thumb
+              className="gear-fader-cap"
+              aria-label={`Channel ${letter} fader`}
+              aria-valuetext={`${(level * 100).toFixed(0)} percent`}
+            />
+          </Slider.Root>
+        </div>
       </div>
       <ToggleGroup.Root
         type="single"
         value={side}
         onValueChange={(value) => {
-          if (value === 'a' || value === 'thru' || value === 'b') onSide(value);
+          if (value === 'a' || value === 'thru' || value === 'b') setSide(value);
         }}
         aria-label={`Channel ${letter} crossfader routing`}
         className="gear-assign"

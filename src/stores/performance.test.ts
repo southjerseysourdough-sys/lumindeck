@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from './engine';
 import { startCrossfaderSync, usePerformanceStore } from './performance';
+import { mixerChannel } from '@/test/mixer';
 
 vi.mock('@/lib/engine/client', () => ({ engine: {}, errorMessage: String }));
 
@@ -10,10 +11,8 @@ const mixer = (crossfader: number): MixerSnapshot => ({
   curve: 'cut',
   masterDb: 0,
   masterPeak: 0,
-  channels: [
-    { trimDb: 0, fader: 1, side: 'a', peak: 0 },
-    { trimDb: 0, fader: 1, side: 'b', peak: 0 },
-  ],
+  limiterDb: 0,
+  channels: [mixerChannel('a'), mixerChannel('b')],
 });
 
 afterEach(() => {

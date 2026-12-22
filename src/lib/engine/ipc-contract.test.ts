@@ -20,10 +20,14 @@ describe('IPC contract', () => {
       curve: 'blend',
       masterDb: 0,
       masterPeak: 0,
+      limiterDb: 0,
       channels: (['a', 'b', 'thru', 'thru'] as const).map((side) => ({
         side,
         trimDb: 0,
         fader: 1,
+        eqDb: { low: 0, mid: 0, high: 0 },
+        kills: { low: false, mid: false, high: false },
+        filter: 0,
         peak: 0,
       })),
     } satisfies MixerSnapshot);
@@ -33,6 +37,9 @@ describe('IPC contract', () => {
       { type: 'trim', deck: 0, db: -3 },
       { type: 'fader', deck: 1, level: 0.5 },
       { type: 'assignment', deck: 1, side: 'thru' },
+      { type: 'eq', deck: 0, band: 'low', db: -12 },
+      { type: 'kill', deck: 1, band: 'high', on: true },
+      { type: 'filter', deck: 0, position: -0.25 },
       { type: 'master', db: -6 },
     ] satisfies MixerControl[]);
   });

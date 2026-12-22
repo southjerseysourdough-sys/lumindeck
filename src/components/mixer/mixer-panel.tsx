@@ -1,55 +1,14 @@
 import { Slider, ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
-import { useEngineControl } from '@/hooks/use-engine-control';
-import { engine } from '@/lib/engine/client';
-import type {
-  CrossfadeCurve,
-  MixerChannel,
-  MixerControl,
-  MixerSide,
-  MixerSnapshot,
-} from '@/lib/engine/types';
+import { useMixerControl } from '@/hooks/use-engine-control';
+import type { CrossfadeCurve, MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
 import { GearStrip } from './gear-strip';
 import { LedMeter } from './led-meter';
+import { LimitLamp } from './limit-lamp';
 
 const CROSS_MARKS = Array.from({ length: 11 }, (_, i) => i);
-
-function useMixerControl<T>(initial: T, command: (value: T) => MixerControl) {
-  return useEngineControl(
-    initial,
-    (value: T) => engine.setMixer(command(value)),
-    'Could not update the mixer',
-  );
-}
-
-function MixerChannelStrip({ deck, initial }: { deck: number; initial: MixerChannel }) {
-  const letter = deck === 0 ? 'A' : 'B';
-  const [trim, setTrim] = useMixerControl(initial.trimDb, (db) => ({ type: 'trim', deck, db }));
-  const [level, setLevel] = useMixerControl(initial.fader, (value) => ({
-    type: 'fader',
-    deck,
-    level: value,
-  }));
-  const [side, setSide] = useMixerControl(initial.side, (value: MixerSide) => ({
-    type: 'assignment',
-    deck,
-    side: value,
-  }));
-
-  return (
-    <GearStrip
-      letter={letter}
-      trim={trim}
-      onTrim={setTrim}
-      level={level}
-      onLevel={setLevel}
-      side={side}
-      onSide={setSide}
-    />
-  );
-}
 
 function MixerControls({ initial }: { initial: MixerSnapshot }) {
   const a = initial.channels[0];
@@ -76,17 +35,20 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
         Mixer
       </h2>
       <div className="gear-mixer-strips">
-        <MixerChannelStrip deck={0} initial={a} />
+        <GearStrip deck={0} initial={a} />
         <section className="gear-strip gear-master" aria-label="Master">
           <h3 className="gear-legend">Master</h3>
           <Knob
-            label="Master Level"
+            label="Master level"
+            legend="Level"
+            size="large"
             min={-60}
             max={0}
             resetValue={0}
             value={master}
             onValueChange={setMaster}
           />
+          <LimitLamp />
           <div className="gear-meters">
             <LedMeter deck={0} label="Channel A peak" scale />
             <LedMeter label="Master output peak" scale />
@@ -98,7 +60,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
             <span data-deck-color="B">B</span>
           </div>
         </section>
-        <MixerChannelStrip deck={1} initial={b} />
+        <GearStrip deck={1} initial={b} />
       </div>
       <div className="gear-cross-panel">
         <div className="gear-cross-switches">

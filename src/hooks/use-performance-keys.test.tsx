@@ -4,10 +4,16 @@ import { engine } from '@/lib/engine/client';
 import type { AppInfo, DeckSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
+import { filterPosition, useToneStore } from '@/stores/tone';
+import { mixerSnapshot } from '@/test/mixer';
 import { usePerformanceKeys } from './use-performance-keys';
 
 vi.mock('@/lib/engine/client', () => ({
-  engine: { play: vi.fn(() => Promise.resolve(null)), pause: vi.fn(() => Promise.resolve(null)) },
+  engine: {
+    play: vi.fn(() => Promise.resolve(null)),
+    pause: vi.fn(() => Promise.resolve(null)),
+    setMixer: vi.fn(() => Promise.resolve(null)),
+  },
   errorMessage: String,
 }));
 
@@ -34,12 +40,14 @@ beforeEach(() => {
   useEngineStore.setState({
     appInfo: { deckCount: 2 } as AppInfo,
     decks: [deck(1, false), deck(2, true)],
+    mixer: mixerSnapshot(),
   });
 });
 
 afterEach(() => {
   usePerformanceStore.setState(usePerformanceStore.getInitialState());
-  useEngineStore.setState({ appInfo: null, decks: [] });
+  useToneStore.setState({ kills: {}, filters: {} });
+  useEngineStore.setState({ appInfo: null, decks: [], mixer: null });
   vi.clearAllMocks();
 });
 
@@ -88,6 +96,39 @@ describe('usePerformanceKeys', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', bubbles: true }));
     expect(usePerformanceStore.getState().heldCuts).toEqual([]);
     input.remove();
+    unmount();
+  });
+
+  it('toggles kills once per press, on the focused deck or with Shift on the other', () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'KeyH');
+    key('keydown', 'KeyH', { repeat: true });
+    key('keydown', 'KeyK', { shiftKey: true });
+    expect(vi.mocked(engine.setMixer).mock.calls).toEqual([
+      [{ type: 'kill', deck: 0, band: 'low', on: true }],
+      [{ type: 'kill', deck: 1, band: 'high', on: true }],
+    ]);
+    unmount();
+  });
+
+  it('sweeps the filter while a key is held and stops on the centre coming back', async () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'KeyN');
+    await vi.waitFor(() => {
+      expect(filterPosition(0)).toBeLessThan(-0.05);
+    });
+    key('keyup', 'KeyN');
+    expect(usePerformanceStore.getState().heldSweeps).toEqual([]);
+    key('keydown', 'KeyM');
+    await vi.waitFor(() => {
+      expect(usePerformanceStore.getState().heldSweeps).toEqual([]);
+    });
+    expect(filterPosition(0)).toBe(0);
+    key('keyup', 'KeyM');
     unmount();
   });
 

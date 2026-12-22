@@ -21,6 +21,8 @@ interface PerformanceState {
   heldCuts: string[];
   /** Held glide keys, most recent last. */
   heldGlides: { code: string; direction: -1 | 1 }[];
+  /** Held filter sweep keys. The deck is fixed when the key goes down. */
+  heldSweeps: { code: string; direction: -1 | 1; deck: number }[];
   /** Deck whose record the mouse is holding, if any. */
   grabbedDeck: number | null;
   setFocus: (deck: number) => void;
@@ -31,6 +33,8 @@ interface PerformanceState {
   releaseCut: (code: string) => void;
   pressGlide: (code: string, direction: -1 | 1) => void;
   releaseGlide: (code: string) => void;
+  pressSweep: (code: string, direction: -1 | 1, deck: number) => void;
+  releaseSweep: (code: string) => void;
   /** The mouse lands on a deck's record; that deck takes focus. */
   grab: (deck: number) => void;
   letGo: () => void;
@@ -47,6 +51,7 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   synced: false,
   heldCuts: [],
   heldGlides: [],
+  heldSweeps: [],
   grabbedDeck: null,
   setFocus: (focusDeck) => {
     set({ focusDeck });
@@ -71,6 +76,14 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   releaseGlide: (code) => {
     set((s) => ({ heldGlides: s.heldGlides.filter((g) => g.code !== code) }));
   },
+  pressSweep: (code, direction, deck) => {
+    set((s) => ({
+      heldSweeps: [...s.heldSweeps.filter((h) => h.code !== code), { code, direction, deck }],
+    }));
+  },
+  releaseSweep: (code) => {
+    set((s) => ({ heldSweeps: s.heldSweeps.filter((h) => h.code !== code) }));
+  },
   grab: (deck) => {
     set({ grabbedDeck: deck, focusDeck: deck });
   },
@@ -78,7 +91,7 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
     set({ grabbedDeck: null });
   },
   releaseAll: () => {
-    set({ heldCuts: [], heldGlides: [], grabbedDeck: null });
+    set({ heldCuts: [], heldGlides: [], heldSweeps: [], grabbedDeck: null });
   },
 }));
 

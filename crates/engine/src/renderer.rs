@@ -370,7 +370,7 @@ pub struct EngineLink {
 /// Creates a renderer and its control link. Allocates everything up front.
 pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
     let shared = Arc::new(Shared::new());
-    let mixer = Mixer::default();
+    let mixer = Mixer::new(sample_rate);
     shared.mixer.publish(mixer.snapshot());
     let (cmd_tx, cmd_rx) = rtrb::RingBuffer::new(COMMAND_CAPACITY);
     let (gc_tx, gc_rx) = rtrb::RingBuffer::new(GARBAGE_CAPACITY);
@@ -519,7 +519,9 @@ impl Renderer {
         }
         self.mixer.finish(out);
         self.shared.mixer.publish(self.mixer.snapshot());
-        let block_ns = frames as u64 * 1_000_000_000 / u64::from(self.sample_rate.max(1));
+        // The limiter holds audio back a little, so everything is heard that much later.
+        let ahead = (frames + self.mixer.latency_frames()) as u64;
+        let block_ns = ahead * 1_000_000_000 / u64::from(self.sample_rate.max(1));
         for (deck, state) in self.decks.iter().zip(&self.shared.decks) {
             // Positions are published as of the end of this block.
             state.publish(&deck.snapshot(heard_at_ns + block_ns, self.sample_rate));
@@ -618,8 +620,8 @@ mod tests {
         link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
         let out = render(&mut r, 1024);
         assert!(out[0] < 0.01, "first sample should be faded: {}", out[0]);
-        // After the ramp the constant signal comes through at full level (interior frames).
-        assert!((out[2 * 600] - 0.5).abs() < 1e-6);
+        // After the ramp, the look-ahead and the EQ settling, the signal is at full level.
+        assert!((out[2 * 1000] - 0.5).abs() < 1e-6);
         let s = link.shared.decks[0].snapshot();
         assert!(s.playing);
         assert_eq!(s.position, 1024.0);
@@ -636,18 +638,22 @@ mod tests {
             link.commands
                 .push(EngineCommand::Load {
                     deck,
-                    track: constant_track(4800, sample),
+                    track: constant_track(9600, sample),
                 })
                 .unwrap();
             link.commands.push(EngineCommand::Play { deck }).unwrap();
         }
         let mut change = |change| link.commands.push(EngineCommand::Mixer(change)).unwrap();
         change(MixerControl::Crossfader { position: -1.0 });
-        let out = render(&mut r, 512);
-        assert!((out[1022] - 0.2).abs() < 1e-6);
+        let out = render(&mut r, 2048);
+        assert!((out[4094] - 0.2).abs() < 1e-6);
+        // A second block, so the meters show the level and not the start-up transient.
+        for _ in 0..4 {
+            render(&mut r, 256);
+        }
         let state = link.shared.mixer.snapshot();
-        assert!((state.channels[1].peak - 0.35).abs() < 1e-6);
-        assert!((state.master_peak - 0.2).abs() < 1e-6);
+        assert!((state.channels[1].peak - 0.35).abs() < 0.01);
+        assert!((state.master_peak - 0.2).abs() < 0.01);
 
         change(MixerControl::Crossfader { position: 1.0 });
         let out = render(&mut r, 512);
@@ -669,6 +675,139 @@ mod tests {
         assert!((out[1022] - 0.2).abs() < 1e-6);
         assert!(link.shared.decks[0].snapshot().playing);
         assert!(link.shared.decks[1].snapshot().playing);
+    }
+
+    fn play_constant(value: f32) -> (Renderer, EngineLink) {
+        let (r, mut link) = create(RATE);
+        push(
+            &mut link,
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(480_000, value),
+            },
+        );
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        let thru = MixerControl::Assignment {
+            deck: 0,
+            side: crate::mixer::Side::Thru,
+        };
+        push(&mut link, EngineCommand::Mixer(thru));
+        (r, link)
+    }
+
+    #[test]
+    fn eq_kill_and_filter_shape_a_channel_and_report_back() {
+        use crate::mixer::{Band, Bands};
+
+        // A constant signal is all low band.
+        let (mut r, mut link) = play_constant(0.4);
+        let mut last = |link: &mut EngineLink, change| {
+            push(link, EngineCommand::Mixer(change));
+            render(&mut r, 9600)[19_198]
+        };
+        let (deck, band) = (0, Band::Low);
+        let boosted = last(
+            &mut link,
+            MixerControl::Eq {
+                deck,
+                band,
+                db: 6.0,
+            },
+        );
+        assert!((boosted - 0.4 * 1.995_262).abs() < 1e-4, "{boosted}");
+        let killed = last(
+            &mut link,
+            MixerControl::Kill {
+                deck,
+                band,
+                on: true,
+            },
+        );
+        assert!(killed.abs() < 1e-6, "{killed}");
+        let state = link.shared.mixer.snapshot().channels[0];
+        assert_eq!(
+            state.eq_db,
+            Bands {
+                low: 6.0,
+                mid: 0.0,
+                high: 0.0
+            }
+        );
+        assert_eq!(
+            state.kills,
+            Bands {
+                low: true,
+                mid: false,
+                high: false
+            }
+        );
+
+        last(
+            &mut link,
+            MixerControl::Kill {
+                deck,
+                band,
+                on: false,
+            },
+        );
+        let off = last(
+            &mut link,
+            MixerControl::Eq {
+                deck,
+                band,
+                db: -99.0,
+            },
+        );
+        assert!(off.abs() < 1e-6, "the bottom stop is fully off: {off}");
+        last(
+            &mut link,
+            MixerControl::Eq {
+                deck,
+                band,
+                db: 0.0,
+            },
+        );
+        let position = 0.5;
+        let filtered = last(&mut link, MixerControl::Filter { deck, position });
+        assert!(filtered.abs() < 1e-4, "{filtered}");
+        last(
+            &mut link,
+            MixerControl::Filter {
+                deck,
+                position: f32::NAN,
+            },
+        );
+        let state = link.shared.mixer.snapshot().channels[0];
+        assert_eq!(state.filter, 0.5, "a bad value is ignored");
+    }
+
+    #[test]
+    fn the_limiter_holds_the_master_below_full_scale_and_reports_it() {
+        let (mut r, mut link) = play_constant(0.9);
+        render(&mut r, 9600);
+        assert_eq!(link.shared.mixer.snapshot().limiter_db, 0.0);
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::Trim { deck: 0, db: 12.0 }),
+        );
+        let out = render(&mut r, 9600);
+        let peak = out.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
+        assert!((peak - 0.944).abs() < 1e-3, "{peak}");
+        let state = link.shared.mixer.snapshot();
+        assert!(
+            (state.limiter_db - 11.58).abs() < 0.1,
+            "{}",
+            state.limiter_db
+        );
+        assert!(state.master_peak <= 0.9441);
+    }
+
+    #[test]
+    fn published_times_include_the_limiter_delay() {
+        let (mut r, link) = create(RATE);
+        render(&mut r, 480);
+        let at = link.shared.decks[0].snapshot().engine_time_ns;
+        assert_eq!(at, (480 + 71) * 1_000_000_000 / 48_000);
     }
 
     fn push(link: &mut EngineLink, command: EngineCommand) {

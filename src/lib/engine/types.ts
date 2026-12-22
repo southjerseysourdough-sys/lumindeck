@@ -72,10 +72,17 @@ export interface EngineStats {
 export type MixerSide = 'a' | 'thru' | 'b';
 export type CrossfadeCurve = 'blend' | 'cut';
 
+export type EqBand = 'low' | 'mid' | 'high';
+
 export interface MixerChannel {
   trimDb: number;
   fader: number;
   side: MixerSide;
+  /** -26 (fully off) to +6. */
+  eqDb: Record<EqBand, number>;
+  kills: Record<EqBand, boolean>;
+  /** -1 low pass closed, 0 off, 1 high pass fully up. */
+  filter: number;
   peak: number;
 }
 
@@ -84,6 +91,8 @@ export interface MixerSnapshot {
   curve: CrossfadeCurve;
   masterDb: number;
   masterPeak: number;
+  /** How far the limiter is turning the master down, in dB. */
+  limiterDb: number;
   channels: MixerChannel[];
 }
 
@@ -93,6 +102,9 @@ export type MixerControl =
   | { type: 'trim'; deck: number; db: number }
   | { type: 'fader'; deck: number; level: number }
   | { type: 'assignment'; deck: number; side: MixerSide }
+  | { type: 'eq'; deck: number; band: EqBand; db: number }
+  | { type: 'kill'; deck: number; band: EqBand; on: boolean }
+  | { type: 'filter'; deck: number; position: number }
   | { type: 'master'; db: number };
 
 export interface EngineEvent {

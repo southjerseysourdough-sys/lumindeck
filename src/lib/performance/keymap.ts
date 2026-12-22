@@ -1,3 +1,5 @@
+import type { EqBand } from '@/lib/engine/types';
+
 /** Actions the performance keys trigger. See docs/performance-ui.md section 3. */
 export type PerformanceAction =
   | { type: 'playPause'; otherDeck: boolean }
@@ -5,11 +7,13 @@ export type PerformanceAction =
   | { type: 'toggleFaderMode' }
   | { type: 'glide'; direction: -1 | 1 }
   | { type: 'centre' }
+  | { type: 'kill'; band: EqBand; otherDeck: boolean }
+  | { type: 'sweep'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'swapFocus' }
   | { type: 'releaseAll' };
 
 /** Keys that act only while held; their keyup ends the action. */
-export const HELD_ACTIONS = new Set<PerformanceAction['type']>(['cut', 'glide']);
+export const HELD_ACTIONS = new Set<PerformanceAction['type']>(['cut', 'glide', 'sweep']);
 
 /**
  * Maps a physical key (`KeyboardEvent.code`, so AZERTY and other layouts keep the same
@@ -30,6 +34,16 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
       return { type: 'glide', direction: 1 };
     case 'KeyC':
       return { type: 'centre' };
+    case 'KeyH':
+      return { type: 'kill', band: 'low', otherDeck: shift };
+    case 'KeyJ':
+      return { type: 'kill', band: 'mid', otherDeck: shift };
+    case 'KeyK':
+      return { type: 'kill', band: 'high', otherDeck: shift };
+    case 'KeyN':
+      return { type: 'sweep', direction: -1, otherDeck: shift };
+    case 'KeyM':
+      return { type: 'sweep', direction: 1, otherDeck: shift };
     case 'Backquote':
       return { type: 'swapFocus' };
     case 'Escape':

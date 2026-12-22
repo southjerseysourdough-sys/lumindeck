@@ -22,7 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## Rust crates
 
-- MIT License (390 crates)
+- MIT License (392 crates)
 - Mozilla Public License 2.0 (19 crates)
 - Unicode License v3 (19 crates)
 - Apache License 2.0 (8 crates)
@@ -2653,6 +2653,40 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Used by:
+- biquad 0.6.0 (https://github.com/korken89/biquad-rs)
+
+```text
+Copyright (c) 2018
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+```
+
+### MIT License
+
+Used by:
 - bytes 1.12.2 (https://github.com/tokio-rs/bytes)
 
 ```text
@@ -4748,6 +4782,7 @@ Used by:
 - jni-macros 0.22.5 (https://github.com/jni-rs/jni-rs)
 - jni-sys-macros 0.4.1 (https://github.com/jni-rs/jni-sys)
 - jni 0.22.5 (https://github.com/jni-rs/jni-rs)
+- libm 0.2.16 (https://github.com/rust-lang/compiler-builtins)
 - ndk-context 0.1.1 (https://github.com/rust-windowing/android-ndk-rs)
 - ndk-sys 0.6.0+11769913 (https://github.com/rust-mobile/ndk)
 - ndk 0.9.0 (https://github.com/rust-mobile/ndk)
