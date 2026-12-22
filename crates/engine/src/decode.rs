@@ -18,10 +18,13 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
 use crate::mp4::{Span, audio_span};
-use crate::track::{STORED_CHANNELS, TrackBuffer, TrackWriter};
+use crate::track::{MAX_TRACK_SECONDS, STORED_CHANNELS, TrackBuffer, TrackWriter};
 
 /// Frames fed to the resampler per call.
 const RESAMPLE_CHUNK: usize = 1024;
+/// Files with a lower rate than this are brought up to [`HEARD_RATE`] by [`hear_track`].
+const LOWEST_HEARD_RATE: u32 = 44_100;
+const HEARD_RATE: u32 = 48_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DecodeError {
@@ -170,35 +173,69 @@ pub fn load_track(path: &Path, engine_rate: u32) -> Result<LoadedTrack, DecodeEr
         (f as f64 * f64::from(engine_rate) / f64::from(source_rate)).ceil() as usize
     });
     let buffer = Arc::new(TrackBuffer::new(engine_rate, estimate));
-    let mut resampler = if source_rate == engine_rate {
-        None
-    } else {
-        Some(
-            Fft::<f32>::new(
-                source_rate as usize,
-                engine_rate as usize,
-                RESAMPLE_CHUNK,
-                STORED_CHANNELS,
-                FixedSync::Input,
-            )
-            .map_err(|e| DecodeError::Resampler {
-                from: source_rate,
-                to: engine_rate,
-                reason: e.to_string(),
-            })?,
-        )
-    };
+    let mut resampler = resampler(source_rate, engine_rate)?;
     let info = probed.info.clone();
     let writer = TrackWriter::new(buffer.clone());
     let worker = std::thread::Builder::new()
         .name("lumindeck-decode".into())
-        .spawn(move || decode_into(probed, writer, resampler.as_mut()))
+        .spawn(move || {
+            let (writer, failed) = decode(probed, writer, engine_rate, resampler.as_mut());
+            if failed && !writer.buffer().is_cancelled() {
+                writer.fail();
+            } else {
+                writer.finish();
+            }
+        })
         .map_err(DecodeError::Thread)?;
     Ok(LoadedTrack {
         info,
         buffer,
         worker,
     })
+}
+
+/// `None` if the rates are the same.
+fn resampler(from: u32, to: u32) -> Result<Option<Fft<f32>>, DecodeError> {
+    if from == to {
+        return Ok(None);
+    }
+    Fft::<f32>::new(
+        from as usize,
+        to as usize,
+        RESAMPLE_CHUNK,
+        STORED_CHANNELS,
+        FixedSync::Input,
+    )
+    .map(Some)
+    .map_err(|e| DecodeError::Resampler {
+        from,
+        to,
+        reason: e.to_string(),
+    })
+}
+
+/// Decodes a file on the calling thread and passes it on piece by piece without keeping it, for
+/// looking at a track that is not going to be played. `begin` is told the sample rate and returns
+/// what takes the interleaved stereo. `false` if the file broke off or holds no sound.
+pub fn hear_track<H: FnMut(&[f32])>(
+    path: &Path,
+    begin: impl FnOnce(u32) -> H,
+) -> Result<bool, DecodeError> {
+    let probed = probe(path)?;
+    let source_rate = probed.info.source_sample_rate;
+    let rate = if source_rate < LOWEST_HEARD_RATE {
+        HEARD_RATE
+    } else {
+        source_rate
+    };
+    let mut resampler = resampler(source_rate, rate)?;
+    let ear = Ear {
+        hear: begin(rate),
+        frames: 0,
+        most: MAX_TRACK_SECONDS * rate as usize,
+    };
+    let (ear, failed) = decode(probed, ear, rate, resampler.as_mut());
+    Ok(!failed && ear.frames > 0)
 }
 
 /// Decodes a whole file synchronously. Used by tests and offline tools.
@@ -209,9 +246,56 @@ pub fn decode_file(path: &Path, engine_rate: u32) -> Result<Arc<TrackBuffer>, De
     Ok(loaded.buffer)
 }
 
+/// Where decoded sound goes.
+trait Sink {
+    /// Takes interleaved stereo. `false` once there is no room for more.
+    fn push(&mut self, stereo: &[f32]) -> bool;
+    /// Frames taken so far.
+    fn frames(&self) -> usize;
+    fn is_cancelled(&self) -> bool;
+}
+
+impl Sink for TrackWriter {
+    fn push(&mut self, stereo: &[f32]) -> bool {
+        self.push_interleaved(stereo)
+    }
+
+    fn frames(&self) -> usize {
+        self.frames_written()
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.buffer().is_cancelled()
+    }
+}
+
+struct Ear<H> {
+    hear: H,
+    frames: usize,
+    most: usize,
+}
+
+impl<H: FnMut(&[f32])> Sink for Ear<H> {
+    fn push(&mut self, stereo: &[f32]) -> bool {
+        let room = (self.most - self.frames) * STORED_CHANNELS;
+        let taken = &stereo[..stereo.len().min(room)];
+        (self.hear)(taken);
+        self.frames += taken.len() / STORED_CHANNELS;
+        taken.len() == stereo.len()
+    }
+
+    fn frames(&self) -> usize {
+        self.frames
+    }
+
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+}
+
 /// Stereo frames waiting for the resampler.
-struct Pipeline<'a> {
-    writer: TrackWriter,
+struct Pipeline<'a, S> {
+    writer: S,
     resampler: Option<&'a mut Fft<f32>>,
     pending: Vec<f32>,
     out: Vec<f32>,
@@ -223,12 +307,12 @@ struct Pipeline<'a> {
     full: bool,
 }
 
-impl Pipeline<'_> {
+impl<S: Sink> Pipeline<'_, S> {
     fn push(&mut self, stereo: &[f32]) {
         self.source_frames += (stereo.len() / STORED_CHANNELS) as u64;
         match self.resampler.as_deref_mut() {
             None => {
-                if !self.writer.push_interleaved(stereo) {
+                if !self.writer.push(stereo) {
                     self.full = true;
                 }
             }
@@ -255,33 +339,27 @@ impl Pipeline<'_> {
 
     /// Writes resampled frames, discarding the startup delay and never exceeding `limit` frames
     /// in total.
-    fn emit(
-        writer: &mut TrackWriter,
-        skip: &mut usize,
-        full: &mut bool,
-        mut frames: &[f32],
-        limit: usize,
-    ) {
+    fn emit(writer: &mut S, skip: &mut usize, full: &mut bool, mut frames: &[f32], limit: usize) {
         if *skip > 0 {
             let drop = (*skip * STORED_CHANNELS).min(frames.len());
             frames = &frames[drop..];
             *skip -= drop / STORED_CHANNELS;
         }
         let room = limit
-            .saturating_sub(writer.frames_written())
+            .saturating_sub(writer.frames())
             .saturating_mul(STORED_CHANNELS);
         let frames = &frames[..frames.len().min(room)];
-        if !frames.is_empty() && !writer.push_interleaved(frames) {
+        if !frames.is_empty() && !writer.push(frames) {
             *full = true;
         }
     }
 
     /// Flushes the resampler so the output has exactly `source_frames * ratio` frames.
-    fn finish(mut self) -> TrackWriter {
+    fn finish(mut self) -> S {
         if let Some(resampler) = self.resampler.as_deref_mut() {
             let expected = (self.source_frames as f64 * self.ratio).round() as usize;
             let mut guard = 0;
-            while self.writer.frames_written() < expected && guard < 64 {
+            while self.writer.frames() < expected && guard < 64 {
                 guard += 1;
                 let available = self.pending.len() / STORED_CHANNELS;
                 let needed = resampler.input_frames_next();
@@ -340,9 +418,14 @@ fn run_resampler(
         .map(|(_, written)| written)
 }
 
-fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut Fft<f32>>) {
+/// Decodes to the end, or until the sink has had enough. The flag tells whether the file broke off.
+fn decode<S: Sink>(
+    mut probed: Probed,
+    writer: S,
+    rate: u32,
+    resampler: Option<&mut Fft<f32>>,
+) -> (S, bool) {
     let source_rate = f64::from(probed.info.source_sample_rate);
-    let engine_rate = f64::from(writer.buffer().sample_rate());
     let skip = resampler.as_ref().map_or(0, |r| r.output_delay());
     let mut pipeline = Pipeline {
         writer,
@@ -351,7 +434,7 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
         out: Vec::new(),
         skip,
         source_frames: 0,
-        ratio: engine_rate / source_rate,
+        ratio: f64::from(rate) / source_rate,
         full: false,
     };
     let mut interleaved: Vec<f32> = Vec::new();
@@ -361,7 +444,7 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
     let mut at = 0u64;
 
     loop {
-        if pipeline.writer.buffer().is_cancelled() || pipeline.full {
+        if pipeline.writer.is_cancelled() || pipeline.full {
             break;
         }
         let packet = match probed.format.next_packet() {
@@ -397,13 +480,7 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
         }
     }
 
-    let cancelled = pipeline.writer.buffer().is_cancelled();
-    let writer = pipeline.finish();
-    if failed && !cancelled {
-        writer.fail();
-    } else {
-        writer.finish();
-    }
+    (pipeline.finish(), failed)
 }
 
 /// The part of a decoded block, whose first frame is number `at`, that lies inside `span`.

@@ -2,19 +2,34 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
-import type { AppInfo, DeckSnapshot, LibraryTrack, ScanProgress } from '@/lib/engine/types';
+import type {
+  AnalysisProgress,
+  AppInfo,
+  DeckSnapshot,
+  LibraryContents,
+  LibraryTrack,
+  ScanProgress,
+} from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
-import { addFolder, scanLibrary, startLibrary, useLibraryStore } from '@/stores/library';
+import {
+  addFolder,
+  refreshLibrary,
+  scanLibrary,
+  startLibrary,
+  useLibraryStore,
+} from '@/stores/library';
 import { useTrackDragStore } from '@/stores/track-drag';
 import { useTracksStore } from '@/stores/tracks';
 import { useFactsStore } from '@/stores/waveforms';
 import { LibraryPanel } from './library-panel';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
-const { heard } = vi.hoisted(() => ({ heard: { changed: () => undefined as unknown } }));
+const { heard } = vi.hoisted(() => ({
+  heard: new Map<string, (event: { payload: unknown }) => void>(),
+}));
 vi.mock('@tauri-apps/api/event', () => ({
-  listen: vi.fn((_: string, handler: () => unknown) => {
-    heard.changed = handler;
+  listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {
+    heard.set(name, handler);
     return Promise.resolve(() => undefined);
   }),
 }));
@@ -25,6 +40,9 @@ vi.mock('@/lib/engine/client', () => ({
     scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, unread: 0 })),
     addLibraryFolder: vi.fn(() => Promise.resolve(null)),
     removeLibraryFolder: vi.fn(() => Promise.resolve(null)),
+    pauseAnalysis: vi.fn((paused: boolean) =>
+      Promise.resolve({ done: 1, total: 3, paused, track: null }),
+    ),
   },
   errorMessage: String,
 }));
@@ -40,6 +58,7 @@ const track = (id: number, title: string, artist: string): LibraryTrack => ({
   added: 1_700_000_000,
   bpm: null,
   key: null,
+  unreadable: false,
 });
 const tracks = [track(1, 'Blue', 'Nina'), track(2, 'Red', 'Zed'), track(3, 'Green', 'Abe')];
 const folders = [{ path: 'C:/music', found: true }];
@@ -49,6 +68,9 @@ const playing = (...decks: boolean[]) => {
     appInfo: { deckCount: 2 } as AppInfo,
     decks: decks.map((on) => ({ playing: on, previewing: false }) as DeckSnapshot),
   });
+};
+const tell = (name: string, payload?: unknown) => {
+  heard.get(name)?.({ payload });
 };
 const shown = () =>
   screen
@@ -192,9 +214,57 @@ it('invites to add a folder, and learns what a deck finds out', async () => {
   expect(useLibraryStore.getState().tracks?.[0]).toBe(tracks[0]);
 
   vi.mocked(engine.library).mockResolvedValue({ folders, tracks: tracks.slice(1) });
-  heard.changed();
+  tell('library-changed');
   await waitFor(() => {
     expect(useLibraryStore.getState().tracks).toHaveLength(2);
   });
+  stop();
+});
+
+it('shows what the analysis finds as it goes, and can pause it', async () => {
+  useLibraryStore.setState({ paused: false, analysing: null });
+  render(<LibraryPanel />);
+  const stop = startLibrary();
+  await waitFor(() => {
+    expect(engine.scanLibrary).toHaveBeenCalled();
+    expect(useLibraryStore.getState().scanning).toBeNull();
+  });
+  expect(engine.pauseAnalysis).toHaveBeenCalledWith(false);
+
+  const report = (done: number, title: string, more: object) => {
+    tell('library-analysis', {
+      done,
+      total: done === 3 ? 0 : 3,
+      paused: false,
+      track: { path: `C:/music/${title}.mp3`, bpm: null, key: null, unreadable: false, ...more },
+    } satisfies AnalysisProgress);
+  };
+  report(1, 'Blue', { bpm: 124.02, key: { tonic: 9, minor: true } });
+  // The library is asked for before it knows of this, and answers after.
+  let answer: (contents: LibraryContents) => void = () => undefined;
+  vi.mocked(engine.library).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  const refreshed = refreshLibrary();
+  report(2, 'Red', { unreadable: true });
+  expect(await screen.findByText('124.0')).toBeDefined();
+  expect(screen.getByText('2 of 3')).toBeDefined();
+  await act(async () => {
+    answer({ folders, tracks });
+    await refreshed;
+  });
+  expect(screen.getByRole('img', { name: /could not be read/ })).toBeDefined();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Pause the analysis' }));
+  expect(await screen.findByText('Analysis paused, 2 tracks left')).toBeDefined();
+  expect(engine.pauseAnalysis).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Analyse the rest' }));
+  await screen.findByText('1 of 3');
+
+  report(3, 'Green', { bpm: 90 });
+  await screen.findByText('90.0');
+  expect(screen.queryByRole('status')).toBeNull();
   stop();
 });

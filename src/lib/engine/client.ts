@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
+  AnalysisProgress,
   AppInfo,
   EngineEvent,
   HotCue,
@@ -30,6 +31,8 @@ export const engine = {
     channel.onmessage = onProgress;
     return invoke<ScanResult>('scan_library', { channel });
   },
+  /** Pauses the analysis of the library or carries on with it, and tells how far it is. */
+  pauseAnalysis: (paused: boolean) => invoke<AnalysisProgress>('pause_analysis', { paused }),
   /** Raw bytes; see `WaveformBins.append`. */
   waveform: (deck: number, trackId: number, from: number) =>
     invoke<ArrayBuffer>('waveform', { deck, trackId, from }),

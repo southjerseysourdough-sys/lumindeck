@@ -58,7 +58,7 @@ and CI toolchains match; it only takes effect through rustup.
                                                  │
  rAF renderer  ◄──Channel<DeckState> ~60 Hz──── Publisher thread (coalesces, timestamps)
  (interpolates position from                     │
-  position + rate + timestamp)                Worker pool (rayon): decode, resample, analysis
+  position + rate + timestamp)                Low priority threads: analysis of the library
                                               Library thread: SQLite, folder watcher
                                               MIDI thread: midir input → same command queue
 ```
@@ -230,7 +230,7 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | lofty                        | 0.26.0            | MIT OR Apache-2.0                       | 2026-12 | Tags and artwork                                                       | 5     |
 | notify                       | 8.2.2             | **CC0-1.0** (approved, this crate only) | 2026-12 | Folder watching. Not 9: it needs `xxhash-rust` (BSL-1.0, not approved) | 5     |
 | walkdir                      | 3.1.1             | MIT (chosen from Unlicense/MIT)         | 2026-12 | Folder scan                                                            | 5     |
-| rayon                        | 1.12.0            | MIT OR Apache-2.0                       | 2026-04 | Parallel analysis                                                      | 5     |
+| thread-priority              | 3.1.1             | MIT                                     | 2026    | Keeps the analysis of the library below everything else                | 5     |
 | uuid                         | 1.29.3            | MIT OR Apache-2.0                       | 2026-11 | Track/crate IDs                                                        | 5     |
 | directories                  | 6.0.0             | MIT OR Apache-2.0                       | 2025-01 | App data paths                                                         | 5     |
 | image                        | 0.25.10           | MIT OR Apache-2.0                       | 2026-03 | Artwork thumbnails                                                     | 5     |
@@ -703,7 +703,21 @@ a file is not read while it is being copied, and never longer than 15 s. Every 5
 folder has come or gone, because nothing reports a drive being plugged in. Measured on this PC: one new
 file shows after 1.2 s, 1,500 after 1.5 s, with a deck playing and no dropout. Network drives are not tested.
 
-Next: analysis of the whole library in the background, then harmonic hints and filters, rating, crates,
+**Background analysis built (2026-12-22).** `Queue` (`src-tauri/src/queue.rs`) works through the tracks that
+have no analysis yet, the newest first, and starts again after every scan.
+
+- One thread per four cores, four at most, at the lowest priority. The plan said rayon, but these are a few
+  long jobs that must stay below everything else, which its shared pool does not do. It is not used.
+- `hear_track` streams a file through the analysis at its own sample rate, so a two hour mix does not have
+  to fit in memory. It gives the same samples as a deck at that rate.
+- A file that cannot be read gets a warning sign in the list and is left alone until it changes or the app
+  restarts. Pausing is remembered for the next start.
+- 44 tracks, 40 of them five minutes long and one a two hour mix, took 40 s including a five second pause,
+  on this PC with both decks playing: no dropout, worst frame 14 ms, up to 1.4 GB of memory seen, given back
+  afterwards. That is near an hour for 5,000 tracks. The library file grows by about 0.3 MB for each five
+  minutes. Real music, exclusive output and slow computers are not measured.
+
+Next: harmonic hints and filters, rating, crates,
 history and the prepare queue, artwork and moved files.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)

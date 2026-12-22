@@ -8,12 +8,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Library (L, or the button in the top bar). Add your music folders and every track in them is listed
-  with its tags, and with BPM and key once it has been analysed. New, changed and deleted files show
+  with its tags. New, changed and deleted files show
   up by themselves within a few seconds, and so does a drive that is plugged in. Your files are never changed.
 - Search by title, artist, album or genre (Ctrl+F), whatever the case and accents, and sort by any
   column. Up, down and Enter browse and load while every other key keeps playing the decks.
 - Load a track with Enter or a double-click: it goes to the deck the keys act on, or to the other one if
   that is playing. Or drag it onto a deck. A deck that is playing is never replaced without asking.
+- BPM, key, beats and waveform of the whole library are worked out in the background, the newest tracks
+  first, without getting in the way of the decks. The library shows how far it is and can pause it. A file
+  that cannot be read is marked.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

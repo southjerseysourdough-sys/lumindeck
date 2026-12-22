@@ -80,30 +80,31 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 5 (library) on `phase-5-library`. Folders,
-   list, search, sort, loading and folder watching are built; next is analysing the library in the background. See PLAN.md.
+   list, search, sort, loading, folder watching and background analysis are built; next are harmonic hints
+   and filters. See PLAN.md.
 
 ## Session log
 
-| Date       | Agent       | Summary                                                                                    |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------ |
-| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                          |
-| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                              |
-| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                       |
-| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.      |
-| 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval.   |
-| 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                          |
-| 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                   |
-| 2026-12-20 | Codex       | Merged and tagged phase 1, then built and smoke-tested the first Windows mixer slice.      |
-| 2026-12-20 | Claude Code | Codex stopped mid-session; added a ResizeObserver test stub and committed the mixer slice. |
-| 2026-12-20 | Claude Code | Planned the performance UI with the owner: docs/performance-ui.md.                         |
-| 2026-12-20 | Claude Code | Committed and pushed the Codex mixer slice; planned the performance UI.                    |
-| 2026-12-20 | Claude Code | Built turntable layout, live keys, turntable physics and grab-and-pull scratching.         |
-| 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |
-| 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |
-| 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |
-| 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |
-| 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |
-| 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |
-| 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                     |
-| 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.   |
-| 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching.   |
+| Date       | Agent       | Summary                                                                                                       |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 | Claude Code | Environment check, git and tooling setup, PLAN.md, handoff files.                                             |
+| 2026-12-20 | Claude Code | Recorded decision to keep Lumindeck separate from J0SHstudio.                                                 |
+| 2026-12-20 | Claude Code | Phase 1 built: engine, Tauri shell, deck UI, fixtures, CI, licenses.                                          |
+| 2026-12-20 | Codex       | Passed the full soak and native smoke test, fixed lint and seek slider accessibility.                         |
+| 2026-12-20 | Codex       | Created the private GitHub repo, pushed both branches and recorded Unicode-3.0 approval.                      |
+| 2026-12-20 | Codex       | Focused release and build CI on Windows at the owner's direction.                                             |
+| 2026-12-20 | Codex       | Planned crossfader and jog gestures and reviewed reusable mixer UI code.                                      |
+| 2026-12-20 | Codex       | Merged and tagged phase 1, then built and smoke-tested the first Windows mixer slice.                         |
+| 2026-12-20 | Claude Code | Codex stopped mid-session; added a ResizeObserver test stub and committed the mixer slice.                    |
+| 2026-12-20 | Claude Code | Planned the performance UI with the owner: docs/performance-ui.md.                                            |
+| 2026-12-20 | Claude Code | Committed and pushed the Codex mixer slice; planned the performance UI.                                       |
+| 2026-12-20 | Claude Code | Built turntable layout, live keys, turntable physics and grab-and-pull scratching.                            |
+| 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.                         |
+| 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.                             |
+| 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.                       |
+| 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                                                |
+| 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                                   |
+| 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                                   |
+| 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                                        |
+| 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.                      |
+| 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching, background analysis. |

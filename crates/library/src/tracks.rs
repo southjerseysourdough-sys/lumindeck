@@ -1,7 +1,7 @@
 //! The folders the DJ has added and the tracks in them.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use lumindeck_analysis::{Key, VERSION};
@@ -111,6 +111,27 @@ impl Library {
                     .filter(|(tonic, _)| *tonic < 12)
                     .map(|(tonic, minor)| Key { tonic, minor }),
             })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The tracks that are there but have no analysis that counts, the newest first.
+    pub fn unanalysed(&self) -> Result<Vec<(PathBuf, Stamp)>, LibraryError> {
+        let connection = self.connection()?;
+        let mut query = connection.prepare_cached(
+            "SELECT t.path, t.size, t.modified_ns FROM tracks t
+             WHERE NOT t.missing AND NOT EXISTS (
+               SELECT 1 FROM analysis a INDEXED BY analysis_facts
+               WHERE a.path = t.path AND a.size = t.size AND a.modified_ns = t.modified_ns
+                 AND a.version = ?1)
+             ORDER BY t.added DESC, t.id",
+        )?;
+        let rows = query.query_map([VERSION], |row| {
+            let stamp = Stamp {
+                size: row.get(1)?,
+                modified_ns: row.get(2)?,
+            };
+            Ok((row.get::<_, String>(0)?.into(), stamp))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

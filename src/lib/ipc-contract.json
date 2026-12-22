@@ -1,4 +1,18 @@
 {
+  "analysis": {
+    "done": 3,
+    "paused": false,
+    "total": 20,
+    "track": {
+      "bpm": 124.0,
+      "key": {
+        "minor": true,
+        "tonic": 9
+      },
+      "path": "C:/music/track.flac",
+      "unreadable": false
+    }
+  },
   "appInfo": {
     "deckCount": 2,
     "libraryError": null,
@@ -179,7 +193,8 @@
         },
         "path": "C:/music/track.flac",
         "seconds": 240.5,
-        "title": "track"
+        "title": "track",
+        "unreadable": false
       }
     ]
   },

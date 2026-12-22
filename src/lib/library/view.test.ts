@@ -14,6 +14,7 @@ const track = (title: string, more: Partial<LibraryTrack> = {}): LibraryTrack =>
   added: id,
   bpm: null,
   key: null,
+  unreadable: false,
   ...more,
 });
 

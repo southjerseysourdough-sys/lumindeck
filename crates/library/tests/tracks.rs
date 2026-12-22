@@ -206,9 +206,11 @@ fn tempo_and_key_show_until_the_file_changes() {
         loudness: None,
     };
     let stamp = Stamp::of(&path).unwrap();
+    assert_eq!(library.unanalysed().unwrap(), [(path.clone(), stamp)]);
     library
         .save_analysis(&path, stamp, &[[1, 2, 3]], &facts)
         .unwrap();
+    assert_eq!(library.unanalysed().unwrap(), []);
     let track = library.tracks().unwrap().remove(0);
     assert_eq!((track.bpm, track.key), (Some(124.0), facts.key));
 
@@ -216,6 +218,7 @@ fn tempo_and_key_show_until_the_file_changes() {
     scan(&library, &place.music());
     let track = library.tracks().unwrap().remove(0);
     assert_eq!((track.bpm, track.key), (None, None));
+    assert_eq!(library.unanalysed().unwrap().len(), 1);
 }
 
 /// A file made by 0.4.0 has the first three steps.

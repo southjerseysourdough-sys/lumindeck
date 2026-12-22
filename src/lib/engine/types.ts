@@ -108,6 +108,21 @@ export interface LibraryTrack {
   /** Both are `null` until the track has been analysed. */
   bpm: number | null;
   key: TrackKey | null;
+  /** The analysis could not read the file. */
+  unreadable: boolean;
+}
+
+/** What the analysis of a track in the library found. */
+export type AnalysedTrack = Pick<LibraryTrack, 'path' | 'bpm' | 'key' | 'unreadable'>;
+
+/** How far the analysis of the library is. */
+export interface AnalysisProgress {
+  /** Out of `total`. Both are 0 when there is nothing to do. */
+  done: number;
+  total: number;
+  paused: boolean;
+  /** The track that was just finished. */
+  track: AnalysedTrack | null;
 }
 
 export interface LibraryFolder {

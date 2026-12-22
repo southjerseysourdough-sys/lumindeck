@@ -3,6 +3,7 @@
 mod analysis;
 mod commands;
 mod ipc;
+mod queue;
 mod settings;
 mod state;
 
@@ -22,6 +23,10 @@ pub fn run() {
                 // Without a page there is nobody to tell: it looks for itself when it starts.
                 let _ = handle.emit("library-changed", ());
             });
+            let handle = app.handle().clone();
+            state.analyse_library(Box::new(move |progress| {
+                let _ = handle.emit("library-analysis", progress);
+            }));
             let settings = app.path().app_config_dir().ok();
             state.start(settings.map(|folder| folder.join("settings.json")))?;
             // The window title comes from the product name, the one place the name is set.
@@ -41,6 +46,7 @@ pub fn run() {
             commands::add_library_folder,
             commands::remove_library_folder,
             commands::scan_library,
+            commands::pause_analysis,
             commands::waveform,
             commands::track_facts,
             commands::play,

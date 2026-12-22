@@ -1,6 +1,8 @@
 //! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
 //! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
 
+use std::path::Path;
+
 use lumindeck_analysis::{Facts, Key};
 use lumindeck_engine::{
     DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
@@ -133,6 +135,41 @@ pub struct LibraryTrackDto {
     /// Both are `null` until the track has been analysed.
     pub bpm: Option<f64>,
     pub key: Option<KeyDto>,
+    /// The analysis could not read the file.
+    pub unreadable: bool,
+}
+
+/// How far the analysis of the library is.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalysisDto {
+    /// Out of `total`. Both are 0 when there is nothing to do.
+    pub done: usize,
+    pub total: usize,
+    pub paused: bool,
+    /// The track that was just finished.
+    pub track: Option<AnalysedDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnalysedDto {
+    pub path: String,
+    pub bpm: Option<f64>,
+    pub key: Option<KeyDto>,
+    pub unreadable: bool,
+}
+
+impl AnalysedDto {
+    /// `facts` is `None` if the file could not be read.
+    pub fn new(path: &Path, facts: Option<&Facts>) -> Self {
+        Self {
+            path: path.to_string_lossy().into_owned(),
+            bpm: facts.and_then(|f| f.tempo.as_ref()).map(|t| t.bpm),
+            key: facts.and_then(|f| f.key).map(Into::into),
+            unreadable: facts.is_none(),
+        }
+    }
 }
 
 impl From<Track> for LibraryTrackDto {
@@ -156,6 +193,7 @@ impl From<Track> for LibraryTrackDto {
             added,
             bpm,
             key: key.map(Into::into),
+            unreadable: false,
         }
     }
 }
@@ -342,7 +380,19 @@ mod tests {
                     added: 1_700_000_000,
                     bpm: Some(124.0),
                     key: Some(KeyDto { tonic: 9, minor: true }),
+                    unreadable: false,
                 }],
+            },
+            "analysis": AnalysisDto {
+                done: 3,
+                total: 20,
+                paused: false,
+                track: Some(AnalysedDto {
+                    path: "C:/music/track.flac".into(),
+                    bpm: Some(124.0),
+                    key: Some(KeyDto { tonic: 9, minor: true }),
+                    unreadable: false,
+                }),
             },
             "scanProgress": ScanProgress { done: 50, total: 120 },
             "scan": ScanDto { read: 120, gone: 1, unread: 0 },

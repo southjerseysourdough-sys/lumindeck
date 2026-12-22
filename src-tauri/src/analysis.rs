@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use lumindeck_analysis::{Bin, Facts, Listener, WaveformBuilder};
-use lumindeck_engine::TrackBuffer;
+use lumindeck_engine::{TrackBuffer, hear_track};
 use lumindeck_library::{Library, Stamp};
 
 /// How often to look for newly decoded audio.
@@ -147,6 +147,23 @@ pub fn start(
         })
         .map_err(|e| format!("Could not start the analysis: {e}"))?;
     Ok(waveform)
+}
+
+/// Works a file out on the calling thread, without a deck. `None` if it cannot be read to its end.
+pub fn of_file(path: &Path) -> Option<(Vec<Bin>, Facts)> {
+    let mut work = None;
+    let mut bins = Vec::new();
+    let whole = hear_track(path, |rate| {
+        let (builder, listener) = work.insert((WaveformBuilder::new(rate), Listener::new(rate)));
+        |piece: &[f32]| {
+            let frames = piece.as_chunks::<2>().0.iter().copied();
+            builder.push(frames.clone(), &mut bins);
+            listener.push(frames);
+        }
+    });
+    let (builder, listener) = work.filter(|_| whole.unwrap_or(false))?;
+    builder.finish(&mut bins);
+    Some((bins, listener.analyse()))
 }
 
 /// Draws the waveform and returns the track for the rest, or `None` if it was cancelled.

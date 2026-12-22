@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { LibraryTrack } from '@/lib/engine/types';
 import type { SortBy } from '@/lib/library/view';
@@ -129,8 +129,20 @@ function Row({ track, index, top, selected, onA, onB }: RowProps) {
       <span role="gridcell" className={cell}>
         {track.artist}
       </span>
-      <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
-        {track.bpm?.toFixed(1)}
+      <span
+        role="gridcell"
+        className={cn(cell, 'text-right tabular-nums')}
+        title={track.unreadable ? 'This file could not be read, so it may not play' : undefined}
+      >
+        {track.unreadable ? (
+          <TriangleAlert
+            role="img"
+            aria-label="This file could not be read, so it may not play"
+            className="ml-auto size-3.5 text-warn"
+          />
+        ) : (
+          track.bpm?.toFixed(1)
+        )}
       </span>
       <span role="gridcell" className={cell}>
         {track.key && formatKey(track.key, notation)}

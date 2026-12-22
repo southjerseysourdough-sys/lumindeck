@@ -4,7 +4,12 @@ import { toast } from 'sonner';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
-import type { LibraryFolder, LibraryTrack, ScanProgress } from '@/lib/engine/types';
+import type {
+  AnalysisProgress,
+  LibraryFolder,
+  LibraryTrack,
+  ScanProgress,
+} from '@/lib/engine/types';
 import type { Sort, SortBy } from '@/lib/library/view';
 import { deckSnapshot, useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
@@ -13,6 +18,8 @@ import { useFactsStore } from '@/stores/waveforms';
 
 /** How often a long scan shows what it has found so far. */
 const REFRESH_MS = 2000;
+/** How often the list takes in what the analysis has found. Short files come in by the dozen. */
+const ANALYSIS_MS = 300;
 
 interface LibraryState {
   /** The library takes the place of the mixer and turntables. */
@@ -22,6 +29,10 @@ interface LibraryState {
   folders: LibraryFolder[];
   /** Set while the folders are looked through. */
   scanning: ScanProgress | null;
+  /** Set while there are tracks to analyse. */
+  analysing: ScanProgress | null;
+  /** The DJ wants no analysis now. */
+  paused: boolean;
   search: string;
   sort: Sort;
   selected: number | null;
@@ -39,6 +50,8 @@ export const useLibraryStore = create<LibraryState>()(
       tracks: null,
       folders: [],
       scanning: null,
+      analysing: null,
+      paused: false,
       search: '',
       sort: { by: 'artist', descending: false },
       selected: null,
@@ -58,9 +71,38 @@ export const useLibraryStore = create<LibraryState>()(
         set({ selected });
       },
     }),
-    { name: 'library', partialize: ({ sort }) => ({ sort }) },
+    { name: 'library', partialize: ({ sort, paused }) => ({ sort, paused }) },
   ),
 );
+
+type News = Partial<Pick<LibraryTrack, 'bpm' | 'key' | 'unreadable'>>;
+
+/** What was found since the library was last asked for, which its answer may not know yet. */
+const news = new Map<string, News>();
+
+/** Returns the same list if there is nothing new in it. */
+function withNews(tracks: LibraryTrack[], found: Map<string, News>): LibraryTrack[] {
+  const next = tracks.map((track) => {
+    const its = found.get(track.path);
+    if (!its) return track;
+    const updated = { ...track, ...its };
+    const same =
+      updated.bpm === track.bpm &&
+      updated.unreadable === track.unreadable &&
+      updated.key?.tonic === track.key?.tonic &&
+      updated.key?.minor === track.key?.minor;
+    return same ? track : updated;
+  });
+  return next.some((track, i) => track !== tracks[i]) ? next : tracks;
+}
+
+function spread(found: Map<string, News>): void {
+  for (const [path, its] of found) news.set(path, its);
+  const { tracks } = useLibraryStore.getState();
+  if (!tracks) return;
+  const next = withNews(tracks, found);
+  if (next !== tracks) useLibraryStore.setState({ tracks: next });
+}
 
 let requests = 0;
 
@@ -68,10 +110,13 @@ let requests = 0;
 export async function refreshLibrary(): Promise<void> {
   requests += 1;
   const request = requests;
+  news.clear();
   try {
     const { tracks, folders } = await engine.library();
     // A later answer is already here or on its way.
-    if (request === requests) useLibraryStore.setState({ tracks, folders });
+    if (request === requests) {
+      useLibraryStore.setState({ tracks: withNews(tracks, news), folders });
+    }
   } catch (error) {
     toast.error('Could not read the library', { description: errorMessage(error) });
   }
@@ -175,23 +220,54 @@ export function loadOnFreeDeck(path: string): void {
 
 /** Puts what the decks have just found out about their tracks into the list. */
 function learn(): void {
-  const { tracks } = useLibraryStore.getState();
-  if (!tracks) return;
-  const news = new Map<string, Pick<LibraryTrack, 'bpm' | 'key'>>();
+  const found = new Map<string, News>();
   for (const [deck, facts] of Object.entries(useFactsStore.getState().decks)) {
     const path = useTracksStore.getState().decks[Number(deck)]?.track?.info.path;
-    if (facts && path) news.set(path, { bpm: facts.tempo?.bpm ?? null, key: facts.key });
+    if (facts && path) found.set(path, { bpm: facts.tempo?.bpm ?? null, key: facts.key });
   }
-  const next = tracks.map((track) => {
-    const found = news.get(track.path);
-    const same =
-      !found ||
-      (found.bpm === track.bpm &&
-        found.key?.tonic === track.key?.tonic &&
-        found.key?.minor === track.key?.minor);
-    return same ? track : { ...track, ...found };
-  });
-  if (next.some((track, i) => track !== tracks[i])) useLibraryStore.setState({ tracks: next });
+  spread(found);
+}
+
+/** Collects the reports of the analysis, so that the list changes a few times a second at most. */
+function followAnalysis() {
+  const found = new Map<string, News>();
+  let latest: AnalysisProgress | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const show = () => {
+    timer = undefined;
+    spread(found);
+    found.clear();
+    if (latest) showProgress(latest);
+  };
+  return {
+    hear: (progress: AnalysisProgress) => {
+      latest = progress;
+      if (progress.track) {
+        const { path, ...its } = progress.track;
+        found.set(path, its);
+      }
+      timer ??= setTimeout(show, ANALYSIS_MS);
+    },
+    stop: () => {
+      clearTimeout(timer);
+    },
+  };
+}
+
+function showProgress({ done, total }: AnalysisProgress): void {
+  useLibraryStore.setState({ analysing: total > 0 ? { done, total } : null });
+}
+
+/** Pauses the analysis of the library, also for the next start, or carries on with it. */
+export async function pauseAnalysis(paused: boolean): Promise<void> {
+  try {
+    showProgress(await engine.pauseAnalysis(paused));
+    useLibraryStore.setState({ paused });
+  } catch (error) {
+    toast.error(paused ? 'Could not pause the analysis' : 'Could not carry on with the analysis', {
+      description: errorMessage(error),
+    });
+  }
 }
 
 /**
@@ -199,17 +275,29 @@ function learn(): void {
  * Returns a stop function.
  */
 export function startLibrary(): () => void {
-  void refreshLibrary().then(() => {
-    if (useLibraryStore.getState().folders.length > 0) return scanLibrary();
-  });
-  const stopListening = listen('library-changed', () => {
-    void scanLibrary();
+  const analysis = followAnalysis();
+  const listeners = [
+    listen('library-changed', () => {
+      void scanLibrary();
+    }),
+    listen<AnalysisProgress>('library-analysis', ({ payload }) => {
+      analysis.hear(payload);
+    }),
+  ];
+  void refreshLibrary().then(async () => {
+    if (useLibraryStore.getState().folders.length === 0) return;
+    // Before the scan, which is what sets the analysis going.
+    await pauseAnalysis(useLibraryStore.getState().paused);
+    await scanLibrary();
   });
   const stopLearning = useFactsStore.subscribe(learn);
   return () => {
     stopLearning();
-    void stopListening.then((stop) => {
-      stop();
-    });
+    analysis.stop();
+    for (const listener of listeners) {
+      void listener.then((stop) => {
+        stop();
+      });
+    }
   };
 }

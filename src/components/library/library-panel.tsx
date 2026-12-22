@@ -1,28 +1,75 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Folder, FolderPlus, Search } from 'lucide-react';
+import { Folder, FolderPlus, Pause, Play, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { ScanProgress } from '@/lib/engine/types';
 import { viewTracks } from '@/lib/library/view';
-import { pickFolder, useLibraryStore } from '@/stores/library';
+import { pauseAnalysis, pickFolder, useLibraryStore } from '@/stores/library';
 import { FoldersDialog } from './folders-dialog';
 import { handleListKey } from './list-keys';
 import { TrackList } from './track-list';
 
 const count = new Intl.NumberFormat();
 
-function ScanStatus() {
+/** What the library is busy with. Reading comes first, because it finds what to analyse. */
+function Status() {
   const scanning = useLibraryStore((s) => s.scanning);
-  if (!scanning || scanning.total === 0) return null;
+  return scanning && scanning.total > 0 ? <ScanStatus {...scanning} /> : <AnalysisStatus />;
+}
+
+function AnalysisStatus() {
+  const analysing = useLibraryStore((s) => s.analysing);
+  const paused = useLibraryStore((s) => s.paused);
+  if (!analysing) return null;
+  const { done, total } = analysing;
+  const label = paused ? 'Analyse the rest' : 'Pause the analysis';
+  return (
+    <span className="flex items-center gap-2 text-xs text-fg-muted" role="status">
+      {paused ? (
+        <span className="tabular-nums">
+          Analysis paused, {count.format(total - done)} {total - done === 1 ? 'track' : 'tracks'}{' '}
+          left
+        </span>
+      ) : (
+        <>
+          Finding BPM and key
+          <progress
+            aria-label="Finding BPM and key"
+            className="h-1.5 w-28 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
+            max={total}
+            value={done}
+          />
+          <span className="tabular-nums">
+            {count.format(done)} of {count.format(total)}
+          </span>
+        </>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        title={label}
+        onClick={() => {
+          void pauseAnalysis(!paused);
+        }}
+      >
+        {paused ? <Play /> : <Pause />}
+      </Button>
+    </span>
+  );
+}
+
+function ScanStatus({ done, total }: ScanProgress) {
   return (
     <span className="flex items-center gap-2 text-xs text-fg-muted" role="status">
       Reading tracks
       <progress
         aria-label="Reading tracks"
-        className="h-1.5 w-28 accent-lumen"
-        max={scanning.total}
-        value={scanning.done}
+        className="h-1.5 w-28 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
+        max={total}
+        value={done}
       />
       <span className="tabular-nums">
-        {count.format(scanning.done)} of {count.format(scanning.total)}
+        {count.format(done)} of {count.format(total)}
       </span>
     </span>
   );
@@ -120,7 +167,7 @@ export function LibraryPanel() {
           )}
         </span>
         <div className="flex-1" />
-        <ScanStatus />
+        <Status />
         <Button
           variant="outline"
           className="h-9"

@@ -12,12 +12,16 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
-use lumindeck_library::{FolderWatch, HOT_CUES, HotCue, Library, LocalFolder, Scan};
+use lumindeck_library::{FolderWatch, HOT_CUES, HotCue, Library, LocalFolder, Scan, Track};
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
 use crate::commands::VISIBLE_DECKS;
-use crate::ipc::{EngineEvent, FolderDto, LibraryDto, LoadedTrackDto, OutputState, ScanDto};
+use crate::ipc::{
+    AnalysisDto, EngineEvent, FolderDto, LibraryDto, LibraryTrackDto, LoadedTrackDto, OutputState,
+    ScanDto,
+};
+use crate::queue::Queue;
 use crate::settings::Settings;
 
 /// Publisher tick: about 60 Hz. The UI interpolates between ticks.
@@ -225,6 +229,8 @@ pub struct AppState {
     library: OnceLock<Result<Arc<Library>, String>>,
     /// Tells when the folders change. Without it they are only looked through at the start.
     watch: OnceLock<FolderWatch>,
+    /// Analyses the tracks in the folders.
+    queue: OnceLock<Queue>,
 }
 
 const POISONED: &str = "The audio state is unavailable; restart the app";
@@ -273,6 +279,31 @@ impl AppState {
         }
     }
 
+    /// Gets ready to analyse the library. `tell` hears how far it is.
+    pub fn analyse_library(&self, tell: Box<dyn Fn(AnalysisDto) + Send + Sync>) {
+        let Some(library) = self.library() else {
+            return;
+        };
+        match Queue::start(Arc::clone(library), tell) {
+            Ok(queue) => {
+                let _ = self.queue.set(queue);
+            }
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+
+    pub fn pause_analysis(&self, paused: bool) -> Result<AnalysisDto, String> {
+        self.queue
+            .get()
+            .ok_or("The library cannot be analysed")?
+            .pause(paused)
+    }
+
+    /// Has the tracks analysed that are new or changed, and no longer those that are gone.
+    fn analyse_changes(&self) -> Result<(), String> {
+        self.queue.get().map_or(Ok(()), Queue::refill)
+    }
+
     pub fn add_folder(&self, folder: &Path) -> Result<(), String> {
         let library = self.open_library_or_why()?;
         library.add_folder(folder).map_err(|e| e.to_string())?;
@@ -284,7 +315,7 @@ impl AppState {
         let library = self.open_library_or_why()?;
         library.remove_folder(folder).map_err(|e| e.to_string())?;
         self.watch_folders();
-        Ok(())
+        self.analyse_changes()
     }
 
     pub fn library_contents(&self) -> Result<LibraryDto, String> {
@@ -295,9 +326,14 @@ impl AppState {
             found: Path::new(&path).is_dir(),
             path,
         };
+        let unreadable = self.queue.get().map(Queue::unreadable).unwrap_or_default();
+        let track = |track: Track| LibraryTrackDto {
+            unreadable: unreadable.contains(Path::new(&track.path)),
+            ..track.into()
+        };
         Ok(LibraryDto {
             folders: folders.into_iter().map(folder).collect(),
-            tracks: tracks.into_iter().map(Into::into).collect(),
+            tracks: tracks.into_iter().map(track).collect(),
         })
     }
 
@@ -313,6 +349,7 @@ impl AppState {
             all.read += scan.read;
             all.gone += scan.gone;
             all.unread += scan.unread;
+            self.analyse_changes()?;
         }
         Ok(all.into())
     }

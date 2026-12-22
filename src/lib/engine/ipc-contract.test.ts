@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../ipc-contract.json';
 import type {
+  AnalysisProgress,
   AppInfo,
   EngineEvent,
   HotCue,
@@ -60,9 +61,21 @@ describe('IPC contract', () => {
           added: 1_700_000_000,
           bpm: 124,
           key: { tonic: 9, minor: true },
+          unreadable: false,
         },
       ],
     } satisfies LibraryContents);
+    expect(contract.analysis).toEqual({
+      done: 3,
+      total: 20,
+      paused: false,
+      track: {
+        path: 'C:/music/track.flac',
+        bpm: 124,
+        key: { tonic: 9, minor: true },
+        unreadable: false,
+      },
+    } satisfies AnalysisProgress);
     expect(contract.scanProgress).toEqual({ done: 50, total: 120 } satisfies ScanProgress);
     expect(contract.scan).toEqual({ read: 120, gone: 1, unread: 0 } satisfies ScanResult);
   });

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use lumindeck_engine::{DecodeError, TrackBuffer, decode_file};
+use lumindeck_engine::{DecodeError, TrackBuffer, decode_file, hear_track};
 
 fn fixtures() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -102,4 +102,30 @@ fn missing_and_invalid_files_are_errors() {
         decode_file(&junk, 48_000),
         Err(DecodeError::UnsupportedFormat)
     ));
+}
+
+#[test]
+fn a_track_that_is_only_heard_is_the_one_a_deck_would_play() {
+    for (name, rate) in [
+        ("sine_440hz_48000.wav", 48_000),
+        ("sine_440hz_44100.wav", 44_100),
+        ("sine_1000hz_96000.wav", 96_000),
+    ] {
+        let path = fixtures().join(name);
+        let mut heard = Vec::new();
+        let mut told = 0;
+        let whole = hear_track(&path, |rate| {
+            told = rate;
+            |piece: &[f32]| heard.extend_from_slice(piece)
+        });
+        assert!(whole.unwrap());
+        assert_eq!(told, rate);
+        let track = decode_file(&path, rate).unwrap();
+        let ready = track.frames_ready();
+        let played: Vec<f32> = (0..ready as isize)
+            .flat_map(|i| track.frame(i, ready))
+            .collect();
+        assert_eq!(heard, played);
+    }
+    assert!(hear_track(&fixtures().join("none.wav"), |_| |_: &[f32]| ()).is_err());
 }

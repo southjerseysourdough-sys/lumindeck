@@ -11,8 +11,8 @@ use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::ipc::{
-    AppInfo, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto, OutputChange, ScanDto,
-    ScanProgress, TrackFactsDto,
+    AnalysisDto, AppInfo, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto, OutputChange,
+    ScanDto, ScanProgress, TrackFactsDto,
 };
 use crate::state::AppState;
 
@@ -114,6 +114,12 @@ pub fn add_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResul
 #[tauri::command(async)]
 pub fn remove_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
     state.remove_folder(&path)
+}
+
+/// Pauses the analysis of the library or carries on with it, and tells how far it is.
+#[tauri::command(async)]
+pub fn pause_analysis(state: State<'_, AppState>, paused: bool) -> CmdResult<AnalysisDto> {
+    state.pause_analysis(paused)
 }
 
 /// Looks through all folders for new, changed and deleted tracks. Waits for a scan that is running.
