@@ -31,3 +31,6 @@ alloc-guard = ["lumindeck-engine/alloc-guard", "dep:assert_no_alloc"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+lumindeck-fixtures = { path = "../tools/fixtures" }

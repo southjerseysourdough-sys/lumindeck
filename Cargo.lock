@@ -1938,6 +1938,7 @@ dependencies = [
  "assert_no_alloc",
  "lumindeck-analysis",
  "lumindeck-engine",
+ "lumindeck-fixtures",
  "lumindeck-library",
  "serde",
  "serde_json",

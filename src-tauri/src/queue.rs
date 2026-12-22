@@ -221,12 +221,6 @@ mod tests {
 
     const SOON: Duration = Duration::from_secs(30);
 
-    fn fixture(name: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../fixtures/audio")
-            .join(name)
-    }
-
     /// Everything up to the moment when there is nothing left to do.
     fn until_done(heard: &Receiver<AnalysisDto>) -> Vec<AnalysisDto> {
         let mut all = Vec::new();
@@ -246,6 +240,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&place);
         let music = place.join("music");
         std::fs::create_dir_all(&music).unwrap();
+        // Made here: the ones in the repository's folder only exist where someone made them.
+        let fixtures = place.join("fixtures");
+        lumindeck_fixtures::generate_all(&fixtures).unwrap();
+        let fixture = |name: &str| fixtures.join(name);
         std::fs::copy(fixture("click_120bpm.wav"), music.join("click.wav")).unwrap();
         std::fs::copy(fixture("key_a_minor.wav"), music.join("chord.wav")).unwrap();
         std::fs::write(music.join("broken.mp3"), "this is not music").unwrap();
