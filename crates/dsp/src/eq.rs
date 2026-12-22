@@ -16,13 +16,20 @@ pub const MID_HIGH_HZ: f64 = 2500.0;
 /// About 5 ms at 48 kHz: fast enough to punch a kill on the beat, slow enough not to click.
 const RAMP_FRAMES: u32 = 256;
 
+/// Splits audio into low, mid and high. The three add up to a flat response.
 #[derive(Debug)]
-pub struct ThreeBand {
+pub struct BandSplit {
     /// Low pass twice, then the phase shift the upper crossover gives the other two bands.
     low: [Section; 3],
     above_low: [Section; 2],
     mid: [Section; 2],
     high: [Section; 2],
+}
+
+/// The channel EQ: a [`BandSplit`] with a gain on each band.
+#[derive(Debug)]
+pub struct ThreeBand {
+    split: BandSplit,
     gains: [Ramp; 3],
 }
 
@@ -31,7 +38,7 @@ fn chain(sections: &mut [Section], x: Frame) -> Frame {
     sections.iter_mut().fold(x, |x, section| section.run(x))
 }
 
-impl ThreeBand {
+impl BandSplit {
     pub fn new(sample_rate: u32) -> Self {
         let section = |kind, hz| Section::new(kind, sample_rate, hz);
         let pair = |kind, hz| [section(kind, hz), section(kind, hz)];
@@ -44,6 +51,34 @@ impl ThreeBand {
             above_low: pair(Type::HighPass, LOW_MID_HZ),
             mid: pair(Type::LowPass, MID_HIGH_HZ),
             high: pair(Type::HighPass, MID_HIGH_HZ),
+        }
+    }
+
+    /// One frame of low, mid and high.
+    #[inline]
+    pub fn run(&mut self, x: Frame) -> [Frame; 3] {
+        let low = chain(&mut self.low, x);
+        let rest = chain(&mut self.above_low, x);
+        let mid = chain(&mut self.mid, rest);
+        let high = chain(&mut self.high, rest);
+        [low, mid, high]
+    }
+
+    /// Call once per block.
+    pub fn tidy(&mut self) {
+        self.low
+            .iter_mut()
+            .chain(&mut self.above_low)
+            .chain(&mut self.mid)
+            .chain(&mut self.high)
+            .for_each(Section::tidy);
+    }
+}
+
+impl ThreeBand {
+    pub fn new(sample_rate: u32) -> Self {
+        Self {
+            split: BandSplit::new(sample_rate),
             gains: std::array::from_fn(|_| Ramp::new(1.0, RAMP_FRAMES)),
         }
     }
@@ -64,10 +99,7 @@ impl ThreeBand {
 
     #[inline]
     pub fn run(&mut self, x: Frame) -> Frame {
-        let low = chain(&mut self.low, x);
-        let rest = chain(&mut self.above_low, x);
-        let mid = chain(&mut self.mid, rest);
-        let high = chain(&mut self.high, rest);
+        let [low, mid, high] = self.split.run(x);
         let [low_gain, mid_gain, high_gain] =
             std::array::from_fn(|band| f64::from(self.gains[band].next_value()));
         std::array::from_fn(|i| low[i] * low_gain + mid[i] * mid_gain + high[i] * high_gain)
@@ -75,12 +107,7 @@ impl ThreeBand {
 
     /// Call once per block.
     pub fn tidy(&mut self) {
-        self.low
-            .iter_mut()
-            .chain(&mut self.above_low)
-            .chain(&mut self.mid)
-            .chain(&mut self.high)
-            .for_each(Section::tidy);
+        self.split.tidy();
     }
 }
 

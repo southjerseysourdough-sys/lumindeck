@@ -14,6 +14,7 @@ use lumindeck_engine::{
 };
 use tauri::ipc::Channel;
 
+use crate::analysis::{self, Waveform};
 use crate::commands::VISIBLE_DECKS;
 use crate::ipc::{EngineEvent, LoadedTrackDto, OutputState};
 use crate::settings::Settings;
@@ -70,9 +71,19 @@ struct Output {
 struct DeckTrack {
     buffer: Arc<TrackBuffer>,
     info: TrackInfo,
+    waveform: Arc<Waveform>,
 }
 
 impl DeckTrack {
+    fn new(buffer: Arc<TrackBuffer>, info: TrackInfo) -> Result<Self, String> {
+        let waveform = analysis::start(&buffer)?;
+        Ok(Self {
+            buffer,
+            info,
+            waveform,
+        })
+    }
+
     fn dto(&self, deck: usize) -> LoadedTrackDto {
         LoadedTrackDto {
             deck,
@@ -129,13 +140,11 @@ impl Performance {
             let Some(track) = slot else { continue };
             if track.buffer.sample_rate() != rate {
                 track.buffer.cancel();
-                match load_track(&track.info.path, rate) {
-                    Ok(loaded) => {
-                        *track = DeckTrack {
-                            buffer: loaded.buffer,
-                            info: loaded.info,
-                        };
-                    }
+                let reloaded = load_track(&track.info.path, rate)
+                    .map_err(|e| e.to_string())
+                    .and_then(|loaded| DeckTrack::new(loaded.buffer, loaded.info));
+                match reloaded {
+                    Ok(reloaded) => *track = reloaded,
                     Err(_) => {
                         *slot = None;
                         continue;
@@ -303,7 +312,7 @@ impl AppState {
         buffer: Arc<TrackBuffer>,
         info: TrackInfo,
     ) -> Result<LoadedTrackDto, String> {
-        let track = DeckTrack { buffer, info };
+        let track = DeckTrack::new(buffer, info)?;
         let dto = track.dto(deck);
         self.set_track(deck, Some(track))?;
         Ok(dto)
@@ -311,6 +320,19 @@ impl AppState {
 
     pub fn unload_deck(&self, deck: usize) -> Result<(), String> {
         self.set_track(deck, None)
+    }
+
+    /// See [`crate::commands::waveform`].
+    pub fn waveform(&self, deck: usize, track_id: u64, from: usize) -> Result<Vec<u8>, String> {
+        let tracks = self.tracks.lock().map_err(|_| POISONED)?;
+        let waveform = tracks
+            .get(deck)
+            .and_then(Option::as_ref)
+            .filter(|track| track.buffer.id() == track_id)
+            .map(|track| Arc::clone(&track.waveform))
+            .ok_or("That track is no longer on the deck")?;
+        drop(tracks);
+        waveform.bytes(from)
     }
 
     /// Keeps the control-side reference in step with commands accepted by the engine.

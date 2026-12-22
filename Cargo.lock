@@ -1801,12 +1801,20 @@ name = "lumindeck"
 version = "0.1.0"
 dependencies = [
  "assert_no_alloc",
+ "lumindeck-analysis",
  "lumindeck-engine",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+]
+
+[[package]]
+name = "lumindeck-analysis"
+version = "0.1.0"
+dependencies = [
+ "lumindeck-dsp",
 ]
 
 [[package]]

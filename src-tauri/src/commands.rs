@@ -6,7 +6,7 @@ use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
     EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
 };
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::ipc::{AppInfo, EngineEvent, LoadedTrackDto, OutputChange};
@@ -81,6 +81,19 @@ pub async fn load_track_cmd(
 pub fn unload_track(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;
     state.unload_deck(deck)
+}
+
+/// The waveform of the track on a deck, from bin `from` on, as raw bytes: one byte that is 1 when
+/// nothing more will follow, then three per bin (low, mid, high). See `lumindeck_analysis`.
+#[tauri::command(async)]
+pub fn waveform(
+    state: State<'_, AppState>,
+    deck: usize,
+    track_id: u64,
+    from: usize,
+) -> CmdResult<Response> {
+    check_deck(deck)?;
+    state.waveform(deck, track_id, from).map(Response::new)
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 //! Lumindeck app shell: wires the engine to the webview.
 
+mod analysis;
 mod commands;
 mod ipc;
 mod settings;
@@ -28,6 +29,7 @@ pub fn run() {
             commands::set_output,
             commands::load_track_cmd,
             commands::unload_track,
+            commands::waveform,
             commands::play,
             commands::pause,
             commands::seek,
