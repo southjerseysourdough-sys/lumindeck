@@ -28,7 +28,7 @@ function Metric({
 /** Real-time health of the audio callback: load, dropouts and timing. */
 export function StatsPanel() {
   const stats = useEngineStore((s) => s.stats);
-  const output = useEngineStore((s) => s.appInfo?.output ?? null);
+  const output = useEngineStore((s) => s.appInfo?.output.info ?? null);
   if (!stats || !output) return null;
   const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
   return (
@@ -73,7 +73,7 @@ export function StatsPanel() {
         <Metric label="Callbacks" value={stats.callbacks.toLocaleString()} />
         <Metric label="Sample rate" value={`${String(stats.sampleRate)} Hz`} />
         <Metric label="Channels" value={String(stats.channels)} />
-        <Metric label="Driver" value={`${output.host} · ${output.sampleFormat}`} />
+        <Metric label="Driver" value={`${output.host} ${output.mode} · ${output.sampleFormat}`} />
       </dl>
     </section>
   );

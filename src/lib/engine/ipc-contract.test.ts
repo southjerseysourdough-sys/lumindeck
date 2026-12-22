@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../ipc-contract.json';
-import type { AppInfo, EngineEvent, LoadedTrack, MixerControl, MixerSnapshot } from './types';
+import type {
+  AppInfo,
+  EngineEvent,
+  LoadedTrack,
+  MixerControl,
+  MixerSnapshot,
+  OutputChange,
+  OutputConfig,
+  OutputDevice,
+  OutputInfo,
+  OutputState,
+} from './types';
 
 // Compile-time check: the JSON generated from the Rust types must satisfy the TS types, and the
 // sample objects must use exactly the declared keys (excess-property checks via `satisfies`).
-const appInfo = contract.appInfo satisfies AppInfo;
+// Enum strings widen to `string` in imported JSON, so those fields are compared by value below.
+type Widened<T, K extends keyof T> = Omit<T, K> & Record<K, string>;
+type WideOutput = Omit<OutputState, 'config' | 'info'> & {
+  config: Widened<OutputConfig, 'mode'>;
+  info: Widened<OutputInfo, 'mode'>;
+};
+const appInfo = contract.appInfo satisfies Omit<AppInfo, 'output'> & { output: WideOutput };
+const devices = contract.outputDevices satisfies OutputDevice[];
+const change = contract.outputChange satisfies Omit<OutputChange, 'output'> & {
+  output: WideOutput;
+};
 const loadedTrack = contract.loadedTrack satisfies LoadedTrack;
 const { mixer, ...event } = contract.engineEvent;
 const engineEvent = event satisfies Omit<EngineEvent, 'mixer'>;
@@ -45,7 +66,30 @@ describe('IPC contract', () => {
   });
 
   it('has exactly the keys the TypeScript types declare', () => {
-    expect(keysOf(appInfo)).toEqual(['deckCount', 'engineError', 'name', 'output', 'version']);
+    expect(keysOf(appInfo)).toEqual(['deckCount', 'name', 'output', 'version']);
+    expect(appInfo.output).toEqual({
+      config: { device: '{0.0.0.00000000}.{1}', mode: 'exclusive', bufferMs: 5 },
+      info: {
+        host: 'WASAPI',
+        device: 'Speakers',
+        mode: 'exclusive',
+        sampleRate: 48_000,
+        channels: 2,
+        sampleFormat: 'f32',
+        requestedBufferFrames: 240,
+      },
+      error: null,
+      notice: null,
+    } satisfies OutputState);
+    expect(devices).toEqual([
+      {
+        id: '{0.0.0.00000000}.{1}',
+        name: 'Speakers',
+        isDefault: true,
+        exclusive: { sampleRate: 48_000, minBufferMs: 3 },
+      },
+    ] satisfies OutputDevice[]);
+    expect(keysOf(change)).toEqual(['output', 'refusal', 'tracks']);
     expect(keysOf(loadedTrack)).toEqual(['deck', 'info', 'sampleRate', 'trackId']);
     expect(keysOf(loadedTrack.info)).toEqual([
       'durationSeconds',
@@ -84,6 +128,7 @@ describe('IPC contract', () => {
       'requestedBufferFrames',
       'sampleRate',
       'streamErrors',
+      'streamLost',
       'worstGapMs',
     ]);
   });

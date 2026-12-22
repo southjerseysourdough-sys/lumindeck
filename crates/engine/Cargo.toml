@@ -8,6 +8,8 @@ publish.workspace = true
 [dependencies]
 lumindeck-dsp = { path = "../dsp" }
 cpal.workspace = true
+wasapi.workspace = true
+audio_thread_priority.workspace = true
 symphonia = { workspace = true, features = ["wav", "pcm", "aiff", "flac", "mp3", "aac", "alac", "isomp4", "ogg", "vorbis", "adpcm", "id3v1", "id3v2", "ape", "opt-simd"] }
 rubato.workspace = true
 rtrb.workspace = true

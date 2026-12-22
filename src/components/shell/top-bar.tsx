@@ -7,11 +7,12 @@ import { EngineStatus } from './engine-status';
 interface TopBarProps {
   statsOpen: boolean;
   onToggleStats: () => void;
+  onOpenSettings: () => void;
 }
 
-export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
+export function TopBar({ statsOpen, onToggleStats, onOpenSettings }: TopBarProps) {
   const name = useEngineStore((s) => s.appInfo?.name ?? '');
-  const engineUp = useEngineStore((s) => s.appInfo?.output != null);
+  const engineUp = useEngineStore((s) => s.appInfo?.output.info != null);
   const deckCount = useEngineStore((s) => s.appInfo?.deckCount ?? 0);
   const focusDeck = usePerformanceStore((s) => s.focusDeck);
   const faderMode = usePerformanceStore((s) => s.faderMode);
@@ -42,7 +43,7 @@ export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
           </span>
         </div>
       )}
-      <EngineStatus />
+      <EngineStatus onOpenSettings={onOpenSettings} />
       {engineUp && (
         <button
           type="button"

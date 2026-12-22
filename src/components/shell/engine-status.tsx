@@ -1,31 +1,45 @@
+import { Settings2 } from 'lucide-react';
 import { useEngineStore } from '@/stores/engine';
 import { audioHealthy } from '@/lib/engine/health';
 import { formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** Output device summary with a health dot (red after any likely dropout since the last reset). */
-export function EngineStatus() {
+/**
+ * Output device summary with a health dot (red after any likely dropout since the last reset).
+ * Opens the audio settings.
+ */
+export function EngineStatus({ onOpenSettings }: { onOpenSettings: () => void }) {
   const output = useEngineStore((s) => s.appInfo?.output ?? null);
   const stats = useEngineStore((s) => s.stats);
   if (!output) return null;
-  const healthy = stats ? audioHealthy(stats) : true;
-  const buffer = stats?.bufferFrames ?? output.requestedBufferFrames;
+  const { info } = output;
+  const healthy = info !== null && (stats ? audioHealthy(stats) : true);
   return (
-    <div
-      className="flex h-7 items-center gap-2 rounded-full border border-line bg-surface-2 px-3 text-xs text-fg-muted"
-      title={`${output.host} · ${output.device}`}
+    <button
+      type="button"
+      onClick={onOpenSettings}
+      className="flex h-9 items-center gap-2 rounded-full border border-line bg-surface-2 px-3 text-xs text-fg-muted transition-colors duration-120 hover:bg-surface-3"
+      title={info ? `${info.device}. Click for audio settings.` : 'Audio settings'}
     >
       <span
         className={cn('size-2 rounded-full', healthy ? 'bg-ok' : 'bg-danger')}
-        aria-label={healthy ? 'Audio healthy' : 'Dropouts detected'}
+        aria-label={!info ? 'Audio stopped' : healthy ? 'Audio healthy' : 'Dropouts detected'}
         role="img"
       />
-      <span className="max-w-56 truncate text-fg">{output.device}</span>
-      <span>{formatRate(output.sampleRate)}</span>
-      {buffer != null && buffer > 0 && <span className="tabular-nums">{buffer} frames</span>}
-      {stats && stats.outputLatencyMs > 0 && (
-        <span className="tabular-nums">{stats.outputLatencyMs.toFixed(1)} ms</span>
+      {info ? (
+        <>
+          <span className="max-w-56 truncate text-fg">{info.device}</span>
+          <span>{formatRate(info.sampleRate)}</span>
+          {info.mode === 'exclusive' && <span>Exclusive</span>}
+          {stats && stats.outputLatencyMs > 0 && (
+            <span className="tabular-nums">{stats.outputLatencyMs.toFixed(1)} ms</span>
+          )}
+        </>
+      ) : (
+        <span className="text-fg">No audio</span>
       )}
-    </div>
+      <Settings2 className="size-4" aria-hidden />
+      <span className="sr-only">Audio settings</span>
+    </button>
   );
 }

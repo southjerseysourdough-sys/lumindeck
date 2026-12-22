@@ -49,6 +49,14 @@ pub struct Bands<T> {
 }
 
 impl<T> Bands<T> {
+    fn get(self, band: Band) -> T {
+        match band {
+            Band::Low => self.low,
+            Band::Mid => self.mid,
+            Band::High => self.high,
+        }
+    }
+
     fn get_mut(&mut self, band: Band) -> &mut T {
         match band {
             Band::Low => &mut self.low,
@@ -110,6 +118,49 @@ pub struct MixerSnapshot {
     /// How far the limiter is pulling the master down, in dB (0 when idle).
     pub limiter_db: f32,
     pub channels: [ChannelSnapshot; MAX_DECKS],
+}
+
+impl MixerSnapshot {
+    /// The changes that set a fresh mixer to this state.
+    pub fn controls(&self) -> Vec<MixerControl> {
+        let mut controls = vec![
+            MixerControl::Master { db: self.master_db },
+            MixerControl::Curve { curve: self.curve },
+            MixerControl::Crossfader {
+                position: self.crossfader,
+            },
+        ];
+        for (deck, c) in self.channels.iter().enumerate() {
+            controls.extend([
+                MixerControl::Trim {
+                    deck,
+                    db: c.trim_db,
+                },
+                MixerControl::Fader {
+                    deck,
+                    level: c.fader,
+                },
+                MixerControl::Assignment { deck, side: c.side },
+                MixerControl::Filter {
+                    deck,
+                    position: c.filter,
+                },
+            ]);
+            for band in [Band::Low, Band::Mid, Band::High] {
+                controls.push(MixerControl::Eq {
+                    deck,
+                    band,
+                    db: c.eq_db.get(band),
+                });
+                controls.push(MixerControl::Kill {
+                    deck,
+                    band,
+                    on: c.kills.get(band),
+                });
+            }
+        }
+        controls
+    }
 }
 
 impl Default for MixerSnapshot {
@@ -466,5 +517,46 @@ mod tests {
         assert_eq!(crossfade(1.0, Curve::Cut), [0.0, 1.0]);
         assert_eq!(crossfade(-0.8, Curve::Cut), [1.0, 1.0]);
         assert_eq!(crossfade(0.8, Curve::Cut), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn controls_rebuild_the_same_mixer() {
+        let mut mixer = Mixer::new(48_000);
+        for change in [
+            MixerControl::Master { db: -9.0 },
+            MixerControl::Curve { curve: Curve::Cut },
+            MixerControl::Crossfader { position: 0.25 },
+            MixerControl::Trim { deck: 0, db: 3.0 },
+            MixerControl::Fader {
+                deck: 1,
+                level: 0.4,
+            },
+            MixerControl::Assignment {
+                deck: 1,
+                side: Side::Thru,
+            },
+            MixerControl::Eq {
+                deck: 0,
+                band: Band::Mid,
+                db: -7.0,
+            },
+            MixerControl::Kill {
+                deck: 1,
+                band: Band::Low,
+                on: true,
+            },
+            MixerControl::Filter {
+                deck: 0,
+                position: -0.5,
+            },
+        ] {
+            mixer.apply(change);
+        }
+        let before = mixer.snapshot();
+        let mut restored = Mixer::new(48_000);
+        for change in before.controls() {
+            restored.apply(change);
+        }
+        assert_eq!(format!("{before:?}"), format!("{:?}", restored.snapshot()));
     }
 }

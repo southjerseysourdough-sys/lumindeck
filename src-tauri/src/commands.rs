@@ -2,11 +2,13 @@
 
 use std::path::PathBuf;
 
-use lumindeck_engine::{EngineCommand, MAX_DECKS, MixerControl, load_track};
+use lumindeck_engine::{
+    EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
+};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
-use crate::ipc::{AppInfo, EngineEvent, LoadedTrackDto};
+use crate::ipc::{AppInfo, EngineEvent, LoadedTrackDto, OutputChange};
 use crate::state::AppState;
 
 type CmdResult<T> = Result<T, String>;
@@ -23,15 +25,36 @@ fn check_deck(deck: usize) -> CmdResult<()> {
 }
 
 #[tauri::command]
-pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
+pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<AppInfo> {
     let package = app.package_info();
-    AppInfo {
+    Ok(AppInfo {
         name: package.name.clone(),
         version: package.version.to_string(),
-        output: state.engine.as_ref().map(|e| e.info().clone()),
-        engine_error: state.engine_error.clone(),
+        output: state.output_state()?,
         deck_count: VISIBLE_DECKS.min(MAX_DECKS),
-    }
+    })
+}
+
+#[tauri::command]
+pub async fn list_output_devices() -> CmdResult<Vec<OutputDevice>> {
+    tauri::async_runtime::spawn_blocking(output_devices)
+        .await
+        .map_err(|e| format!("Listing the devices stopped unexpectedly: {e}"))?
+        .map_err(|e| e.to_string())
+}
+
+/// Restarts audio on another output, keeping the decks and mixer as they are.
+#[tauri::command]
+pub async fn set_output(app: AppHandle, config: OutputConfig) -> CmdResult<OutputChange> {
+    let (output, tracks, refusal) =
+        tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().set_output(config))
+            .await
+            .map_err(|e| format!("Switching stopped unexpectedly: {e}"))??;
+    Ok(OutputChange {
+        output,
+        tracks,
+        refusal,
+    })
 }
 
 #[tauri::command]
@@ -41,32 +64,22 @@ pub async fn load_track_cmd(
     path: String,
 ) -> CmdResult<LoadedTrackDto> {
     check_deck(deck)?;
-    let engine = state.engine()?;
-    let rate = engine.sample_rate();
+    let rate = state.engine()?.sample_rate();
     let path = PathBuf::from(path);
     let loaded = tauri::async_runtime::spawn_blocking(move || load_track(&path, rate))
         .await
         .map_err(|e| format!("Loading stopped unexpectedly: {e}"))?
         .map_err(|e| e.to_string())?;
-    let track_id = loaded.buffer.id();
-    if let Err(error) = state.set_track(deck, Some(&loaded.buffer)) {
-        loaded.buffer.cancel();
-        return Err(error);
-    }
-    // The worker finishes on its own; dropping the handle detaches it.
-    drop(loaded.worker);
-    Ok(LoadedTrackDto {
-        deck,
-        track_id,
-        info: loaded.info,
-        sample_rate: rate,
-    })
+    // The worker finishes on its own; dropping its handle detaches it.
+    state
+        .load_deck(deck, loaded.buffer.clone(), loaded.info)
+        .inspect_err(|_| loaded.buffer.cancel())
 }
 
 #[tauri::command]
 pub fn unload_track(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;
-    state.set_track(deck, None)
+    state.unload_deck(deck)
 }
 
 #[tauri::command]

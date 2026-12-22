@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Audio settings: choose the output device, shared or exclusive mode, and the exclusive buffer (2 to
+  20 ms). Exclusive mode cuts the output delay from about 31 ms to 3 to 5 ms. Tracks, positions and
+  the mixer carry over, and the choice is remembered.
+- An alert with a restart button when the audio device is unplugged or taken by another app.
 - Three band EQ on each channel with a kill key per band. A killed band is silent, not just quieter.
 - One-knob filter per channel: low pass to the left, high pass to the right, off in the centre.
 - Master limiter with a -0.5 dBFS ceiling and a lamp that shows when it is working.

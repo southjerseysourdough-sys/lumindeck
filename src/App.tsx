@@ -5,7 +5,8 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DeckPanel } from '@/components/deck/deck-panel';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
-import { EngineError } from '@/components/shell/engine-error';
+import { AudioSettings } from '@/components/shell/audio-settings';
+import { OutputAlert } from '@/components/shell/output-alert';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
 import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
@@ -26,7 +27,9 @@ export function App() {
   const ingest = useEngineStore((s) => s.ingest);
   const load = useTracksStore((s) => s.load);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const engineUp = appInfo?.output.info != null;
   usePerformanceKeys();
 
   useEffect(() => startCrossfaderSync(), []);
@@ -39,11 +42,9 @@ export function App() {
         if (cancelled) return;
         setAppInfo(info);
         document.title = info.name;
-        if (info.output) {
-          await engine.subscribe((event) => {
-            ingest(event, performance.now());
-          });
-        }
+        await engine.subscribe((event) => {
+          ingest(event, performance.now());
+        });
       })
       .catch((error: unknown) => {
         toast.error('Could not reach the engine', { description: errorMessage(error) });
@@ -54,7 +55,7 @@ export function App() {
   }, [setAppInfo, ingest]);
 
   useEffect(() => {
-    if (!appInfo?.output) return;
+    if (!engineUp) return;
     const unlisten = getCurrentWebview().onDragDropEvent((event) => {
       const payload = event.payload;
       if (payload.type === 'over' || payload.type === 'enter') {
@@ -77,9 +78,12 @@ export function App() {
         fn();
       });
     };
-  }, [appInfo?.output, load]);
+  }, [engineUp, load]);
 
   const deckCount = appInfo?.deckCount ?? 0;
+  const openSettings = () => {
+    setSettingsOpen(true);
+  };
 
   return (
     <TooltipProvider delayDuration={400}>
@@ -89,6 +93,7 @@ export function App() {
           onToggleStats={() => {
             setStatsOpen((v) => !v);
           }}
+          onOpenSettings={openSettings}
         />
         <main
           className={cn(
@@ -96,7 +101,7 @@ export function App() {
             dropping && 'bg-surface-1',
           )}
         >
-          <EngineError />
+          <OutputAlert onOpenSettings={openSettings} />
           {deckCount > 0 && (
             <div className="grid grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
               <DeckPanel deck={0} />
@@ -107,6 +112,7 @@ export function App() {
           {statsOpen && <StatsPanel />}
         </main>
       </div>
+      <AudioSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   );

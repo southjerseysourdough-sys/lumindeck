@@ -1,9 +1,19 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
-import type { AppInfo, EngineEvent, LoadedTrack, MixerControl } from './types';
+import type {
+  AppInfo,
+  EngineEvent,
+  LoadedTrack,
+  MixerControl,
+  OutputChange,
+  OutputConfig,
+  OutputDevice,
+} from './types';
 
 /** Typed wrappers for the Rust commands in `src-tauri/src/commands.rs`. */
 export const engine = {
   appInfo: () => invoke<AppInfo>('app_info'),
+  listOutputDevices: () => invoke<OutputDevice[]>('list_output_devices'),
+  setOutput: (config: OutputConfig) => invoke<OutputChange>('set_output', { config }),
   loadTrack: (deck: number, path: string) => invoke<LoadedTrack>('load_track_cmd', { deck, path }),
   unloadTrack: (deck: number) => invoke<null>('unload_track', { deck }),
   play: (deck: number) => invoke<null>('play', { deck }),

@@ -11,6 +11,8 @@ publish = false
 [workspace.dependencies]
 biquad = "0.6.0"
 cpal = "0.18.2"
+wasapi = "0.28.0"
+audio_thread_priority = { version = "0.35.1", default-features = false }
 symphonia = { version = "0.6.1", default-features = false }
 rubato = "5.1.1"
 rtrb = "0.4.1"

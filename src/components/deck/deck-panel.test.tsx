@@ -6,6 +6,8 @@ import { useEngineStore } from '@/stores/engine';
 import { useTracksStore } from '@/stores/tracks';
 import { DeckPanel } from './deck-panel';
 
+import { outputState } from '@/test/output';
+
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve(null)),
   Channel: vi.fn(),
@@ -15,15 +17,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(() => Promise.resolve(
 const appInfo: AppInfo = {
   name: 'Lumindeck',
   version: '0.1.0',
-  output: {
-    host: 'WASAPI',
-    device: 'Speakers',
-    sampleRate: 48_000,
-    channels: 2,
-    sampleFormat: 'f32',
-    requestedBufferFrames: 256,
-  },
-  engineError: null,
+  output: outputState,
   deckCount: 1,
 };
 

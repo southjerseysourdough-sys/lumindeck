@@ -2,6 +2,7 @@
 
 mod commands;
 mod ipc;
+mod settings;
 mod state;
 
 use tauri::Manager;
@@ -9,8 +10,11 @@ use tauri::Manager;
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(state::AppState::new())
+        .manage(state::AppState::default())
         .setup(|app| {
+            let settings = app.path().app_config_dir().ok();
+            app.state::<state::AppState>()
+                .start(settings.map(|folder| folder.join("settings.json")))?;
             // The window title comes from the product name, the one place the name is set.
             let name = app.package_info().name.clone();
             if let Some(window) = app.get_webview_window("main") {
@@ -20,6 +24,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::list_output_devices,
+            commands::set_output,
             commands::load_track_cmd,
             commands::unload_track,
             commands::play,

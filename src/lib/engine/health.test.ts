@@ -12,10 +12,11 @@ const base: EngineStats = {
   averageLoad: 0.002,
   bufferFrames: 960,
   requestedBufferFrames: 256,
-  outputLatencyMs: 31,
+  outputLatencyMs: 21,
   sampleRate: 96_000,
   channels: 8,
   streamErrors: 0,
+  streamLost: false,
 };
 
 describe('audioHealthy', () => {
@@ -24,6 +25,8 @@ describe('audioHealthy', () => {
   });
 
   it('flags a gap longer than the queued audio', () => {
+    // 21 ms queued plus the 10 ms buffer just written.
+    expect(audioHealthy({ ...base, worstGapMs: 30 })).toBe(true);
     expect(audioHealthy({ ...base, worstGapMs: 40 })).toBe(false);
   });
 
@@ -31,6 +34,7 @@ describe('audioHealthy', () => {
     expect(audioHealthy({ ...base, overruns: 1 })).toBe(false);
     expect(audioHealthy({ ...base, backendXruns: 1 })).toBe(false);
     expect(audioHealthy({ ...base, streamErrors: 1 })).toBe(false);
+    expect(audioHealthy({ ...base, streamLost: true })).toBe(false);
   });
 
   it('cannot judge a gap without a reported latency', () => {

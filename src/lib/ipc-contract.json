@@ -1,15 +1,24 @@
 {
   "appInfo": {
     "deckCount": 2,
-    "engineError": null,
     "name": "Lumindeck",
     "output": {
-      "channels": 2,
-      "device": "Speakers",
-      "host": "WASAPI",
-      "requestedBufferFrames": 256,
-      "sampleFormat": "f32",
-      "sampleRate": 48000
+      "config": {
+        "bufferMs": 5,
+        "device": "{0.0.0.00000000}.{1}",
+        "mode": "exclusive"
+      },
+      "error": null,
+      "info": {
+        "channels": 2,
+        "device": "Speakers",
+        "host": "WASAPI",
+        "mode": "exclusive",
+        "requestedBufferFrames": 240,
+        "sampleFormat": "f32",
+        "sampleRate": 48000
+      },
+      "notice": null
     },
     "version": "0.1.0"
   },
@@ -119,6 +128,7 @@
       "requestedBufferFrames": 256,
       "sampleRate": 48000,
       "streamErrors": 0,
+      "streamLost": false,
       "worstGapMs": 10.4
     }
   },
@@ -178,6 +188,52 @@
     {
       "db": -6.0,
       "type": "master"
+    }
+  ],
+  "outputChange": {
+    "output": {
+      "config": {
+        "bufferMs": 5,
+        "device": "{0.0.0.00000000}.{1}",
+        "mode": "exclusive"
+      },
+      "error": null,
+      "info": {
+        "channels": 2,
+        "device": "Speakers",
+        "host": "WASAPI",
+        "mode": "exclusive",
+        "requestedBufferFrames": 240,
+        "sampleFormat": "f32",
+        "sampleRate": 48000
+      },
+      "notice": null
+    },
+    "refusal": null,
+    "tracks": [
+      {
+        "deck": 0,
+        "info": {
+          "durationSeconds": 240.0,
+          "path": "music/track.flac",
+          "sourceChannels": 2,
+          "sourceSampleRate": 44100,
+          "title": "track"
+        },
+        "sampleRate": 48000,
+        "trackId": 3
+      }
+    ]
+  },
+  "outputDevices": [
+    {
+      "exclusive": {
+        "minBufferMs": 3,
+        "sampleRate": 48000
+      },
+      "id": "{0.0.0.00000000}.{1}",
+      "isDefault": true,
+      "name": "Speakers"
     }
   ]
 }

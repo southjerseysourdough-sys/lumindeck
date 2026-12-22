@@ -1,6 +1,7 @@
 //! Plays through the real output device for a while and reports dropouts.
 //!
-//! `cargo run --release -p lumindeck-engine --example soak -- [minutes] [--tone] [--buffer N]`
+//! `cargo run --release -p lumindeck-engine --example soak -- [minutes] [--tone] [--exclusive] [--device NAME] [--buffer MS]`
+//! `--list` prints the output devices and exits. NAME is any part of a listed name.
 //!
 //! By default it plays digital silence through the full render path (the work done per sample is
 //! the same as for music), so it can run unattended. `--tone` plays a quiet 440 Hz sine instead.
@@ -13,7 +14,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use lumindeck_engine::track::TrackWriter;
-use lumindeck_engine::{Engine, EngineCommand, OutputConfig, TrackBuffer};
+use lumindeck_engine::{
+    Engine, EngineCommand, OutputConfig, OutputMode, TrackBuffer, output_devices,
+};
 
 fn track(rate: u32, seconds: u32, tone: bool) -> Arc<TrackBuffer> {
     let frames = (rate * seconds) as usize;
@@ -40,14 +43,46 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let minutes: f64 = args.iter().find_map(|a| a.parse().ok()).unwrap_or(5.0);
     let tone = args.iter().any(|a| a == "--tone");
-    let buffer_frames = args
-        .iter()
-        .position(|a| a == "--buffer")
-        .and_then(|i| args.get(i + 1))
-        .and_then(|v| v.parse().ok())
-        .or(Some(256));
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+    };
+    let devices = match output_devices() {
+        Ok(devices) => devices,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if args.iter().any(|a| a == "--list") {
+        for d in devices {
+            let mark = if d.is_default { "*" } else { " " };
+            println!("{mark} {}  exclusive: {:?}", d.name, d.exclusive);
+        }
+        return ExitCode::SUCCESS;
+    }
+    let device = match value("--device") {
+        Some(name) => match devices.into_iter().find(|d| d.name.contains(name.as_str())) {
+            Some(d) => Some(d.id),
+            None => {
+                eprintln!("No output device matches {name}");
+                return ExitCode::FAILURE;
+            }
+        },
+        None => None,
+    };
+    let config = OutputConfig {
+        device,
+        mode: if args.iter().any(|a| a == "--exclusive") {
+            OutputMode::Exclusive
+        } else {
+            OutputMode::Shared
+        },
+        buffer_ms: value("--buffer").and_then(|v| v.parse().ok()).unwrap_or(5),
+    };
 
-    let engine = match Engine::start(OutputConfig { buffer_frames }) {
+    let engine = match Engine::start(config) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("Could not start the engine: {e}");
@@ -56,7 +91,7 @@ fn main() -> ExitCode {
     };
     let info = engine.info().clone();
     println!(
-        "Output: {} / {} at {} Hz, {} ch, {}, requested buffer {:?}",
+        "Output: {} / {} at {} Hz, {} ch, {}, fixed buffer {:?}",
         info.host,
         info.device,
         info.sample_rate,
@@ -108,7 +143,7 @@ fn main() -> ExitCode {
         s.stream_errors,
         s.late_callbacks,
         s.worst_gap_ms,
-        s.output_latency_ms,
+        s.queued_ms(),
         if s.healthy() { "PASS" } else { "FAIL" }
     );
     if s.healthy() {

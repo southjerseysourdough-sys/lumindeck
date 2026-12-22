@@ -114,6 +114,9 @@ impl DeckState {
     }
 }
 
+/// A stream without a callback for this long has stopped; the longest normal wait is tens of ms.
+const SILENT_NS: u64 = 1_000_000_000;
+
 /// Counters for the stress and settings views. All written by the audio thread except the
 /// device fields, which the output thread sets once.
 #[derive(Debug, Default)]
@@ -139,6 +142,8 @@ pub struct EngineCounters {
     pub channels: AtomicU32,
     pub requested_buffer_frames: AtomicU32,
     pub stream_errors: AtomicU64,
+    /// Engine clock at the start of the latest callback (at creation before the first one).
+    pub last_callback_ns: AtomicU64,
 }
 
 /// Plain copy of [`EngineCounters`] for sending to the UI.
@@ -158,13 +163,27 @@ pub struct EngineStats {
     pub sample_rate: u32,
     pub channels: u32,
     pub stream_errors: u64,
+    /// No callback has arrived for a second: the device went away and audio has stopped. Judged
+    /// by callbacks because backends report the same error codes for harmless changes.
+    pub stream_lost: bool,
 }
 
 impl EngineStats {
+    /// Audio the device holds right after a callback: what was queued when it began plus the
+    /// buffer it added. 0 when the backend reports no latency.
+    pub fn queued_ms(&self) -> f64 {
+        if self.output_latency_ms > 0.0 {
+            self.output_latency_ms
+                + f64::from(self.buffer_frames) * 1000.0 / f64::from(self.sample_rate.max(1))
+        } else {
+            0.0
+        }
+    }
+
     /// True when some wait between callbacks was longer than the audio queued in the device, so
-    /// the device may have run dry. Needs a reported latency; without one this cannot be judged.
+    /// the device ran dry. Without a reported latency this cannot be judged.
     pub fn gap_exceeded_queue(&self) -> bool {
-        self.output_latency_ms > 0.0 && self.worst_gap_ms > self.output_latency_ms
+        self.queued_ms() > 0.0 && self.worst_gap_ms > self.queued_ms()
     }
 
     /// No sign that the listener heard a dropout: no overrun, no backend xrun, no stream error,
@@ -174,12 +193,14 @@ impl EngineStats {
         self.overruns == 0
             && self.backend_xruns == 0
             && self.stream_errors == 0
+            && !self.stream_lost
             && !self.gap_exceeded_queue()
     }
 }
 
 impl EngineCounters {
-    pub fn stats(&self) -> EngineStats {
+    /// `now_ns` is the engine clock, to tell whether callbacks still arrive.
+    pub fn stats(&self, now_ns: u64) -> EngineStats {
         let r = Ordering::Relaxed;
         EngineStats {
             callbacks: self.callbacks.load(r),
@@ -195,6 +216,7 @@ impl EngineCounters {
             sample_rate: self.sample_rate.load(r),
             channels: self.channels.load(r),
             stream_errors: self.stream_errors.load(r),
+            stream_lost: now_ns.saturating_sub(self.last_callback_ns.load(r)) > SILENT_NS,
         }
     }
 
@@ -222,10 +244,28 @@ mod tests {
             callbacks: 1000,
             late_callbacks: 3,
             worst_gap_ms: 18.0,
-            output_latency_ms: 31.0,
+            output_latency_ms: 21.0,
+            buffer_frames: 960,
+            sample_rate: 96_000,
             ..EngineStats::default()
         };
         assert!(base.healthy());
+        // 21 ms queued plus the 10 ms buffer just written.
+        assert!((base.queued_ms() - 31.0).abs() < 1e-9);
+        assert!(
+            EngineStats {
+                worst_gap_ms: 30.0,
+                ..base
+            }
+            .healthy()
+        );
+        assert!(
+            !EngineStats {
+                stream_lost: true,
+                ..base
+            }
+            .healthy()
+        );
         assert!(
             !EngineStats {
                 worst_gap_ms: 40.0,
@@ -263,6 +303,18 @@ mod tests {
             }
             .healthy()
         );
+    }
+
+    #[test]
+    fn a_stream_without_callbacks_for_a_second_is_lost() {
+        let counters = EngineCounters::default();
+        counters
+            .last_callback_ns
+            .store(5_000_000_000, Ordering::Relaxed);
+        assert!(!counters.stats(5_050_000_000).stream_lost);
+        // A callback can start just after `now` was read.
+        assert!(!counters.stats(4_999_000_000).stream_lost);
+        assert!(counters.stats(6_100_000_000).stream_lost);
     }
 
     #[test]

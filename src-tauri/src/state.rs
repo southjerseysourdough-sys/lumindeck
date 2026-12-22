@@ -1,20 +1,28 @@
 //! App-wide state owned by Tauri.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use lumindeck_engine::{Engine, EngineCommand, MAX_DECKS, OutputConfig, TrackBuffer};
+use lumindeck_engine::output::BUFFER_MS;
+use lumindeck_engine::{
+    DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
+    TrackInfo, load_track,
+};
 use tauri::ipc::Channel;
 
 use crate::commands::VISIBLE_DECKS;
-use crate::ipc::EngineEvent;
+use crate::ipc::{EngineEvent, LoadedTrackDto, OutputState};
+use crate::settings::Settings;
 
 /// Publisher tick: about 60 Hz. The UI interpolates between ticks.
 const TICK: Duration = Duration::from_micros(16_667);
 /// Stats go out every Nth tick (about 4 Hz).
 const STATS_EVERY: u32 = 15;
+/// Long enough for a pause to fade out, or for new mixer settings to settle.
+const SETTLE: Duration = Duration::from_millis(40);
 
 struct Publisher {
     stop: Arc<AtomicBool>,
@@ -30,63 +38,292 @@ impl Drop for Publisher {
     }
 }
 
-pub struct AppState {
-    pub engine: Option<Arc<Engine>>,
-    pub engine_error: Option<String>,
-    /// Tracks currently on each deck, kept so a replaced track's decoder can be cancelled.
-    tracks: Mutex<[Option<Arc<TrackBuffer>>; MAX_DECKS]>,
-    publisher: Mutex<Option<Publisher>>,
+/// The running engine, replaced when the output settings change. Empty while switching or when no
+/// device could be opened.
+#[derive(Clone, Default)]
+struct EngineSlot(Arc<RwLock<Option<Arc<Engine>>>>);
+
+impl EngineSlot {
+    fn get(&self) -> Option<Arc<Engine>> {
+        self.0.read().ok()?.clone()
+    }
+
+    fn replace(&self, engine: Option<Arc<Engine>>) -> Option<Arc<Engine>> {
+        std::mem::replace(&mut *self.0.write().ok()?, engine)
+    }
 }
 
-impl AppState {
-    pub fn new() -> Self {
-        let (engine, engine_error) = match Engine::start(OutputConfig::default()) {
-            Ok(engine) => (Some(Arc::new(engine)), None),
-            Err(e) => (None, Some(e.to_string())),
-        };
+#[derive(Default)]
+struct Output {
+    settings: Settings,
+    settings_path: Option<PathBuf>,
+    /// Why the engine is not running.
+    error: Option<String>,
+    /// Something the user should know although audio works.
+    notice: Option<String>,
+    /// What was playing when audio went down, until an output opens again.
+    suspended: Option<Performance>,
+}
+
+/// A track on a deck, kept so its decoder can be cancelled and so it can move to a new engine.
+struct DeckTrack {
+    buffer: Arc<TrackBuffer>,
+    info: TrackInfo,
+}
+
+impl DeckTrack {
+    fn dto(&self, deck: usize) -> LoadedTrackDto {
+        LoadedTrackDto {
+            deck,
+            track_id: self.buffer.id(),
+            info: self.info.clone(),
+            sample_rate: self.buffer.sample_rate(),
+        }
+    }
+}
+
+type Decks = [Option<DeckTrack>; MAX_DECKS];
+
+/// What has to look the same after the engine restarts.
+struct Performance {
+    decks: Vec<DeckSnapshot>,
+    mixer: MixerSnapshot,
+}
+
+impl Performance {
+    fn capture(engine: &Engine) -> Self {
         Self {
-            engine,
-            engine_error,
-            tracks: Mutex::new(Default::default()),
-            publisher: Mutex::new(None),
+            decks: (0..MAX_DECKS).filter_map(|d| engine.deck(d)).collect(),
+            mixer: engine.mixer(),
         }
     }
 
-    pub fn engine(&self) -> Result<&Arc<Engine>, String> {
-        self.engine.as_ref().ok_or_else(|| {
-            self.engine_error
-                .clone()
-                .unwrap_or_else(|| "The audio engine is not running".into())
-        })
+    /// Sets a fresh engine up as captured. A track that has to be decoded again for a new sample
+    /// rate but cannot be read any more leaves its deck empty.
+    fn restore(&self, engine: &Engine, tracks: &mut Decks) -> Result<(), String> {
+        let send = |command| engine.send(command).map_err(|e| e.to_string());
+        for control in self.mixer.controls() {
+            send(EngineCommand::Mixer(control))?;
+        }
+        // Let the levels arrive before any deck makes a sound.
+        std::thread::sleep(SETTLE);
+        let rate = engine.sample_rate();
+        for (deck, (was, slot)) in self.decks.iter().zip(tracks).enumerate() {
+            send(EngineCommand::SetPitch {
+                deck,
+                ratio: was.pitch,
+            })?;
+            let Some(track) = slot else { continue };
+            if track.buffer.sample_rate() != rate {
+                track.buffer.cancel();
+                match load_track(&track.info.path, rate) {
+                    Ok(loaded) => {
+                        *track = DeckTrack {
+                            buffer: loaded.buffer,
+                            info: loaded.info,
+                        };
+                    }
+                    Err(_) => {
+                        *slot = None;
+                        continue;
+                    }
+                }
+            }
+            send(EngineCommand::Load {
+                deck,
+                track: Arc::clone(&track.buffer),
+            })?;
+            send(EngineCommand::Seek {
+                deck,
+                frame: was.position * f64::from(rate) / f64::from(was.sample_rate.max(1)),
+            })?;
+            if was.playing {
+                send(EngineCommand::Play { deck })?;
+            }
+        }
+        // The first states the UI sees should already show the tracks back in place.
+        std::thread::sleep(SETTLE);
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct AppState {
+    engine: EngineSlot,
+    /// Locked for the whole of a switch, so two cannot overlap. Lock order: output, then tracks.
+    output: Mutex<Output>,
+    tracks: Mutex<Decks>,
+    publisher: Mutex<Option<Publisher>>,
+}
+
+const POISONED: &str = "The audio state is unavailable; restart the app";
+
+impl AppState {
+    /// Opens the saved output, or the Windows default if that is not possible right now.
+    pub fn start(&self, settings_path: Option<PathBuf>) -> Result<(), String> {
+        let mut output = self.output.lock().map_err(|_| POISONED)?;
+        match settings_path.as_deref().map(Settings::load).transpose() {
+            Ok(settings) => output.settings = settings.unwrap_or_default(),
+            Err(e) => {
+                output.notice = Some(format!("The saved settings could not be read: {e}"));
+            }
+        }
+        output.settings_path = settings_path;
+
+        let saved = output.settings.output.clone();
+        let engine = Engine::start(saved.clone()).or_else(|e| {
+            if saved == OutputConfig::default() {
+                return Err(e);
+            }
+            // The saved choice stays in the file for when the device is back.
+            let engine = Engine::start(OutputConfig::default())?;
+            output.notice = Some(format!(
+                "The saved audio output could not be opened: {e}. Using the Windows default."
+            ));
+            output.settings.output = OutputConfig::default();
+            Ok(engine)
+        });
+        match engine {
+            Ok(engine) => {
+                self.engine.replace(Some(Arc::new(engine)));
+            }
+            Err(e) => output.error = Some(e.to_string()),
+        }
+        Ok(())
+    }
+
+    pub fn engine(&self) -> Result<Arc<Engine>, String> {
+        self.engine
+            .get()
+            .ok_or_else(|| "The audio engine is not running".into())
     }
 
     pub fn send(&self, command: EngineCommand) -> Result<(), String> {
         self.engine()?.send(command).map_err(|e| e.to_string())
     }
 
-    /// Keep the control-side reference in step with commands accepted by the engine.
-    pub fn set_track(&self, deck: usize, track: Option<&Arc<TrackBuffer>>) -> Result<(), String> {
-        let mut tracks = self
-            .tracks
-            .lock()
-            .map_err(|_| "The track registry is unavailable")?;
+    pub fn output_state(&self) -> Result<OutputState, String> {
+        let output = self.output.lock().map_err(|_| POISONED)?;
+        Ok(self.describe(&output))
+    }
+
+    fn describe(&self, output: &Output) -> OutputState {
+        OutputState {
+            config: output.settings.output.clone(),
+            info: self.engine.get().map(|e| e.info().clone()),
+            error: output.error.clone(),
+            notice: output.notice.clone(),
+        }
+    }
+
+    /// Moves the performance to another output: tracks, positions and the mixer carry over. If the
+    /// new output cannot be opened the previous one comes back and the reason is returned.
+    pub fn set_output(
+        &self,
+        config: OutputConfig,
+    ) -> Result<(OutputState, Vec<LoadedTrackDto>, Option<String>), String> {
+        if !BUFFER_MS.contains(&config.buffer_ms) {
+            return Err("That buffer size is not supported".into());
+        }
+        let mut output = self.output.lock().map_err(|_| POISONED)?;
+        let mut tracks = self.tracks.lock().map_err(|_| POISONED)?;
+
+        let old = self.engine.get();
+        let performance = match &old {
+            Some(old) => Some(Performance::capture(old)),
+            None => output.suspended.take(),
+        };
+        if let (Some(old), Some(performance)) = (&old, &performance) {
+            // Fade out instead of cutting the sound off mid-wave.
+            for (deck, _) in performance.decks.iter().enumerate().filter(|d| d.1.playing) {
+                let _ = old.send(EngineCommand::Pause { deck });
+            }
+            std::thread::sleep(SETTLE);
+            self.engine.replace(None);
+            // The device must be free before it can be opened again.
+            old.shutdown();
+        }
+
+        output.notice = None;
+        let previous = output.settings.output.clone();
+        let (engine, refusal) = match Engine::start(config.clone()) {
+            Ok(engine) => {
+                output.settings.output = config;
+                if let Some(path) = &output.settings_path
+                    && let Err(e) = output.settings.save(path)
+                {
+                    output.notice = Some(format!("The audio settings could not be saved: {e}"));
+                }
+                (Ok(engine), None)
+            }
+            Err(e) if old.is_some() => (Engine::start(previous), Some(e.to_string())),
+            Err(e) => (Err(e), None),
+        };
+        let restored = engine.map_err(|e| e.to_string()).and_then(|engine| {
+            if let Some(performance) = &performance {
+                performance.restore(&engine, &mut tracks)?;
+            }
+            Ok(engine)
+        });
+        match restored {
+            Ok(engine) => {
+                self.engine.replace(Some(Arc::new(engine)));
+                output.error = None;
+            }
+            Err(e) => {
+                output.error = Some(e);
+                output.suspended = performance;
+            }
+        }
+        let loaded = tracks
+            .iter()
+            .enumerate()
+            .filter_map(|(deck, track)| track.as_ref().map(|t| t.dto(deck)))
+            .collect();
+        Ok((self.describe(&output), loaded, refusal))
+    }
+
+    /// Puts a freshly decoded track on a deck and returns what the UI shows for it.
+    pub fn load_deck(
+        &self,
+        deck: usize,
+        buffer: Arc<TrackBuffer>,
+        info: TrackInfo,
+    ) -> Result<LoadedTrackDto, String> {
+        let track = DeckTrack { buffer, info };
+        let dto = track.dto(deck);
+        self.set_track(deck, Some(track))?;
+        Ok(dto)
+    }
+
+    pub fn unload_deck(&self, deck: usize) -> Result<(), String> {
+        self.set_track(deck, None)
+    }
+
+    /// Keeps the control-side reference in step with commands accepted by the engine.
+    fn set_track(&self, deck: usize, track: Option<DeckTrack>) -> Result<(), String> {
+        let mut tracks = self.tracks.lock().map_err(|_| POISONED)?;
         let slot = tracks.get_mut(deck).ok_or("Deck does not exist")?;
-        let command = match track {
+        let engine = self.engine()?;
+        let command = match &track {
+            Some(track) if track.buffer.sample_rate() != engine.sample_rate() => {
+                return Err("The audio output changed while the track was loading".into());
+            }
             Some(track) => EngineCommand::Load {
                 deck,
-                track: Arc::clone(track),
+                track: Arc::clone(&track.buffer),
             },
             None => EngineCommand::Unload { deck },
         };
-        self.send(command)?;
-        if let Some(old) = std::mem::replace(slot, track.cloned()) {
-            old.cancel();
+        engine.send(command).map_err(|e| e.to_string())?;
+        if let Some(old) = std::mem::replace(slot, track) {
+            old.buffer.cancel();
         }
         Ok(())
     }
 
     pub fn subscribe(&self, channel: Channel<EngineEvent>) -> Result<(), String> {
-        let engine = Arc::clone(self.engine()?);
+        let slot = self.engine.clone();
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
@@ -94,17 +331,20 @@ impl AppState {
             .spawn(move || {
                 let mut tick: u32 = 0;
                 while !thread_stop.load(Ordering::Acquire) {
-                    let decks = (0..VISIBLE_DECKS).filter_map(|d| engine.deck(d)).collect();
-                    let stats = tick.is_multiple_of(STATS_EVERY).then(|| engine.stats());
-                    let event = EngineEvent {
-                        sent_at_ns: engine.now_ns(),
-                        decks,
-                        mixer: engine.mixer(),
-                        stats,
-                    };
-                    if channel.send(event).is_err() {
-                        // The webview went away (reload); it will subscribe again.
-                        break;
+                    // There is nothing to report while the output is being switched.
+                    if let Some(engine) = slot.get() {
+                        let decks = (0..VISIBLE_DECKS).filter_map(|d| engine.deck(d)).collect();
+                        let stats = tick.is_multiple_of(STATS_EVERY).then(|| engine.stats());
+                        let event = EngineEvent {
+                            sent_at_ns: engine.now_ns(),
+                            decks,
+                            mixer: engine.mixer(),
+                            stats,
+                        };
+                        if channel.send(event).is_err() {
+                            // The webview went away (reload); it will subscribe again.
+                            break;
+                        }
                     }
                     tick = tick.wrapping_add(1);
                     std::thread::sleep(TICK);

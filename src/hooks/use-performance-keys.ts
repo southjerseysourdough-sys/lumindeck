@@ -30,10 +30,18 @@ function playPause(otherDeck: boolean) {
   });
 }
 
+function belongsElsewhere(target: EventTarget | null): boolean {
+  return (
+    isTextEntry(target) ||
+    (target instanceof Element && target.closest('dialog, [role="dialog"]') !== null)
+  );
+}
+
 /**
  * Global performance keys from docs/performance-ui.md. Keys are matched by physical position,
  * auto-repeat is ignored, and everything held is released when the window loses focus. Space is
- * reserved for play/pause, so it never activates a focused button (Enter still does).
+ * reserved for play/pause, so it never activates a focused button (Enter still does). Keys typed
+ * in a dialog belong to the dialog.
  */
 export function usePerformanceKeys(): void {
   useEffect(() => {
@@ -106,7 +114,7 @@ export function usePerformanceKeys(): void {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTextEntry(event.target)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
       const action = resolveKey(event.code, event.shiftKey);
       if (!action) return;
       event.preventDefault();
@@ -117,7 +125,7 @@ export function usePerformanceKeys(): void {
     const onKeyUp = (event: KeyboardEvent) => {
       const action = resolveKey(event.code, event.shiftKey);
       if (!action) return;
-      if (!isTextEntry(event.target)) event.preventDefault();
+      if (!belongsElsewhere(event.target)) event.preventDefault();
       const state = store.getState();
       if (action.type === 'cut') state.releaseCut(event.code);
       if (action.type === 'glide') state.releaseGlide(event.code);

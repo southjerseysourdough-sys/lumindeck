@@ -4,20 +4,54 @@
  * a Rust test generates, so the two sides cannot drift silently.
  */
 
+export type OutputMode = 'shared' | 'exclusive';
+
+export interface OutputConfig {
+  /** Windows' device id; null follows the Windows default. */
+  device: string | null;
+  mode: OutputMode;
+  /** Exclusive-mode buffer. */
+  bufferMs: number;
+}
+
 export interface OutputInfo {
   host: string;
   device: string;
+  mode: OutputMode;
   sampleRate: number;
   channels: number;
   sampleFormat: string;
+  /** The buffer we set, in exclusive mode; null when Windows chose it. */
   requestedBufferFrames: number | null;
+}
+
+export interface OutputState {
+  config: OutputConfig;
+  /** Null when audio is not running. */
+  info: OutputInfo | null;
+  error: string | null;
+  notice: string | null;
+}
+
+export interface OutputDevice {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  /** Null when the device cannot be used exclusively. */
+  exclusive: { sampleRate: number; minBufferMs: number } | null;
+}
+
+export interface OutputChange {
+  output: OutputState;
+  tracks: LoadedTrack[];
+  /** Why the requested output was refused, if the previous one is back in use. */
+  refusal: string | null;
 }
 
 export interface AppInfo {
   name: string;
   version: string;
-  output: OutputInfo | null;
-  engineError: string | null;
+  output: OutputState;
   deckCount: number;
 }
 
@@ -67,6 +101,8 @@ export interface EngineStats {
   sampleRate: number;
   channels: number;
   streamErrors: number;
+  /** Audio has stopped because the device went away. */
+  streamLost: boolean;
 }
 
 export type MixerSide = 'a' | 'thru' | 'b';

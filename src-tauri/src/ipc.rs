@@ -1,7 +1,9 @@
 //! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
 //! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
 
-use lumindeck_engine::{DeckSnapshot, EngineStats, MixerSnapshot, OutputInfo, TrackInfo};
+use lumindeck_engine::{
+    DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
+};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -10,10 +12,32 @@ pub struct AppInfo {
     /// Product name from `tauri.conf.json`: the single source of the app name.
     pub name: String,
     pub version: String,
-    pub output: Option<OutputInfo>,
-    /// Why the engine could not start, if it did not.
-    pub engine_error: Option<String>,
+    pub output: OutputState,
     pub deck_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputState {
+    /// The settings in use.
+    pub config: OutputConfig,
+    /// The open stream; `None` when audio is not running.
+    pub info: Option<OutputInfo>,
+    /// Why audio is not running.
+    pub error: Option<String>,
+    /// Something to tell the user although audio is running.
+    pub notice: Option<String>,
+}
+
+/// The result of changing the output settings.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputChange {
+    pub output: OutputState,
+    /// Every loaded track: ids change when tracks had to be decoded for a new sample rate.
+    pub tracks: Vec<LoadedTrackDto>,
+    /// Why the requested output was refused, if the previous one is back in use.
+    pub refusal: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -42,8 +66,8 @@ pub struct EngineEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lumindeck_engine::MixerControl;
     use lumindeck_engine::mixer::{Band, Curve, Side};
+    use lumindeck_engine::{ExclusiveSupport, MixerControl, OutputDevice, OutputMode};
     use std::path::PathBuf;
 
     fn contract_path() -> PathBuf {
@@ -77,14 +101,16 @@ mod tests {
             sample_rate: 48_000,
             channels: 2,
             stream_errors: 0,
+            stream_lost: false,
         };
         let output = OutputInfo {
             host: "WASAPI".into(),
             device: "Speakers".into(),
+            mode: OutputMode::Exclusive,
             sample_rate: 48_000,
             channels: 2,
             sample_format: "f32".into(),
-            requested_buffer_frames: Some(256),
+            requested_buffer_frames: Some(240),
         };
         let info = TrackInfo {
             path: PathBuf::from("music/track.flac"),
@@ -93,15 +119,37 @@ mod tests {
             source_channels: 2,
             duration_seconds: Some(240.0),
         };
+        let output = OutputState {
+            config: OutputConfig {
+                device: Some("{0.0.0.00000000}.{1}".into()),
+                mode: OutputMode::Exclusive,
+                buffer_ms: 5,
+            },
+            info: Some(output),
+            error: None,
+            notice: None,
+        };
+        let track = LoadedTrackDto {
+            deck: 0,
+            track_id: 3,
+            info,
+            sample_rate: 48_000,
+        };
         serde_json::json!({
             "appInfo": AppInfo {
                 name: "Lumindeck".into(),
                 version: "0.1.0".into(),
-                output: Some(output),
-                engine_error: None,
+                output: output.clone(),
                 deck_count: 2,
             },
-            "loadedTrack": LoadedTrackDto { deck: 0, track_id: 3, info, sample_rate: 48_000 },
+            "loadedTrack": track.clone(),
+            "outputDevices": [OutputDevice {
+                id: "{0.0.0.00000000}.{1}".into(),
+                name: "Speakers".into(),
+                is_default: true,
+                exclusive: Some(ExclusiveSupport { sample_rate: 48_000, min_buffer_ms: 3 }),
+            }],
+            "outputChange": OutputChange { output, tracks: vec![track], refusal: None },
             "engineEvent": EngineEvent {
                 sent_at_ns: 2_000_000,
                 decks: vec![deck],

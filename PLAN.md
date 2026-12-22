@@ -122,12 +122,20 @@ identifier: `com.lumindae.lumindeck`.
 
 ### 2.4 Audio output
 
-- cpal with WASAPI on Windows (shared by default, exclusive selectable).
+- Shared mode through cpal (default). Exclusive mode through the `wasapi` crate, because cpal has
+  none; both run the same render code (`crates/engine/src/output/`).
 - **Measured in phase 1:** WASAPI shared mode ignores the requested buffer and uses the device
-  period (960 frames at 96 kHz, about 31 ms reported output latency on the dev machine). Low
-  buffers on Windows need exclusive mode, which is phase 2 work.
-- Buffer 128 or 256 frames at 44.1 or 48 kHz, user adjustable. Measured output latency
-  (buffer plus the device latency cpal reports) is shown in Settings.
+  period (960 frames at 96 kHz, about 31 ms reported output latency on the dev machine).
+- **Measured in phase 2:** exclusive mode reports 2.9 ms at a 3 ms buffer and about 5 ms at a 5 ms
+  buffer, on every output of the dev machine. A virtual device adds its own delay after that.
+- The exclusive buffer is set in whole milliseconds (2 to 20, default 5), not frames. Some drivers
+  time their buffers with a millisecond clock: at 256 frames SteelSeries Sonar asked for data faster
+  than it played it. If a driver still runs off time, the health light turns red.
+- Exclusive mode keeps the device's own sample rate where it can, so loaded tracks stay usable. It
+  takes float, 32, 24 or 16-bit formats; 16-bit output is dithered.
+- Changing the output keeps tracks, positions, pitch and the mixer. A refused change returns to the
+  previous output. Settings live in `settings.json` in the app's config folder.
+- A stream with no callback for a second counts as stopped, whatever error code came with it.
 - Headphone cue: if the device has 4 or more outputs, master goes to 1/2 and cue to 3/4. On a
   stereo-only device, split mono mode (master mono left, cue mono right). A second separate device
   for cue is phase 2 stretch work, because two clocks need drift correction (rubato).
@@ -197,6 +205,8 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | tauri-plugin-updater         | 2.14.1            | MIT OR Apache-2.0                      | 2026-10           | Updater (disabled until signing key)                   | 9     |
 | specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                    | 2026-12           | **Not used** (Tauri 2 support is RC only, see 2.3)     | -     |
 | cpal                         | 0.18.2            | Apache-2.0                             | 2026-08           | Audio output, devices                                  | 1     |
+| wasapi                       | 0.28.0            | MIT                                    | 2026-11           | Exclusive-mode output, device list                     | 2     |
+| audio_thread_priority        | 0.35.1            | MPL-2.0                                | 2026-04           | Real-time priority for the exclusive audio thread      | 2     |
 | asio-sys (via cpal)          | 0.4.0             | Apache-2.0                             | 2026-08           | Optional ASIO feature                                  | 2     |
 | symphonia                    | 0.6.1             | MPL-2.0                                | 2026-08           | Decode MP3, WAV, AIFF, FLAC, AAC/M4A, OGG              | 1     |
 | rubato                       | 5.1.1             | MIT OR Apache-2.0                      | 2026-12           | Resampling                                             | 1     |
@@ -230,7 +240,7 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 
 **Added in phase 1:** tauri, tauri-build, tauri-plugin-dialog, cpal, symphonia, rubato, rtrb,
 assert_no_alloc (dev and `alloc-guard` feature only), thiserror, serde, serde_json, hound.
-**Added in phase 2:** biquad (EQ crossover coefficients; brings in num-traits and libm, both MIT or
+**Added in phase 2:** wasapi and audio_thread_priority (exclusive output), biquad (EQ crossover coefficients; brings in num-traits and libm, both MIT or
 Apache-2.0).
 **Deferred** because phase 1 did not need them: tauri-plugin-log, tracing, atomic_float, anyhow,
 crossbeam-channel. Each is added in the phase that first uses it.
@@ -445,8 +455,10 @@ on its own at 44.1, 48 and 96 kHz.
   the way back. Shift picks the other deck.
 - Release benchmark with two decks: 18.8 µs average per 5.33 ms block, 0 missed.
 
-Still open in phase 2: pitch bend and step keys, channel fader keys, key lock, cue bus, device and
-buffer settings, WASAPI exclusive, format verification.
+**Output slice built (2026-12-22).** Exclusive mode, device and buffer settings; see 2.4.
+
+Still open in phase 2: pitch bend and step keys, channel fader keys, key lock, cue bus, format
+verification.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

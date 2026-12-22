@@ -66,6 +66,13 @@ pub enum EngineCommand {
     ResetCounters,
 }
 
+/// Zero of the engine clock: when this process first created a renderer. Keeping it fixed means
+/// timestamps never jump when the engine restarts on another device.
+fn clock_epoch() -> Instant {
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
+}
+
 /// State shared between the audio thread and everyone else.
 #[derive(Debug)]
 pub struct Shared {
@@ -81,11 +88,11 @@ impl Shared {
             decks: std::array::from_fn(|_| DeckState::default()),
             mixer: MixerState::default(),
             counters: EngineCounters::default(),
-            start: Instant::now(),
+            start: clock_epoch(),
         }
     }
 
-    /// Nanoseconds from engine start to `at`.
+    /// Nanoseconds from the engine clock's zero to `at`.
     pub fn nanos_since_start(&self, at: Instant) -> u64 {
         u64::try_from(at.saturating_duration_since(self.start).as_nanos()).unwrap_or(u64::MAX)
     }
@@ -378,6 +385,10 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         .counters
         .sample_rate
         .store(sample_rate, Ordering::Relaxed);
+    shared
+        .counters
+        .last_callback_ns
+        .store(shared.nanos_since_start(Instant::now()), Ordering::Relaxed);
     let renderer = Renderer {
         decks: std::array::from_fn(|_| Deck::new(sample_rate)),
         mixer,
