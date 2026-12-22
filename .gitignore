@@ -69,6 +69,7 @@ logs/
 *.wav
 *.aif
 *.aiff
+*.aifc
 *.flac
 *.m4a
 *.aac

@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- AIFC files.
 - Headphone cue: a button on each channel sends it to the headphones before its fader, with a mix
   knob (cue to master) and a level knob. The headphones use outputs 3 and 4 of a device that has
   them, or split a stereo output into master left and headphones right. Off by default.

@@ -64,6 +64,14 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
+      # Only the format test uses it, to make its files. It is not part of the app.
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+          }
+
       - name: Rust tests
         run: cargo test --workspace --all-features
 

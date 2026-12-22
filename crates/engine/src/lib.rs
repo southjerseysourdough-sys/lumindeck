@@ -9,6 +9,7 @@
 pub mod decode;
 mod keylock;
 pub mod mixer;
+mod mp4;
 pub mod output;
 pub mod platter;
 pub mod renderer;

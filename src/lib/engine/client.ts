@@ -42,6 +42,7 @@ export const AUDIO_EXTENSIONS = [
   'wav',
   'aif',
   'aiff',
+  'aifc',
   'flac',
   'm4a',
   'aac',

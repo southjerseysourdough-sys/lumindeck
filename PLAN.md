@@ -487,7 +487,22 @@ because keys and mouse both drive them. Checked in the real app with keys, mouse
 - Tested by sample values in the engine and by clicks in the real app. Not yet heard on a real
   four-output interface or through a splitter cable.
 
-Still open in phase 2: format verification.
+**Formats verified (2026-12-22).** `tests/formats.rs` decodes one generated signal from every format
+and compares length, timing, channels and level.
+
+- Exact: WAV 16/24/float, AIFF 16/24, AIFC, FLAC 16/24, ALAC. Correct within codec loss: MP3 CBR and
+  VBR, AAC in M4A and MP4, Ogg Vorbis. Cover art does not disturb MP3 or M4A.
+- Fixed: AAC in MP4 started 23 ms late and ran 43 ms long, because symphonia does not apply the
+  edit list. `mp4.rs` reads the edit list or the `iTunSMPB` tag and the decoder trims to it.
+- Files that state no padding keep it: raw `.aac`, MP3 without a Xing/LAME header, and AAC from the
+  Windows encoder (20 ms of silence at the end).
+- Not supported, with a plain message: Opus, surround AAC and HE-AAC. HE-AAC was not tested; there
+  was no encoder for it.
+- ffmpeg (GPL build) only makes the test files. It is not a dependency and does not ship. Without it
+  the test is skipped locally and fails in CI, where a step installs it.
+
+Phase 2 is feature complete. Still open: the device gate, and listening and feel checks by the
+owner.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

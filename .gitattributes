@@ -10,6 +10,7 @@
 *.wav  binary
 *.aif  binary
 *.aiff binary
+*.aifc binary
 *.flac binary
 *.m4a  binary
 *.aac  binary

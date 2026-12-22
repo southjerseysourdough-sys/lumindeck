@@ -6,18 +6,19 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 2 continues on `phase-2-mixer`. The owner approved the real-gear look and it now
-covers both decks and the mixer. Windows is the sole target.
+**Phase:** Phase 2 is feature complete on `phase-2-mixer`. It is not merged or tagged: the device
+gate and the owner's listening checks are open. Windows is the sole target.
 
-**Built this session (all checks green, not yet pushed)**
+**Built this session (all checks green locally, not yet pushed)**
 
-- Hardware look everywhere; the flat platter, mixer strips and knob are removed.
-- `crates/dsp`: isolator EQ with kills, sweep filter and look-ahead limiter, wired into the engine
-  and the mixer. Details are in PLAN.md under phase 2, "Tone slice built".
-- Keys H, J, K, N and M. Kills and filters live in `src/stores/tone.ts` because both the keyboard
-  and the mouse move them.
-- Pitch fader, range key and 33/45 switch. Owner's design resource list reviewed (PLAN.md 3.2).
-- Checked in the real app: kills, filter sweeps, EQ drag and reset, 100 fps with both decks playing.
+- Real-gear look on both decks and the mixer, isolator EQ with kills, filter and limiter.
+- Exclusive output with device and buffer settings (PLAN.md 2.4).
+- Pitch bend, pitch step and channel fader keys, wheel nudge.
+- Key lock and key shift: `crates/stretch` wraps the vendored Signalsmith Stretch (MIT, C++).
+- Headphone cue: split mono or outputs 3/4, with mix and level.
+- Format check for every supported format, and exact trimming of AAC padding (`mp4.rs`).
+
+Details are in PLAN.md under phase 2, one "slice built" block each.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -31,6 +32,12 @@ covers both decks and the mixer. Windows is the sole target.
 
 **Gotchas**
 
+- Restart the dev app before a scripted check if the page was hot-patched: the script and the UI
+  would otherwise hold two copies of the same store.
+- `tests/formats.rs` needs ffmpeg on PATH. Without it the test is skipped locally and fails in CI.
+- Timing tests must run at audio thread priority, or Windows moves them to the slow cores.
+- The dev machine's default output reports 8 channels, so outputs 3/4 are offered there although
+  nothing is connected to them.
 - To drive the real app from a script, start it with
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and connect over the
   DevTools protocol. Frame rates measured in an embedded browser pane are throttled and mean
@@ -57,13 +64,14 @@ provides an inert stub for every Vitest run.
 
 ## Next steps
 
-1. Owner: load two tracks and use the EQ, kills, filter and scratching by hand. Report anything that
-   feels off. Tunables: `LOW_MID_HZ` and `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`,
-   `MOTOR_TAU_S` and `DEFAULT_DEGREES_PER_100_COUNTS`.
-2. **Next session starts here:** WASAPI exclusive mode with device and buffer settings, then measure
-   mouse-to-audio latency to close the scratch spike.
-3. Phase 2 remaining: pitch bend and step keys, channel fader keys, key lock, cue bus, format
-   verification. Run the phase 2 device gate before asking to merge or tag.
+1. Owner, by ear and hand: EQ, kills, filter, scratching, exclusive mode, bend, key lock, and the
+   headphones through a splitter cable or a four-output interface. Tunables: `LOW_MID_HZ` and
+   `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
+   `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
+2. **Next session starts here:** push with the owner's OK and get CI green (first CI run with the C++
+   crate and the ffmpeg step). Then the phase 2 device gate: a full soak with key lock, and
+   mouse-to-audio latency. Then ask to merge and tag v0.2.0.
+3. After that, phase 3: waveforms and analysis.
 
 ## Session log
 
@@ -83,3 +91,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-20 | Claude Code | Built turntable layout, live keys, turntable physics and grab-and-pull scratching.         |
 | 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |
 | 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |
+| 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |

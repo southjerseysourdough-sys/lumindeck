@@ -9,6 +9,7 @@ use std::thread::JoinHandle;
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Indexing, Resampler};
 use serde::Serialize;
+use symphonia::core::codecs::audio::well_known::{CODEC_ID_AAC, CODEC_ID_OPUS};
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
@@ -16,6 +17,7 @@ use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
+use crate::mp4::{Span, audio_span};
 use crate::track::{STORED_CHANNELS, TrackBuffer, TrackWriter};
 
 /// Frames fed to the resampler per call.
@@ -36,8 +38,8 @@ pub enum DecodeError {
     UnknownSampleRate,
     #[error("the audio track has no channels")]
     NoChannels,
-    #[error("no decoder for this codec: {0}")]
-    UnsupportedCodec(String),
+    #[error("{0}")]
+    UnsupportedCodec(&'static str),
     #[error("could not set up resampling from {from} Hz to {to} Hz: {reason}")]
     Resampler { from: u32, to: u32, reason: String },
     #[error("could not start the decode thread: {0}")]
@@ -70,7 +72,10 @@ struct Probed {
     decoder: Box<dyn AudioDecoder>,
     track_id: u32,
     info: TrackInfo,
+    /// Real length in source frames, if known.
     frames: Option<u64>,
+    /// What to keep of the decoded sound, without the encoder's padding.
+    span: Span,
 }
 
 fn probe(path: &Path) -> Result<Probed, DecodeError> {
@@ -107,9 +112,26 @@ fn probe(path: &Path) -> Result<Probed, DecodeError> {
     }
     let decoder = symphonia::default::get_codecs()
         .make_audio_decoder(params, &AudioDecoderOptions::default())
-        .map_err(|e| DecodeError::UnsupportedCodec(e.to_string()))?;
+        .map_err(|_| {
+            DecodeError::UnsupportedCodec(match params.codec {
+                CODEC_ID_OPUS => "Opus audio is not supported",
+                CODEC_ID_AAC => "this kind of AAC (surround or HE-AAC) is not supported",
+                _ => "this kind of audio is not supported",
+            })
+        })?;
     let track_id = track.id;
-    let frames = track.num_frames;
+    // Symphonia trims the other formats itself.
+    let span = File::open(path)
+        .ok()
+        .and_then(|mut file| audio_span(&mut file, sample_rate))
+        .unwrap_or(Span {
+            start: 0,
+            end: None,
+        });
+    let frames = track
+        .num_frames
+        .map(|total| span.end.map_or(total, |end| total.min(end)))
+        .map(|end| end.saturating_sub(span.start));
 
     let title = path
         .file_stem()
@@ -128,6 +150,11 @@ fn probe(path: &Path) -> Result<Probed, DecodeError> {
         track_id,
         info,
         frames,
+        span: Span {
+            start: span.start,
+            // The packet table can be more exact than the edit list.
+            end: span.end.and(frames).map(|f| span.start + f).or(span.end),
+        },
     })
 }
 
@@ -327,6 +354,8 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
     let mut interleaved: Vec<f32> = Vec::new();
     let mut stereo: Vec<f32> = Vec::new();
     let mut failed = false;
+    // Decoded frames so far, padding included.
+    let mut at = 0u64;
 
     loop {
         if pipeline.writer.buffer().is_cancelled() || pipeline.full {
@@ -352,7 +381,9 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
                 interleaved.resize(audio.samples_interleaved(), 0.0);
                 audio.copy_to_slice_interleaved(&mut interleaved);
                 to_stereo(&interleaved, channels, &mut stereo);
-                pipeline.push(&stereo);
+                let end = at + (stereo.len() / STORED_CHANNELS) as u64;
+                pipeline.push(within(&stereo, at, probed.span));
+                at = end;
             }
             // A corrupt frame: skip it, as players do.
             Err(SymphoniaError::DecodeError(_)) => continue,
@@ -370,6 +401,16 @@ fn decode_into(mut probed: Probed, writer: TrackWriter, resampler: Option<&mut F
     } else {
         writer.finish();
     }
+}
+
+/// The part of a decoded block, whose first frame is number `at`, that lies inside `span`.
+fn within(stereo: &[f32], at: u64, span: Span) -> &[f32] {
+    let frames = stereo.len() / STORED_CHANNELS;
+    let index =
+        |frame: u64| usize::try_from(frame.saturating_sub(at)).map_or(frames, |i| i.min(frames));
+    let from = index(span.start);
+    let to = span.end.map_or(frames, index).max(from);
+    &stereo[from * STORED_CHANNELS..to * STORED_CHANNELS]
 }
 
 /// Mono is duplicated to both sides; more than two channels keep the first two (front L/R).
