@@ -6,7 +6,7 @@ use lofty::config::WriteOptions;
 use lofty::prelude::*;
 use lofty::tag::{Tag, TagType};
 use lumindeck_analysis::{Facts, Key, Tempo};
-use lumindeck_library::{Library, LibraryError, LocalFolder, Scan, Stamp, Tags, Track};
+use lumindeck_library::{HotCue, Library, LibraryError, LocalFolder, Scan, Stamp, Tags, Track};
 
 struct Place(PathBuf);
 
@@ -216,4 +216,35 @@ fn tempo_and_key_show_until_the_file_changes() {
     scan(&library, &place.music());
     let track = library.tracks().unwrap().remove(0);
     assert_eq!((track.bpm, track.key), (None, None));
+}
+
+/// A file made by 0.4.0 has the first three steps.
+#[test]
+fn a_file_from_0_4_0_keeps_its_cues_and_analysis_and_gains_folders() {
+    let place = Place::new("old");
+    let path = place.wav("a.wav", 1);
+    let stamp = Stamp::of(&path).unwrap();
+    let cue = HotCue {
+        seconds: 0.5,
+        end: None,
+    };
+    let library = place.library();
+    library.set_hot_cue(&path, 0, Some(cue)).unwrap();
+    library
+        .save_analysis(&path, stamp, &[[1, 2, 3]], &Facts::default())
+        .unwrap();
+    drop(library);
+    let raw = rusqlite::Connection::open(place.0.join("library.db")).unwrap();
+    raw.execute_batch(
+        "DROP TABLE folders; DROP TABLE tracks; DROP INDEX analysis_facts; PRAGMA user_version = 3;",
+    )
+    .unwrap();
+    drop(raw);
+
+    let library = place.library();
+    assert_eq!(library.hot_cues(&path).unwrap()[0], Some(cue));
+    assert!(library.analysis(&path, stamp).unwrap().is_some());
+    library.add_folder(&place.music()).unwrap();
+    assert_eq!(scan(&library, &place.music()).read, 1);
+    assert_eq!(titles(&library), ["a"]);
 }
