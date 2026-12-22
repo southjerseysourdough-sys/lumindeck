@@ -1,7 +1,8 @@
 import type { LibraryTrack, TrackKey } from '@/lib/engine/types';
 import { wheelNumber } from './harmony';
 
-export type SortBy = 'title' | 'artist' | 'album' | 'genre' | 'bpm' | 'key' | 'seconds' | 'added';
+export type SortBy =
+  'title' | 'artist' | 'album' | 'genre' | 'bpm' | 'key' | 'seconds' | 'added' | 'stars';
 
 export interface Sort {
   by: SortBy;
@@ -36,6 +37,8 @@ export const collator = new Intl.Collator(undefined, { numeric: true, sensitivit
 
 function value(track: LibraryTrack, by: SortBy): string | number | null {
   if (by === 'key') return track.key && wheelPlace(track.key);
+  // No stars is no opinion, which is not the same as the worst one.
+  if (by === 'stars') return track.stars || null;
   return track[by];
 }
 

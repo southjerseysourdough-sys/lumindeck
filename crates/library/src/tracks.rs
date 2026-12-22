@@ -23,6 +23,8 @@ pub struct Track {
     /// From the analysis, if the file has had one.
     pub bpm: Option<f64>,
     pub key: Option<Key>,
+    /// 1 to 5 stars, or 0 without a rating.
+    pub stars: u8,
 }
 
 /// What a scan did.
@@ -86,10 +88,11 @@ impl Library {
         // An analysis of an earlier version of the file does not count.
         let mut query = connection.prepare_cached(
             "SELECT t.id, t.path, t.title, t.artist, t.album, t.genre, t.seconds, t.added,
-                    a.bpm, a.key_tonic, a.key_minor
+                    a.bpm, a.key_tonic, a.key_minor, coalesce(r.stars, 0)
              FROM tracks t LEFT JOIN analysis a INDEXED BY analysis_facts
                ON a.path = t.path AND a.size = t.size AND a.modified_ns = t.modified_ns
                AND a.version = ?1
+             LEFT JOIN ratings r ON r.path = t.path
              WHERE NOT t.missing ORDER BY t.id",
         )?;
         let rows = query.query_map([VERSION], |row| {
@@ -110,6 +113,7 @@ impl Library {
                     .zip(row.get::<_, Option<bool>>(10)?)
                     .filter(|(tonic, _)| *tonic < 12)
                     .map(|(tonic, minor)| Key { tonic, minor }),
+                stars: row.get(11)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

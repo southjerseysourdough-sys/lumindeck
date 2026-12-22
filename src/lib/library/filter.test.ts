@@ -17,11 +17,24 @@ const track = (title: string, more: Partial<LibraryTrack>): LibraryTrack => ({
   bpm: null,
   key: null,
   unreadable: false,
+  stars: 0,
   ...more,
 });
 const tracks = [
-  track('a', { bpm: 123.96, key: { tonic: 9, minor: true }, artist: 'Moby', genre: 'House' }),
-  track('b', { bpm: 90, key: { tonic: 0, minor: false }, artist: 'moby', added: now - 3 * DAY }),
+  track('a', {
+    bpm: 123.96,
+    key: { tonic: 9, minor: true },
+    artist: 'Moby',
+    genre: 'House',
+    stars: 3,
+  }),
+  track('b', {
+    bpm: 90,
+    key: { tonic: 0, minor: false },
+    artist: 'moby',
+    stars: 5,
+    added: now - 3 * DAY,
+  }),
   track('c', { bpm: 62, key: { tonic: 6, minor: false }, genre: 'house', added: now - 400 * DAY }),
   track('d', {}),
 ];
@@ -49,6 +62,8 @@ it('filters by tempo as shown, key, name and date', () => {
   expect(left({ genre: 'House', bpmTo: 100 })).toBe('c');
   expect(left({ days: 1 })).toBe('ad');
   expect(left({ days: 7 })).toBe('abd');
+  expect(left({ stars: 3 })).toBe('ab');
+  expect(left({ stars: 4 })).toBe('b');
 });
 
 it('counts a BPM range once, and leaves out what the deck decides', () => {

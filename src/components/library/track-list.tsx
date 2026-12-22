@@ -13,10 +13,11 @@ import { startTrackDrag } from '@/stores/track-drag';
 import { useTracksStore } from '@/stores/tracks';
 import { useNotationStore } from '@/stores/waveforms';
 import { handleListKey } from './list-keys';
+import { Stars } from './stars';
 
 const ROW_PX = 32;
 const GRID =
-  'grid grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_minmax(0,1.2fr)_minmax(0,2fr)_6rem] gap-x-3 px-3';
+  'grid grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_4.375rem_minmax(0,1.2fr)_minmax(0,2fr)_6rem] gap-x-3 px-3';
 
 const COLUMNS: { by: SortBy; title: string; right?: boolean }[] = [
   { by: 'title', title: 'Title' },
@@ -24,6 +25,7 @@ const COLUMNS: { by: SortBy; title: string; right?: boolean }[] = [
   { by: 'bpm', title: 'BPM', right: true },
   { by: 'key', title: 'Key' },
   { by: 'seconds', title: 'Time', right: true },
+  { by: 'stars', title: 'Rating' },
   { by: 'genre', title: 'Genre' },
   { by: 'album', title: 'Album' },
   { by: 'added', title: 'Added', right: true },
@@ -155,7 +157,7 @@ const Row = memo(function Row({
       style={{ height: ROW_PX, transform: `translateY(${String(top)}px)` }}
       className={cn(
         GRID,
-        'absolute inset-x-0 top-0 cursor-default items-center text-sm text-fg-muted select-none',
+        'group/row absolute inset-x-0 top-0 cursor-default items-center text-sm text-fg-muted select-none',
         selected ? 'bg-surface-3' : 'hover:bg-surface-2',
       )}
     >
@@ -209,6 +211,9 @@ const Row = memo(function Row({
       </span>
       <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
         {track.seconds !== null && formatLength(track.seconds)}
+      </span>
+      <span role="gridcell">
+        <Stars path={track.path} stars={track.stars} />
       </span>
       <span role="gridcell" className={cell}>
         {track.genre}
@@ -266,7 +271,7 @@ export function TrackList({
       onKeyDown={(event) => {
         if (event.target instanceof Element && event.target.closest('button')) return;
         const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / ROW_PX) - 1);
-        if (event.ctrlKey || event.altKey || !handleListKey(event, tracks, page)) return;
+        if (event.ctrlKey || !handleListKey(event, tracks, page)) return;
         event.preventDefault();
         // Up and down would move the channel fader as well.
         event.stopPropagation();

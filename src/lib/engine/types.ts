@@ -110,6 +110,8 @@ export interface LibraryTrack {
   key: TrackKey | null;
   /** The analysis could not read the file. */
   unreadable: boolean;
+  /** 1 to 5, or 0 without a rating. */
+  stars: number;
 }
 
 /** What the analysis of a track in the library found. */

@@ -80,9 +80,12 @@ export const useLibraryStore = create<LibraryState>()(
         set((s) => ({ filtersOpen: !s.filtersOpen }));
       },
       sortBy: (by) => {
-        // The newest first is what anyone looking at dates wants.
+        // The newest and the best first is what anyone looking at those wants.
         set(({ sort }) => ({
-          sort: { by, descending: sort.by === by ? !sort.descending : by === 'added' },
+          sort: {
+            by,
+            descending: sort.by === by ? !sort.descending : by === 'added' || by === 'stars',
+          },
         }));
       },
       select: (selected) => {
@@ -97,10 +100,12 @@ export const useLibraryStore = create<LibraryState>()(
   ),
 );
 
-type News = Partial<Pick<LibraryTrack, 'bpm' | 'key' | 'unreadable'>>;
+type News = Partial<Pick<LibraryTrack, 'bpm' | 'key' | 'unreadable' | 'stars'>>;
 
 /** What was found since the library was last asked for, which its answer may not know yet. */
 const news = new Map<string, News>();
+/** Ratings given since the start. An answer that was on its way meanwhile may not know them. */
+const rated = new Map<string, News>();
 
 /** Returns the same list if there is nothing new in it. */
 function withNews(tracks: LibraryTrack[], found: Map<string, News>): LibraryTrack[] {
@@ -111,6 +116,7 @@ function withNews(tracks: LibraryTrack[], found: Map<string, News>): LibraryTrac
     const same =
       updated.bpm === track.bpm &&
       updated.unreadable === track.unreadable &&
+      updated.stars === track.stars &&
       updated.key?.tonic === track.key?.tonic &&
       updated.key?.minor === track.key?.minor;
     return same ? track : updated;
@@ -120,6 +126,11 @@ function withNews(tracks: LibraryTrack[], found: Map<string, News>): LibraryTrac
 
 function spread(found: Map<string, News>): void {
   for (const [path, its] of found) news.set(path, its);
+  show(found);
+}
+
+/** Puts it into the list at once. */
+function show(found: Map<string, News>): void {
   const { tracks } = useLibraryStore.getState();
   if (!tracks) return;
   const next = withNews(tracks, found);
@@ -137,10 +148,24 @@ export async function refreshLibrary(): Promise<void> {
     const { tracks, folders } = await engine.library();
     // A later answer is already here or on its way.
     if (request === requests) {
-      useLibraryStore.setState({ tracks: withNews(tracks, news), folders });
+      useLibraryStore.setState({ tracks: withNews(withNews(tracks, news), rated), folders });
     }
   } catch (error) {
     toast.error('Could not read the library', { description: errorMessage(error) });
+  }
+}
+
+/** Gives a track 1 to 5 stars, or none with 0. */
+export async function rateTrack(path: string, stars: number): Promise<void> {
+  const its = new Map([[path, { stars }]]);
+  rated.set(path, { stars });
+  show(its);
+  try {
+    await engine.rateTrack(path, stars);
+  } catch (error) {
+    rated.delete(path);
+    toast.error('Could not save the rating', { description: errorMessage(error) });
+    await refreshLibrary();
   }
 }
 

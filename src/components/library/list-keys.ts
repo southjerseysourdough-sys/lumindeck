@@ -1,5 +1,5 @@
 import type { LibraryTrack } from '@/lib/engine/types';
-import { loadOnDeck, loadOnFreeDeck, useLibraryStore } from '@/stores/library';
+import { loadOnDeck, loadOnFreeDeck, rateTrack, useLibraryStore } from '@/stores/library';
 import { usePerformanceStore } from '@/stores/performance';
 
 /** How far each key moves the selection, given the rows on a page. */
@@ -22,14 +22,22 @@ function step(key: string, page: number): number {
   }
 }
 
-/** Moves the selection or loads the selected track. `true` if the key was one for the list. */
+/** Moves the selection, or loads or rates (Alt and a digit) the selected track. `true` if the key was one for the list. */
 export function handleListKey(
-  event: { key: string; shiftKey: boolean },
+  event: { key: string; code: string; shiftKey: boolean; altKey: boolean },
   tracks: readonly LibraryTrack[],
   page: number,
 ): boolean {
   const { selected, select } = useLibraryStore.getState();
   const at = tracks.findIndex((track) => track.id === selected);
+  if (event.altKey) {
+    // By position, as with the live keys: the top row does not give digits on every keyboard.
+    const stars = /^(?:Digit|Numpad)([0-5])$/.exec(event.code)?.[1];
+    const path = tracks[at]?.path;
+    if (stars === undefined || path === undefined) return false;
+    void rateTrack(path, Number(stars));
+    return true;
+  }
   if (event.key === 'Enter') {
     const path = tracks[at]?.path;
     if (path === undefined) return false;

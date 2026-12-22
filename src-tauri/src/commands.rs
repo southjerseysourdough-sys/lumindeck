@@ -6,7 +6,7 @@ use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
     EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
 };
-use lumindeck_library::{HOT_CUES, HotCue, Tags};
+use lumindeck_library::{HOT_CUES, HotCue, MAX_STARS, Tags};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
@@ -114,6 +114,16 @@ pub fn add_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResul
 #[tauri::command(async)]
 pub fn remove_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
     state.remove_folder(&path)
+}
+
+/// Gives a track 1 to 5 stars; 0 takes them away. The file is not changed.
+#[tauri::command(async)]
+pub fn rate_track(state: State<'_, AppState>, path: PathBuf, stars: u8) -> CmdResult<()> {
+    if stars > MAX_STARS {
+        return Err(format!("A track has at most {MAX_STARS} stars"));
+    }
+    let library = state.open_library_or_why()?;
+    library.rate(&path, stars).map_err(|e| e.to_string())
 }
 
 /// Pauses the analysis of the library or carries on with it, and tells how far it is.

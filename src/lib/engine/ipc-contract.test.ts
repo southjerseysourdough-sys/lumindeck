@@ -62,6 +62,7 @@ describe('IPC contract', () => {
           bpm: 124,
           key: { tonic: 9, minor: true },
           unreadable: false,
+          stars: 4,
         },
       ],
     } satisfies LibraryContents);

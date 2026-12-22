@@ -2,6 +2,7 @@
 
 mod analysis;
 mod cues;
+mod ratings;
 mod schema;
 mod source;
 mod stamp;
@@ -17,6 +18,7 @@ use rusqlite::Connection;
 
 pub use analysis::Saved;
 pub use cues::{HOT_CUES, HotCue};
+pub use ratings::MAX_STARS;
 pub use source::{Found, Listing, LocalFolder, TrackSource};
 pub use stamp::Stamp;
 pub use tags::Tags;

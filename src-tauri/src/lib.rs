@@ -46,6 +46,7 @@ pub fn run() {
             commands::add_library_folder,
             commands::remove_library_folder,
             commands::scan_library,
+            commands::rate_track,
             commands::pause_analysis,
             commands::waveform,
             commands::track_facts,

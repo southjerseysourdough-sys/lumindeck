@@ -137,6 +137,8 @@ pub struct LibraryTrackDto {
     pub key: Option<KeyDto>,
     /// The analysis could not read the file.
     pub unreadable: bool,
+    /// 1 to 5, or 0 without a rating.
+    pub stars: u8,
 }
 
 /// How far the analysis of the library is.
@@ -181,6 +183,7 @@ impl From<Track> for LibraryTrackDto {
             added,
             bpm,
             key,
+            stars,
         } = track;
         Self {
             id,
@@ -194,6 +197,7 @@ impl From<Track> for LibraryTrackDto {
             bpm,
             key: key.map(Into::into),
             unreadable: false,
+            stars,
         }
     }
 }
@@ -381,6 +385,7 @@ mod tests {
                     bpm: Some(124.0),
                     key: Some(KeyDto { tonic: 9, minor: true }),
                     unreadable: false,
+                    stars: 4,
                 }],
             },
             "analysis": AnalysisDto {

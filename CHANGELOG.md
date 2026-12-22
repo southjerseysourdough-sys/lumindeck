@@ -21,7 +21,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   key goes with the same one, one step round the wheel, and the minor or major with the same notes; a tempo
   if the pitch fader reaches it at 8%, also at half or double time. The deck that has played the longest
   counts, with its pitch and key shift. "Fits A" next to the search leaves only those tracks.
-- Filters for BPM, key, genre, artist and date added.
+- Filters for BPM, key, genre, artist, date added and rating.
+- Rate tracks with one to five stars, with a click or with Alt and 0 to 5. The files are not changed.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

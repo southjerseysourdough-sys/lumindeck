@@ -46,6 +46,11 @@ const STEPS: &[&str] = &[
     ) STRICT;
     CREATE INDEX analysis_facts
         ON analysis (path, size, modified_ns, version, bpm, key_tonic, key_minor);",
+    // 5: stars, 1 to 5. By path like the hot cues, so they are there again if a folder comes back.
+    "CREATE TABLE ratings (
+        path  TEXT PRIMARY KEY NOT NULL,
+        stars INTEGER NOT NULL
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

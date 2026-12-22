@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::path::{Path, PathBuf};
 
 use lofty::config::WriteOptions;
@@ -237,12 +239,7 @@ fn a_file_from_0_4_0_keeps_its_cues_and_analysis_and_gains_folders() {
         .save_analysis(&path, stamp, &[[1, 2, 3]], &Facts::default())
         .unwrap();
     drop(library);
-    let raw = rusqlite::Connection::open(place.0.join("library.db")).unwrap();
-    raw.execute_batch(
-        "DROP TABLE folders; DROP TABLE tracks; DROP INDEX analysis_facts; PRAGMA user_version = 3;",
-    )
-    .unwrap();
-    drop(raw);
+    common::go_back(&place.0.join("library.db"), 3);
 
     let library = place.library();
     assert_eq!(library.hot_cues(&path).unwrap()[0], Some(cue));
@@ -250,4 +247,28 @@ fn a_file_from_0_4_0_keeps_its_cues_and_analysis_and_gains_folders() {
     library.add_folder(&place.music()).unwrap();
     assert_eq!(scan(&library, &place.music()).read, 1);
     assert_eq!(titles(&library), ["a"]);
+}
+
+#[test]
+fn stars_outlive_changes_to_the_file_and_the_folder() {
+    let place = Place::new("stars");
+    let library = place.library();
+    let music = place.music();
+    library.add_folder(&music).unwrap();
+    let (a, b) = (place.wav("a.wav", 1), place.wav("b.wav", 1));
+    scan(&library, &music);
+    let stars = || -> Vec<u8> { library.tracks().unwrap().iter().map(|t| t.stars).collect() };
+    assert_eq!(stars(), [0, 0]);
+    library.rate(&a, 4).unwrap();
+    library.rate(&b, 2).unwrap();
+    library.rate(&b, 5).unwrap();
+    assert_eq!(stars(), [4, 5]);
+    tag(&a, "New name");
+    scan(&library, &music);
+    assert_eq!(stars(), [4, 5]);
+    library.rate(&b, 0).unwrap();
+    library.remove_folder(&music).unwrap();
+    library.add_folder(&music).unwrap();
+    scan(&library, &music);
+    assert_eq!(stars(), [4, 0]);
 }

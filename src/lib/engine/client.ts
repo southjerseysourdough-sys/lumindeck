@@ -31,6 +31,7 @@ export const engine = {
     channel.onmessage = onProgress;
     return invoke<ScanResult>('scan_library', { channel });
   },
+  rateTrack: (path: string, stars: number) => invoke<null>('rate_track', { path, stars }),
   /** Pauses the analysis of the library or carries on with it, and tells how far it is. */
   pauseAnalysis: (paused: boolean) => invoke<AnalysisProgress>('pause_analysis', { paused }),
   /** Raw bytes; see `WaveformBins.append`. */

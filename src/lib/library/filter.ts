@@ -15,6 +15,8 @@ export interface Filters {
   genre: string | null;
   /** Added in the last so many days, today being the first. */
   days: number | null;
+  /** At least so many. */
+  stars: number | null;
 }
 
 export const NO_FILTERS: Filters = {
@@ -26,11 +28,13 @@ export const NO_FILTERS: Filters = {
   artist: null,
   genre: null,
   days: null,
+  stars: null,
 };
 
 /** How many of the filters in the filter row are on. The BPM range is one. */
-export function countFilters({ bpmFrom, bpmTo, key, artist, genre, days }: Filters): number {
-  return [bpmFrom ?? bpmTo, key, artist, genre, days].filter((value) => value !== null).length;
+export function countFilters({ bpmFrom, bpmTo, key, artist, genre, days, stars }: Filters): number {
+  return [bpmFrom ?? bpmTo, key, artist, genre, days, stars].filter((value) => value !== null)
+    .length;
 }
 
 /** Midnight at the start of the first of those days, in seconds since 1970. */
@@ -50,7 +54,7 @@ export function filterTracks(
   filters: Filters,
   reference: MixReference | null,
 ): readonly LibraryTrack[] {
-  const { bpmFrom, bpmTo, days } = filters;
+  const { bpmFrom, bpmTo, days, stars } = filters;
   const tests: ((track: LibraryTrack) => boolean)[] = [];
 
   const deckKey = filters.fitsKey ? reference?.key : null;
@@ -80,6 +84,7 @@ export function filterTracks(
     const from = startOf(days);
     tests.push(({ added }) => added >= from);
   }
+  if (stars !== null) tests.push((track) => track.stars >= stars);
   return tests.length === 0 ? tracks : tracks.filter((track) => tests.every((test) => test(track)));
 }
 

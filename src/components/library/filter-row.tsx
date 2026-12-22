@@ -193,6 +193,21 @@ export const FilterRow = memo(function FilterRow({
           </option>
         ))}
       </Pick>
+      <Pick
+        label="Rating"
+        value={filters.stars === null ? null : String(filters.stars)}
+        onPick={(stars) => {
+          setFilters({ stars: stars === null ? null : Number(stars) });
+          onDone();
+        }}
+      >
+        <option value="">Any rating</option>
+        {[1, 2, 3, 4, 5].map((stars) => (
+          <option key={stars} value={stars}>
+            {'★'.repeat(stars)} {stars < 5 && 'or more'}
+          </option>
+        ))}
+      </Pick>
       {countFilters(filters) > 0 && (
         <Button
           variant="ghost"
@@ -204,6 +219,7 @@ export const FilterRow = memo(function FilterRow({
               genre: null,
               artist: null,
               days: null,
+              stars: null,
             });
             onDone();
           }}

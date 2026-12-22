@@ -39,6 +39,7 @@ vi.mock('@/lib/engine/client', () => ({
     library: vi.fn(),
     scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, unread: 0 })),
     addLibraryFolder: vi.fn(() => Promise.resolve(null)),
+    rateTrack: vi.fn(() => Promise.resolve(null)),
     removeLibraryFolder: vi.fn(() => Promise.resolve(null)),
     pauseAnalysis: vi.fn((paused: boolean) =>
       Promise.resolve({ done: 1, total: 3, paused, track: null }),
@@ -59,6 +60,7 @@ const track = (id: number, title: string, artist: string): LibraryTrack => ({
   bpm: null,
   key: null,
   unreadable: false,
+  stars: 0,
 });
 const tracks = [track(1, 'Blue', 'Nina'), track(2, 'Red', 'Zed'), track(3, 'Green', 'Abe')];
 const folders = [{ path: 'C:/music', found: true }];
@@ -340,5 +342,32 @@ it('filters by what is picked, says so while the row is closed, and clears', asy
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await waitFor(() => {
     expect(shown()).toHaveLength(3);
+  });
+});
+
+it('rates with a click or the keys, and an older answer does not undo that', async () => {
+  render(<LibraryPanel />);
+  const row = screen.getByRole('row', { name: /Blue/ });
+  const star = (n: number) => row.querySelector(`[data-star="${String(n)}"]`) ?? row;
+  fireEvent.click(star(4));
+  expect(engine.rateTrack).toHaveBeenLastCalledWith('C:/music/Blue.mp3', 4);
+  expect(screen.getByRole('img', { name: '4 of 5 stars' })).toBeDefined();
+  await act(() => refreshLibrary());
+  expect(screen.getByRole('img', { name: '4 of 5 stars' })).toBeDefined();
+  fireEvent.click(star(4));
+  expect(engine.rateTrack).toHaveBeenLastCalledWith('C:/music/Blue.mp3', 0);
+
+  useLibraryStore.setState({ selected: 2 });
+  const grid = screen.getByRole('grid');
+  fireEvent.keyDown(grid, { key: '5', code: 'Digit5', altKey: true });
+  expect(engine.rateTrack).toHaveBeenLastCalledWith('C:/music/Red.mp3', 5);
+  fireEvent.click(screen.getByRole('button', { name: 'Rating' }));
+  expect(shown()[0]).toBe('Red');
+
+  vi.mocked(engine.rateTrack).mockRejectedValueOnce('disk full');
+  fireEvent.keyDown(grid, { key: '1', code: 'Digit1', altKey: true });
+  await waitFor(() => {
+    expect(toast.error).toHaveBeenCalled();
+    expect(useLibraryStore.getState().tracks?.[1]?.stars).toBe(0);
   });
 });
