@@ -85,6 +85,12 @@ pub struct DeckSnapshot {
     pub looping: bool,
     /// The playhead came round the loop, so just after its start the end of it is still heard.
     pub lapped: bool,
+    /// The sync switch is on.
+    pub sync: bool,
+    /// Tempo and beat come from the leading deck now.
+    pub following: bool,
+    /// Another deck follows this one.
+    pub leading: bool,
 }
 
 const DECK_WORDS: usize = 12;
@@ -103,6 +109,9 @@ impl DeckState {
             | (u64::from(s.previewing) << 3)
             | (u64::from(s.looping) << 4)
             | (u64::from(s.lapped) << 5)
+            | (u64::from(s.sync) << 6)
+            | (u64::from(s.following) << 7)
+            | (u64::from(s.leading) << 8)
             // The shift fills the top half, sign included.
             | (u64::from(s.key_shift.cast_unsigned()) << 32);
         self.0.write(&[
@@ -142,6 +151,9 @@ impl DeckState {
             loop_end: f64::from_bits(w[11]),
             looping: w[1] & 16 != 0,
             lapped: w[1] & 32 != 0,
+            sync: w[1] & 64 != 0,
+            following: w[1] & 128 != 0,
+            leading: w[1] & 256 != 0,
         }
     }
 }
@@ -372,6 +384,9 @@ mod tests {
             loop_end: 9_000.0,
             looping: true,
             lapped: true,
+            sync: true,
+            following: true,
+            leading: true,
         };
         state.publish(&s);
         assert_eq!(state.snapshot(), s);

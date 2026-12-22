@@ -32,6 +32,7 @@ describe('resolveKey', () => {
   });
 
   it('puts loops on the row above the live keys and jumps on the arrows', () => {
+    expect(resolveKey('KeyS', true)).toEqual({ type: 'sync', otherDeck: true });
     expect(resolveKey('KeyQ', false)).toEqual({ type: 'loop', otherDeck: false });
     expect(resolveKey('KeyW', true)).toEqual({ type: 'loopSize', direction: -1, otherDeck: true });
     expect(resolveKey('KeyT', false)).toEqual({ type: 'roll', otherDeck: false });

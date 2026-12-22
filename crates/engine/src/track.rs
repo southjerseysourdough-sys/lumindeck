@@ -8,6 +8,8 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
+use crate::sync::BeatGrid;
+
 /// Frames per chunk (power of two so frame indexing is a shift and a mask).
 pub const CHUNK_SHIFT: u32 = 16;
 pub const CHUNK_FRAMES: usize = 1 << CHUNK_SHIFT;
@@ -30,6 +32,8 @@ pub struct TrackBuffer {
     complete: AtomicBool,
     failed: AtomicBool,
     cancelled: AtomicBool,
+    /// Set once the track has been analysed, if it has a beat.
+    beats: OnceLock<BeatGrid>,
     /// Process-unique id so the UI can tell tracks apart.
     id: u64,
 }
@@ -50,6 +54,7 @@ impl TrackBuffer {
             complete: AtomicBool::new(false),
             failed: AtomicBool::new(false),
             cancelled: AtomicBool::new(false),
+            beats: OnceLock::new(),
             id: NEXT_TRACK_ID.fetch_add(1, Ordering::Relaxed),
         }
     }
@@ -60,6 +65,19 @@ impl TrackBuffer {
 
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// Tells the engine where the beats are, in seconds. Only the first grid counts.
+    pub fn set_beats(&self, seconds: &[f64]) {
+        let rate = f64::from(self.sample_rate);
+        if let Some(grid) = BeatGrid::new(seconds.iter().map(|s| s * rate).collect()) {
+            let _ = self.beats.set(grid);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn beats(&self) -> Option<&BeatGrid> {
+        self.beats.get()
     }
 
     /// Frames currently readable.

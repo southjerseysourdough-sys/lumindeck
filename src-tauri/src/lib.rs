@@ -45,6 +45,7 @@ pub fn run() {
             commands::exit_loop,
             commands::reloop,
             commands::beat_jump,
+            commands::sync,
             commands::hot_cues,
             commands::save_hot_cue,
             commands::set_pitch,

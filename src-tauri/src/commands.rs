@@ -204,6 +204,13 @@ pub fn reloop(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     state.send(EngineCommand::Reloop { deck })
 }
 
+/// The sync switch: follow the tempo and beat of the leading deck.
+#[tauri::command]
+pub fn sync(state: State<'_, AppState>, deck: usize, on: bool) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Sync { deck, on })
+}
+
 /// Moves the playhead by some seconds without losing the beat.
 #[tauri::command]
 pub fn beat_jump(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<()> {

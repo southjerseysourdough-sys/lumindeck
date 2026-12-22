@@ -48,6 +48,31 @@ export function useDeckPitch(deck: number): DeckPitch {
   return set ?? (ratio === undefined ? REST : fromRatio(ratio));
 }
 
+/** Shows what sync makes of the pitch, on a range that has room for it. */
+function follow(deck: number, ratio: number): void {
+  const now = deckPitch(deck);
+  const percent = toPercent(now.speed, ratio);
+  const range = PITCH_RANGES.find((r) => r >= now.range && r >= Math.abs(percent));
+  const next = range ? { ...now, range, percent } : fromRatio(ratio);
+  usePitchStore.setState((s) => ({ decks: { ...s.decks, [deck]: next } }));
+  // The next move of the fader starts from here, whatever was sent last.
+  senders.delete(deck);
+}
+
+/** Moves the pitch faders of synced decks along. Returns a stop function. */
+export function startPitchFollow(): () => void {
+  const shown = new Map<number, number>();
+  return useEngineStore.subscribe(({ decks }) => {
+    decks.forEach(({ following, pitch }, deck) => {
+      if (!following) shown.delete(deck);
+      else if (shown.get(deck) !== pitch) {
+        shown.set(deck, pitch);
+        follow(deck, pitch);
+      }
+    });
+  });
+}
+
 function apply(deck: number, next: DeckPitch): void {
   const ratio = useEngineStore.getState().decks[deck]?.pitch;
   if (ratio === undefined) return;
@@ -80,5 +105,13 @@ export function setPlatterSpeed(deck: number, speed: PlatterSpeed): void {
 export function nextPitchRange(deck: number): void {
   const now = deckPitch(deck);
   const range = PITCH_RANGES[(PITCH_RANGES.indexOf(now.range) + 1) % PITCH_RANGES.length] ?? 8;
-  apply(deck, { ...now, range, percent: clampPercent(now.percent, range) });
+  const percent = clampPercent(now.percent, range);
+  // Only the scale changes. Sending the same pitch again would end a sync.
+  if (percent === now.percent) {
+    usePitchStore.setState((s) => ({ decks: { ...s.decks, [deck]: { ...now, range } } }));
+  } else if (!useEngineStore.getState().decks[deck]?.following) {
+    apply(deck, { ...now, range, percent });
+  } else {
+    toast(`Sync needs more than ±${String(range)} % here`, { id: 'sync-range' });
+  }
 }

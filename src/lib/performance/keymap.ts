@@ -5,6 +5,7 @@ export type PerformanceAction =
   | { type: 'playPause'; otherDeck: boolean }
   | { type: 'cue'; otherDeck: boolean }
   | { type: 'hotCue'; slot: number; otherDeck: boolean }
+  | { type: 'sync'; otherDeck: boolean }
   | { type: 'loop'; otherDeck: boolean }
   | { type: 'loopSize'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'reloop'; otherDeck: boolean }
@@ -56,6 +57,8 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
     case 'Digit7':
     case 'Digit8':
       return { type: 'hotCue', slot: Number(code.slice(-1)) - 1, otherDeck: shift };
+    case 'KeyS':
+      return { type: 'sync', otherDeck: shift };
     case 'KeyQ':
       return { type: 'loop', otherDeck: shift };
     case 'KeyW':

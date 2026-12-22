@@ -41,6 +41,9 @@ const playing: DeckSnapshot = {
   loopEnd: 0,
   looping: false,
   lapped: false,
+  sync: false,
+  following: false,
+  leading: false,
 };
 
 function renderDeck() {

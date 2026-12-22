@@ -15,6 +15,7 @@ pub mod output;
 pub mod platter;
 pub mod renderer;
 pub mod state;
+mod sync;
 pub mod track;
 
 pub use decode::{DecodeError, LoadedTrack, TrackInfo, decode_file, load_track};

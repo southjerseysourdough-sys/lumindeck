@@ -48,6 +48,9 @@ const deck = (trackId: number, playing: boolean): DeckSnapshot => ({
   loopEnd: 0,
   looping: false,
   lapped: false,
+  sync: false,
+  following: false,
+  leading: false,
 });
 
 function key(type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}) {

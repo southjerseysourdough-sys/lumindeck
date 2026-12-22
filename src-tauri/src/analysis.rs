@@ -95,6 +95,13 @@ impl Shelf {
     }
 }
 
+/// Lets the engine keep the track in time with others.
+fn hand_over(facts: &Facts, buffer: &TrackBuffer) {
+    if let Some(tempo) = &facts.tempo {
+        buffer.set_beats(&tempo.beats);
+    }
+}
+
 fn report(error: &lumindeck_library::LibraryError) {
     eprintln!("Track analysis: {error}");
 }
@@ -114,6 +121,9 @@ pub fn start(
         .name("lumindeck-analysis".into())
         .spawn(move || {
             if shelf.as_ref().is_some_and(|shelf| shelf.recall(&result)) {
+                if let Some(facts) = result.facts.get() {
+                    hand_over(facts, &buffer);
+                }
                 return;
             }
             let listener = draw(&buffer, &result);
@@ -121,12 +131,16 @@ pub fn start(
             let whole = listener.is_some() && !buffer.has_failed();
             result.complete.store(true, Ordering::Release);
             // Let go of the track: it may be ejected while its tempo is worked out.
+            let track = Arc::downgrade(&buffer);
             drop(buffer);
             // A fault in here must not leave the deck waiting for an answer.
             let facts =
                 std::panic::catch_unwind(|| listener.map(Listener::analyse).unwrap_or_default());
             let worked = facts.is_ok();
             let facts = result.facts.get_or_init(|| facts.unwrap_or_default());
+            if let Some(track) = track.upgrade() {
+                hand_over(facts, &track);
+            }
             if let Some(shelf) = shelf.filter(|_| whole && worked) {
                 shelf.keep(&result, facts);
             }

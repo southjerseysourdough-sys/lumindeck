@@ -34,6 +34,9 @@ function setDeck(keyLock: boolean, keyShift: number) {
         loopEnd: 0,
         looping: false,
         lapped: false,
+        sync: false,
+        following: false,
+        leading: false,
       },
     ],
   });

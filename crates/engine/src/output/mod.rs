@@ -209,6 +209,7 @@ impl Engine {
             | EngineCommand::ExitLoop { deck }
             | EngineCommand::Reloop { deck }
             | EngineCommand::Jump { deck, .. }
+            | EngineCommand::Sync { deck, .. }
             | EngineCommand::SetPitch { deck, .. }
             | EngineCommand::Bend { deck, .. }
             | EngineCommand::KeyLock { deck, .. }

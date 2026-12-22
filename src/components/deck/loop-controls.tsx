@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Repeat } from 'lucide-react';
 import { formatBeats, DEFAULT_LOOP_BEATS, MAX_BEATS, MIN_BEATS } from '@/lib/performance/beats';
+import { useHasBeats } from '@/stores/beats';
 import { useEngineStore } from '@/stores/engine';
 import {
   beatJump,
@@ -12,7 +13,6 @@ import {
   toggleLoop,
   useLoopsStore,
 } from '@/stores/loops';
-import { useFactsStore } from '@/stores/waveforms';
 import { holdHandlers } from './hold';
 
 /** Beat loops, loop in and out, roll and beat jump. The length counts for all of them. */
@@ -20,7 +20,7 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
   const trackId = useEngineStore((s) => s.decks[deck]?.trackId ?? 0);
   const looping = useEngineStore((s) => s.decks[deck]?.looping ?? false);
   const hasLoop = useEngineStore((s) => (s.decks[deck]?.loopEnd ?? 0) > 0);
-  const hasBeats = useFactsStore((s) => (s.decks[deck]?.tempo?.beats.length ?? 0) > 1);
+  const hasBeats = useHasBeats(deck);
   const beats = useLoopsStore((s) => s.beats[deck] ?? DEFAULT_LOOP_BEATS);
   const rolling = useLoopsStore((s) => s.rolls.some((r) => r.deck === deck));
   const began = useLoopsStore((s) => s.starts[deck]?.trackId === trackId);

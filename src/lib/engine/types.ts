@@ -124,6 +124,12 @@ export interface DeckSnapshot {
   looping: boolean;
   /** The playhead came round the loop at least once. */
   lapped: boolean;
+  /** The sync switch is on. */
+  sync: boolean;
+  /** Tempo and beat come from the leading deck now. */
+  following: boolean;
+  /** Another deck follows this one. */
+  leading: boolean;
 }
 
 export interface EngineStats {

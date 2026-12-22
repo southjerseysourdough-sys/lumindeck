@@ -105,6 +105,7 @@
   gap: 8px;
 }
 
+.gear-sync,
 .gear-key-lock,
 .gear-key-shift button,
 .gear-loop-row button {
@@ -121,8 +122,39 @@
   font-weight: 700;
 }
 
+.gear-key-row .gear-key-shift {
+  margin-left: auto;
+}
+
+.gear-sync {
+  flex: none;
+  width: 42px;
+}
+
+.gear-sync:disabled {
+  color: var(--gear-print-dim);
+}
+
+.gear-sync[data-leading] {
+  box-shadow:
+    inset 0 0 0 1px var(--strip-accent),
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--strip-accent);
+}
+
+.gear-sync[aria-pressed='true']:not([data-leading]) {
+  background: var(--strip-accent);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff66,
+    0 0 0 1px #0c0b0a,
+    0 0 8px -2px var(--strip-accent);
+  color: #0c0b0a;
+}
+
 .gear-key-lock {
-  padding: 0 12px 0 24px;
+  padding: 0 clamp(6px, 3cqw, 12px) 0 22px;
+  white-space: nowrap;
 }
 
 .gear-key-lock::after {
@@ -142,6 +174,7 @@
 }
 
 .gear-loop-row button:active:not(:disabled),
+.gear-sync:active:not(:disabled),
 .gear-key-lock:active,
 .gear-key-shift button:active:not(:disabled) {
   transform: translateY(1px);

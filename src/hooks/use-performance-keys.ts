@@ -25,6 +25,7 @@ import {
 } from '@/stores/loops';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
+import { toggleSync } from '@/stores/sync';
 import { faderLevel, filterPosition, setFader, setFilter, toggleKill } from '@/stores/tone';
 
 function deckCount(): number {
@@ -121,6 +122,9 @@ export function usePerformanceKeys(): void {
           break;
         case 'hotCue':
           pressHotCue(targetDeck(action.otherDeck), action.slot, code);
+          break;
+        case 'sync':
+          toggleSync(targetDeck(action.otherDeck));
           break;
         case 'loop':
           toggleLoop(targetDeck(action.otherDeck));

@@ -10,8 +10,8 @@ import {
   snapToBeat,
   stepBeats,
 } from '@/lib/performance/beats';
+import { deckBeats, neededBeats } from '@/stores/beats';
 import { deckSnapshot, heardSeconds } from '@/stores/engine';
-import { useFactsStore } from '@/stores/waveforms';
 
 interface LoopsState {
   /** Length in beats of the next loop, or of the one that is on. 4 where missing. */
@@ -43,18 +43,6 @@ function loaded(deck: number): DeckSnapshot | undefined {
   return snapshot && snapshot.trackId !== 0 ? snapshot : undefined;
 }
 
-function grid(deck: number): readonly number[] | undefined {
-  const beats = useFactsStore.getState().decks[deck]?.tempo?.beats;
-  return beats && beats.length > 1 ? beats : undefined;
-}
-
-/** The beat grid, or a word to the player about why nothing happens. */
-function neededGrid(deck: number): readonly number[] | undefined {
-  const beats = grid(deck);
-  if (!beats) toast('No beats found in this track yet', { id: 'no-beats' });
-  return beats;
-}
-
 function setBeats(deck: number, beats: number): void {
   useLoopsStore.setState((s) => ({ beats: { ...s.beats, [deck]: beats } }));
 }
@@ -65,7 +53,7 @@ function setStart(deck: number, start: LoopsState['starts'][number]): void {
 
 function startLoop(deck: number, roll: boolean): boolean {
   const snapshot = loaded(deck);
-  const beats = snapshot && neededGrid(deck);
+  const beats = snapshot && neededBeats(deck);
   const span = beats && loopFrom(beats, heardSeconds(snapshot), loopBeats(deck));
   if (!span) return false;
   engine.setLoop(deck, span.start, span.end, roll).catch(report);
@@ -94,7 +82,7 @@ export function resizeLoop(deck: number, direction: -1 | 1): void {
   if (!snapshot?.looping) return;
   const start = snapshot.loopStart / snapshot.sampleRate;
   const end = snapshot.loopEnd / snapshot.sampleRate;
-  const at = grid(deck);
+  const at = deckBeats(deck);
   const next = at
     ? secondsAt(at, beatAt(at, start) + beats)
     : start + (end - start) * 2 ** direction;
@@ -106,7 +94,7 @@ export function resizeLoop(deck: number, direction: -1 | 1): void {
 export function loopIn(deck: number): void {
   const snapshot = loaded(deck);
   if (!snapshot) return;
-  const seconds = snapToBeat(grid(deck), heardSeconds(snapshot));
+  const seconds = snapToBeat(deckBeats(deck), heardSeconds(snapshot));
   setStart(deck, { trackId: snapshot.trackId, seconds });
 }
 
@@ -115,7 +103,7 @@ export function loopOut(deck: number): void {
   const snapshot = loaded(deck);
   const start = loopStart(deck);
   if (!snapshot || start === undefined) return;
-  const beats = grid(deck);
+  const beats = deckBeats(deck);
   let end = snapToBeat(beats, heardSeconds(snapshot));
   if (beats) {
     const length = Math.max(1, Math.round(beatAt(beats, end) - beatAt(beats, start)));
@@ -151,7 +139,7 @@ export function releaseRolls(): void {
 /** Jumps back or ahead by the loop length without losing the beat. */
 export function beatJump(deck: number, direction: -1 | 1): void {
   const snapshot = loaded(deck);
-  const beats = snapshot && neededGrid(deck);
+  const beats = snapshot && neededBeats(deck);
   if (!beats) return;
   const now = heardSeconds(snapshot);
   const to = secondsAt(beats, beatAt(beats, now) + direction * loopBeats(deck));

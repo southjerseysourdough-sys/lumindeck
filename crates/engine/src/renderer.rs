@@ -14,6 +14,7 @@ use crate::looping::{Loop, SEAM, Source, Tail, mix};
 use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::platter::{Drive, Platter, STOPPED, speed_gain};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
+use crate::sync::{Beat, Correction, Follow};
 use crate::track::TrackBuffer;
 
 /// Decks the engine is sized for. The mixer phase shows two.
@@ -102,6 +103,11 @@ pub enum EngineCommand {
     SetPitch {
         deck: usize,
         ratio: f64,
+    },
+    /// Keeps a deck in time with whichever deck leads. Changing its pitch turns this off again.
+    Sync {
+        deck: usize,
+        on: bool,
     },
     /// A hand lands on the record.
     ScratchGrab {
@@ -215,6 +221,10 @@ struct Deck {
     /// Where the track would be without the roll that is held.
     roll: Option<f64>,
     tail: Option<Tail>,
+    /// Multiplier on the speed that keeps a synced deck on the beat.
+    steer: f64,
+    /// The playhead was moved since sync last looked.
+    moved: bool,
 }
 
 impl Deck {
@@ -240,6 +250,8 @@ impl Deck {
             lapped: false,
             roll: None,
             tail: None,
+            steer: 1.0,
+            moved: true,
         }
     }
 
@@ -282,6 +294,7 @@ impl Deck {
 
     fn seek(&mut self, frame: f64) {
         let frame = frame.max(0.0);
+        self.moved = true;
         self.rise = 1.0 / RAMP_FRAMES;
         self.lapped = false;
         let old = self.looped();
@@ -366,6 +379,7 @@ impl Deck {
     /// Changes how the track goes on: which loop repeats, and where the playhead is. The old way
     /// fades into the new one, so it can happen at any moment.
     fn reroute(&mut self, looped: Option<Loop>, position: f64, lock: &mut KeyLock) {
+        self.moved = true;
         let old = self.looped();
         let here = self.position;
         if looped.is_some() {
@@ -450,6 +464,55 @@ impl Deck {
         self.reroute(kept, to, lock);
     }
 
+    /// Moves the playhead by up to a beat to get it in time. `step` leads from one place that is in
+    /// time to the next.
+    fn align(&mut self, frames: f64, step: f64, lock: &mut KeyLock) {
+        let mut to = self.position + frames;
+        if let Some(l) = self.looped() {
+            if l.contains(self.position) && to < l.start {
+                to += l.len();
+            }
+            to = l.place(to);
+        }
+        if to < 0.0 {
+            to += step;
+        }
+        if let Some(position) = self.roll.as_mut() {
+            *position = (*position + frames).max(0.0);
+        }
+        self.reroute(self.looped(), to, lock);
+        self.moved = false;
+    }
+
+    /// Where the playhead is on the beat grid, if the track has one.
+    fn beat(&self) -> Option<Beat> {
+        let grid = self.track.as_deref()?.beats()?;
+        Some(grid.beat(self.position))
+    }
+
+    /// Plays for real, and not only while a cue is held.
+    fn plays(&self) -> bool {
+        self.intent && self.preview.is_none() && self.track.is_some()
+    }
+
+    fn touched(&self) -> bool {
+        self.hand.is_some() || self.coasting
+    }
+
+    /// The beats of the deck pass evenly, so its phase means something.
+    fn is_steady(&self, beat: Beat) -> bool {
+        // A loop of half a beat has no beat to follow.
+        let whole = self.looped().is_none_or(|l| {
+            let beats = l.len() / beat.length;
+            beats > 0.5 && (beats - beats.round()).abs() < 0.02
+        });
+        whole
+            && self.plays()
+            && self.running
+            && self.pending_seek.is_none()
+            && self.motion() == Motion::Steady
+    }
+
     /// Takes a playhead that ran past the end of the loop back into it.
     fn wrap(&mut self, lock: &mut KeyLock) {
         let Some(l) = self.looped() else { return };
@@ -514,7 +577,7 @@ impl Deck {
     fn drive(&self) -> Drive {
         match self.hand {
             Some(target) => Drive::Hand(target),
-            None if self.intent => Drive::Motor(self.pitch * self.bend),
+            None if self.intent => Drive::Motor(self.pitch * self.bend * self.steer),
             None if self.coasting => Drive::Coast,
             None => Drive::Hold,
         }
@@ -776,6 +839,9 @@ pub struct Renderer {
     garbage: rtrb::Producer<Arc<TrackBuffer>>,
     shared: Arc<Shared>,
     sample_rate: u32,
+    follows: [Follow; MAX_DECKS],
+    /// The deck that synced decks follow.
+    leader: Option<usize>,
     /// Tracks waiting for room in the garbage queue (normally always empty).
     parked: [Option<Arc<TrackBuffer>>; 4],
 }
@@ -812,6 +878,8 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         garbage: gc_tx,
         shared: shared.clone(),
         sample_rate,
+        follows: [Follow::default(); MAX_DECKS],
+        leader: None,
         parked: Default::default(),
     };
     let link = EngineLink {
@@ -848,6 +916,83 @@ impl Renderer {
             }
             if let Some(track) = self.parked[i].take() {
                 self.retire(track);
+            }
+        }
+    }
+
+    fn has_beat(&self, deck: usize) -> bool {
+        self.decks.get(deck).is_some_and(|d| d.beat().is_some())
+    }
+
+    fn can_lead(&self, deck: usize) -> bool {
+        self.has_beat(deck) && self.decks.get(deck).is_some_and(Deck::plays)
+    }
+
+    /// The deck takes its tempo from another one now.
+    fn follows(&self, deck: usize) -> bool {
+        self.follows.get(deck).is_some_and(|f| f.on)
+            && self.leader.is_some_and(|l| l != deck && self.has_beat(l))
+            && self.has_beat(deck)
+    }
+
+    fn set_sync(&mut self, deck: usize, on: bool) {
+        let Some(follow) = self.follows.get_mut(deck) else {
+            return;
+        };
+        *follow = Follow::default();
+        follow.on = on;
+        // Pressing it asks this deck to follow, so another one has to lead if there is any.
+        let others = || (0..MAX_DECKS).filter(|&other| other != deck);
+        if on && self.leader.is_none_or(|l| l == deck || !self.can_lead(l)) {
+            self.leader = others()
+                .find(|&other| self.can_lead(other))
+                .or_else(|| others().find(|&other| self.has_beat(other)))
+                .or(self.leader);
+        }
+    }
+
+    /// Sets speed and phase of the synced decks for the next block.
+    fn sync(&mut self) {
+        // A leader leads for as long as it plays; then the next deck that does takes over, at the
+        // tempo it already has.
+        if !self.leader.is_some_and(|l| self.can_lead(l)) {
+            let next = (0..MAX_DECKS).find(|&deck| self.can_lead(deck));
+            self.leader = next.or(self.leader.filter(|&l| self.has_beat(l)));
+        }
+        let leading = self
+            .leader
+            .and_then(|l| self.decks.get(l))
+            .and_then(|d| Some((d.beat()?, d)))
+            .map(|(beat, d)| (beat, d.pitch, d.bend, d.is_steady(beat), d.touched()));
+        for deck in 0..MAX_DECKS {
+            let following = self.follows(deck);
+            let d = &mut self.decks[deck];
+            d.steer = 1.0;
+            let follow = &mut self.follows[deck];
+            let (Some((leader, pitch, bend, leader_steady, leader_touched)), Some(own), true) =
+                (leading, d.beat(), following)
+            else {
+                follow.fresh = true;
+                continue;
+            };
+            let speed = follow.speed(own, leader, pitch);
+            d.set_pitch(speed);
+            if !d.plays() {
+                follow.fresh = true;
+                continue;
+            }
+            d.steer = bend;
+            follow.fresh |= std::mem::take(&mut d.moved);
+            follow.by_hand |= d.touched() || leader_touched || d.bend != 1.0;
+            let reachable = (PITCH_MIN..=PITCH_MAX).contains(&speed);
+            if d.bend != 1.0 || !reachable || !leader_steady || !d.is_steady(own) {
+                continue;
+            }
+            match follow.correct(own, leader, f64::from(self.sample_rate)) {
+                Correction::Steer(by) => d.steer = bend * by,
+                Correction::Jump(frames) => {
+                    d.align(frames, follow.step(own), &mut self.locks[deck]);
+                }
             }
         }
     }
@@ -971,10 +1116,15 @@ impl Renderer {
                     }
                 }
                 EngineCommand::SetPitch { deck, ratio } => {
+                    let following = self.follows(deck);
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.set_pitch(ratio);
+                        if following {
+                            self.follows[deck].on = false;
+                        }
                     }
                 }
+                EngineCommand::Sync { deck, on } => self.set_sync(deck, on),
                 EngineCommand::Bend { deck, ratio } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.set_bend(ratio);
@@ -1021,6 +1171,7 @@ impl Renderer {
     /// in nanoseconds since engine start; it timestamps the published deck states.
     pub fn process(&mut self, out: &mut [f32], heard_at_ns: u64) {
         self.apply_commands();
+        self.sync();
         out.fill(0.0);
         let out = &mut out.as_chunks_mut::<2>().0;
         let frames = out.len().min(self.phones.len());
@@ -1041,11 +1192,21 @@ impl Renderer {
         // The limiter holds audio back a little, so everything is heard that much later.
         let ahead = (frames + self.mixer.latency_frames()) as u64;
         let block_ns = ahead * 1_000_000_000 / u64::from(self.sample_rate.max(1));
-        for ((deck, state), lock) in self.decks.iter().zip(&self.shared.decks).zip(&self.locks) {
+        let led = (0..MAX_DECKS).any(|deck| self.follows(deck));
+        for (n, ((deck, state), lock)) in self
+            .decks
+            .iter()
+            .zip(&self.shared.decks)
+            .zip(&self.locks)
+            .enumerate()
+        {
             // Positions are published as of the end of this block.
             state.publish(&DeckSnapshot {
                 key_lock: lock.locked(),
                 key_shift: lock.semitones(),
+                sync: self.follows.get(n).is_some_and(|f| f.on),
+                following: self.follows(n),
+                leading: led && self.leader == Some(n),
                 ..deck.snapshot(heard_at_ns + block_ns, self.sample_rate)
             });
         }

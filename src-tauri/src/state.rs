@@ -189,6 +189,10 @@ impl Performance {
                 send(EngineCommand::Play { deck })?;
             }
         }
+        // Once everything plays, so that a deck finds the one it follows.
+        for (deck, was) in self.decks.iter().enumerate().filter(|(_, was)| was.sync) {
+            send(EngineCommand::Sync { deck, on: was.sync })?;
+        }
         // The first states the UI sees should already show the tracks back in place.
         std::thread::sleep(SETTLE);
         Ok(())

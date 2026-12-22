@@ -41,6 +41,9 @@ fn render_and_commands_never_allocate() {
     let (mut renderer, mut link) = create(RATE);
     let a = sine_track(5);
     let b = sine_track(5);
+    let beats: Vec<f64> = (0..10).map(|n| f64::from(n) * 0.5).collect();
+    a.set_beats(&beats);
+    b.set_beats(&beats);
     let mut out = vec![0.0f32; BLOCK * 2];
 
     link.commands
@@ -90,6 +93,8 @@ fn render_and_commands_never_allocate() {
         },
         EngineCommand::Cue { deck: 0 },
         EngineCommand::CueEnd { deck: 0 },
+        EngineCommand::Sync { deck: 0, on: true },
+        EngineCommand::Sync { deck: 1, on: true },
         EngineCommand::SetLoop {
             deck: 0,
             start: 9_000.0,

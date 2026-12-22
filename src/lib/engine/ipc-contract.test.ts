@@ -121,11 +121,13 @@ describe('IPC contract', () => {
       expect(keysOf(deck)).toEqual([
         'cue',
         'engineTimeNs',
+        'following',
         'framesReady',
         'framesTotal',
         'keyLock',
         'keyShift',
         'lapped',
+        'leading',
         'loading',
         'loopEnd',
         'loopStart',
@@ -136,6 +138,7 @@ describe('IPC contract', () => {
         'previewing',
         'rate',
         'sampleRate',
+        'sync',
         'trackId',
       ]);
     }

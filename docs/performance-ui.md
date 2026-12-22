@@ -106,7 +106,7 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `G`      | **Fader mode** toggle: rest open (hold cut to silence) / rest closed (hold to open).                                           |
 | `Space`  | Play / pause.                                                                                                                  |
 | `A`      | Cue (CDJ behaviour: paused sets cue, held previews, playing returns to cue).                                                   |
-| `S`      | Sync.                                                                                                                          |
+| `S`      | Sync on/off: follow the tempo and beat of the leading deck.                                                                    |
 | `Z`, `X` | Crossfader glides toward A / toward B while held.                                                                              |
 | `C`      | Crossfader to centre.                                                                                                          |
 | `V`      | Spinback. `B`: brake.                                                                                                          |

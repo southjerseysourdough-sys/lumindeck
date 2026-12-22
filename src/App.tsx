@@ -18,6 +18,7 @@ import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
+import { startPitchFollow } from '@/stores/pitch';
 
 function isAudioPath(path: string): boolean {
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
@@ -39,6 +40,7 @@ export function App() {
   useEffect(() => startBendSync(), []);
   useEffect(() => startWaveformSync(), []);
   useEffect(() => startCueSync(), []);
+  useEffect(() => startPitchFollow(), []);
 
   useEffect(() => {
     let cancelled = false;

@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   show on both waveforms. R goes back into the last loop or leaves it.
 - Loop roll (T): loops while held, then carries on where the track would have been.
 - Beat jump by the loop length (left and right arrow) without losing the beat.
+- Sync (S): a deck follows the tempo and beat of the one that leads, also through pitch moves, and
+  starts right on the beat. The deck that was playing first leads; when it stops, the other takes over
+  at the tempo it has. A nudge or a scratch keeps the offset it left. Moving the pitch fader of a
+  synced deck ends sync.
 
 ### Fixed
 

@@ -633,8 +633,18 @@ change of course (resizing, leaving, rolls, beat jumps) cross-fades from the old
 - Not saved with the track yet: saved loops from the brief are still to do.
 - A roll replaces the last loop, so R afterwards goes to the roll.
 
-Next: sync with a leader deck and quantised hot cues, then saved loops, brake, spinback and reverse, CDJ
-mode and the scratch settings.
+**Sync built (2026-12-22).** The engine does it (`sync.rs`), so it does not depend on the page keeping up.
+Beat grids reach the audio thread the way decoded audio does: set once in the `TrackBuffer`, read without
+a lock. A follower takes its speed from the leader and both grids; phase errors under 10 ms are steered
+out with less than 1 % of speed, larger ones are fixed with a cross-faded jump.
+
+- Leading is automatic: a playing deck keeps the lead until it stops. There is no button to force it.
+- Double and half tempo count as the same tempo.
+- Beats are matched, bars are not: a deck can start on beat 3 of the leader's bar.
+- With key lock on, the first 30 ms after an aligning jump play without it, as after any jump.
+
+Next: quantised hot cues and saved loops, then brake, spinback and reverse, CDJ mode and the scratch
+settings.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

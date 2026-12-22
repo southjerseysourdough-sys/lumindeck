@@ -28,11 +28,13 @@
       {
         "cue": 2400.0,
         "engineTimeNs": 1000000,
+        "following": false,
         "framesReady": 96000,
         "framesTotal": 480000,
         "keyLock": false,
         "keyShift": 0,
         "lapped": false,
+        "leading": true,
         "loading": true,
         "loopEnd": 48000.0,
         "loopStart": 24000.0,
@@ -43,6 +45,7 @@
         "previewing": false,
         "rate": 1.0,
         "sampleRate": 48000,
+        "sync": true,
         "trackId": 3
       }
     ],

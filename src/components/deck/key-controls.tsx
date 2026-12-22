@@ -2,6 +2,7 @@ import { useEngineControl } from '@/hooks/use-engine-control';
 import { engine } from '@/lib/engine/client';
 import { formatSemitones, MAX_KEY_SHIFT } from '@/lib/performance/key';
 import { useEngineStore } from '@/stores/engine';
+import { SyncButton } from './sync-button';
 
 interface KeyControlsProps {
   deck: number;
@@ -25,7 +26,8 @@ function LiveKeyControls({
   );
 
   return (
-    <div className="gear-key-row" role="group" aria-label={`Deck ${letter} key`}>
+    <div className="gear-key-row" role="group" aria-label={`Deck ${letter} sync and key`}>
+      <SyncButton deck={deck} letter={letter} />
       <button
         type="button"
         className="gear-key-lock"

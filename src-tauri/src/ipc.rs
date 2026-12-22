@@ -154,6 +154,9 @@ mod tests {
             loop_end: 48_000.0,
             looping: true,
             lapped: false,
+            sync: true,
+            following: false,
+            leading: true,
         };
         let stats = EngineStats {
             callbacks: 10,
