@@ -2,7 +2,10 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { predictPosition } from '@/lib/engine/clock';
 import { formatTime } from '@/lib/format';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
+import { BINS_PER_SECOND } from '@/lib/waveform/bins';
+import { bandColors, drawColumns, type BandColors } from '@/lib/waveform/draw';
 import { deckSnapshot, engineClock } from '@/stores/engine';
+import { deckWaveform } from '@/stores/waveforms';
 
 interface PositionBarProps {
   deck: number;
@@ -17,24 +20,25 @@ function cssVar(name: string): string {
 }
 
 /**
- * Track position: played part, decoded part and a glowing playhead, drawn every frame from the
- * interpolated engine position. Click or drag to seek; arrow keys step five seconds.
- * The full waveform replaces the plain bar in phase 3.
+ * The whole track as a waveform, with the played part dimmed and a glowing playhead, drawn every
+ * frame from the interpolated engine position. It fills in while the track decodes. Click or drag
+ * to seek; arrow keys step five seconds.
  */
 export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragFraction = useRef<number | null>(null);
   const lastAria = useRef({ second: -1, duration: -1 });
-  const colors = useRef({ track: '', decoded: '', played: '', head: '', glow: '' });
+  const colors = useRef({ line: '', head: '', glow: '' });
+  const bands = useRef<BandColors>(['', '', '']);
+  const picture = useRef<{ key: string; canvas: OffscreenCanvas } | null>(null);
 
   useEffect(() => {
     colors.current = {
-      track: cssVar('--surface-2'),
-      decoded: cssVar('--surface-3'),
-      played: cssVar(deck === 1 ? '--deck-b-deep' : '--lumen-deep'),
+      line: cssVar('--surface-3'),
       head: cssVar(deck === 1 ? '--deck-b' : '--lumen-bright'),
       glow: cssVar(deck === 1 ? '--deck-b' : '--lumen'),
     };
+    bands.current = bandColors(deck);
   }, [deck]);
 
   useAnimationFrame((nowMs) => {
@@ -73,19 +77,35 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
     }
 
     const playedFraction = dragFraction.current ?? (total > 0 ? position / total : 0);
-    const decodedFraction = total > 0 && snap ? snap.framesReady / total : 0;
 
     const c = colors.current;
-    const barHeight = Math.round(height * 0.36);
-    const barY = Math.round((height - barHeight) / 2);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = c.track;
-    ctx.fillRect(0, barY, width, barHeight);
+    ctx.fillStyle = c.line;
+    ctx.fillRect(0, Math.round(height / 2), width, Math.max(1, Math.round(dpr)));
     if (total > 0) {
-      ctx.fillStyle = c.decoded;
-      ctx.fillRect(0, barY, width * Math.min(decodedFraction, 1), barHeight);
-      ctx.fillStyle = c.played;
-      ctx.fillRect(0, barY, width * playedFraction, barHeight);
+      const waveform = deckWaveform(deck);
+      if (waveform && waveform.trackId === snap?.trackId) {
+        const { bins, trackId } = waveform;
+        const binsPerPixel = ((total / sampleRate) * BINS_PER_SECOND) / width;
+        const key = [trackId, bins.count, width, height, binsPerPixel].join(' ');
+        if (picture.current?.key !== key) {
+          const drawing = new OffscreenCanvas(width, height);
+          const pen = drawing.getContext('2d');
+          if (pen)
+            drawColumns(pen, bins, { width, height, firstBin: 0, binsPerPixel }, bands.current);
+          picture.current = { key, canvas: drawing };
+        }
+        const played = Math.round(width * playedFraction);
+        const strip = (from: number, to: number, opacity: number) => {
+          if (to <= from || !picture.current) return;
+          ctx.globalAlpha = opacity;
+          const size = to - from;
+          ctx.drawImage(picture.current.canvas, from, 0, size, height, from, 0, size, height);
+          ctx.globalAlpha = 1;
+        };
+        strip(0, played, 0.35);
+        strip(played, width, 1);
+      }
 
       const x = Math.round(width * playedFraction);
       ctx.save();

@@ -10,11 +10,13 @@ import { OutputAlert } from '@/components/shell/output-alert';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
 import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
+import { WaveformBand } from '@/components/waveform/waveform-band';
 import { usePerformanceKeys } from '@/hooks/use-performance-keys';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
+import { startWaveformSync } from '@/stores/waveforms';
 
 function isAudioPath(path: string): boolean {
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
@@ -34,6 +36,7 @@ export function App() {
 
   useEffect(() => startCrossfaderSync(), []);
   useEffect(() => startBendSync(), []);
+  useEffect(() => startWaveformSync(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,13 +101,14 @@ export function App() {
         />
         <main
           className={cn(
-            'flex flex-1 flex-col gap-4 overflow-auto p-4 transition-colors duration-180',
+            'flex flex-1 flex-col gap-4 overflow-auto p-4 transition-colors duration-180 [@media(max-height:760px)]:gap-2 [@media(max-height:760px)]:py-2',
             dropping && 'bg-surface-1',
           )}
         >
           <OutputAlert onOpenSettings={openSettings} />
+          {deckCount > 0 && <WaveformBand deckCount={deckCount} />}
           {deckCount > 0 && (
-            <div className="grid grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
+            <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
               <DeckPanel deck={0} />
               <MixerPanel />
               {deckCount > 1 && <DeckPanel deck={1} />}

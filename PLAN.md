@@ -535,6 +535,20 @@ toggle), loudness. Accuracy gate against fixtures: BPM within ±0.1 on click tra
 synthesized chord fixtures. SQLite analysis cache. Overview waveform and zoomable scrolling
 waveform with grid markers, rendered from interpolated position.
 
+**Waveform slice built (2026-12-22).** `crates/analysis` turns audio into one bin per 5 ms with the
+peak of the lows, mids and highs. It splits with the EQ's own crossovers (`BandSplit` in
+`crates/dsp`), so a kill removes what its colour shows. `src-tauri/src/analysis.rs` runs it on a
+thread per track, following the decoder, and the page fetches the bins as raw bytes until the track
+is complete. No new dependency.
+
+- Canvas 2D is enough. The scrolling view draws the track once in 512 px tiles and then only moves
+  them. In the development build it held 100 fps, worst frame 10.3 ms, at 2560 px wide with both
+  pitch faders sweeping, which redraws every tile. WebGL2 stays out.
+- A five minute track decodes in 0.27 s and its waveform is complete after 0.45 s (release build,
+  96 kHz output).
+- The width of the view is time as heard: the pitch fader stretches it.
+- Next: BPM and beat grid (grid lines appear only then), key, loudness, then the SQLite cache.
+
 ### Phase 4: Performance (`phase-4-performance`, v0.4.0)
 
 Jog wheel with vinyl and CDJ modes. Scratch engine: the platter drives a target velocity; the

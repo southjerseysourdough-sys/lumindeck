@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { engine } from '@/lib/engine/client';
+import type { LoadedTrack } from '@/lib/engine/types';
+import { useTracksStore } from '@/stores/tracks';
+import { deckWaveform, startWaveformSync } from './waveforms';
+
+vi.mock('@/lib/engine/client', () => ({ engine: { waveform: vi.fn() }, errorMessage: String }));
+
+const put = (trackId: number | null) => {
+  const track = trackId === null ? null : ({ deck: 0, trackId } as LoadedTrack);
+  useTracksStore.setState({ decks: { 0: { track, pending: false } } });
+};
+const reply = (...bytes: number[]) => Promise.resolve(Uint8Array.from(bytes).buffer);
+
+let stop: () => void;
+beforeEach(() => {
+  vi.useFakeTimers();
+  stop = startWaveformSync();
+});
+afterEach(() => {
+  stop();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  useTracksStore.setState({ decks: {} });
+});
+
+it('asks for the rest until the track is done, then stops asking', async () => {
+  vi.mocked(engine.waveform)
+    .mockReturnValueOnce(reply(0, 1, 2, 3, 4, 5, 6))
+    .mockReturnValueOnce(reply(1, 7, 8, 9));
+  put(5);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(vi.mocked(engine.waveform).mock.calls).toEqual([
+    [0, 5, 0],
+    [0, 5, 2],
+  ]);
+  expect(deckWaveform(0)).toMatchObject({ trackId: 5, bins: { count: 3, complete: true } });
+});
+
+it('a new track replaces the old waveform at once and a late reply does not touch it', async () => {
+  let answerLate: (value: ArrayBuffer) => void = () => undefined;
+  vi.mocked(engine.waveform)
+    .mockReturnValueOnce(new Promise((resolve) => (answerLate = resolve)))
+    .mockReturnValue(reply(1, 9, 9, 9));
+  put(5);
+  put(6);
+  answerLate(Uint8Array.of(1, 1, 1, 1, 1, 1, 1).buffer);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(deckWaveform(0)).toMatchObject({ trackId: 6, bins: { count: 1 } });
+  put(null);
+  expect(deckWaveform(0)).toBeUndefined();
+});

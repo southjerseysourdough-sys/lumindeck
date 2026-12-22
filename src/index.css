@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/gear.css' layer(components);
+@import './styles/waveform.css' layer(components);
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,6 +20,13 @@
   --lumen-deep: #ff8a3d;
   --deck-b: #5cc8ff;
   --deck-b-deep: #2792c9;
+  /* Waveform bands: one hue per deck, brighter towards the highs. */
+  --wave-a-low: #94480f;
+  --wave-a-mid: #ffab3d;
+  --wave-a-high: #fff3dc;
+  --wave-b-low: #17608c;
+  --wave-b-mid: #4fbdf7;
+  --wave-b-high: #e8f7ff;
   --ok: #6fdc8c;
   --warn: #ffcc4d;
   --danger: #ff6464;

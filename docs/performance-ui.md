@@ -75,13 +75,14 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 
 ### Other mouse actions
 
-| Action                            | Result                                                      |
-| --------------------------------- | ----------------------------------------------------------- |
-| Wheel over a deck                 | Nudge (4 percent) while scrolling; 20 ms steps when paused. |
-| Drag a knob vertically            | Adjust. Shift+drag for fine. Double-click resets.           |
-| Wheel over a knob or fader        | Step adjust.                                                |
-| Drag a fader, crossfader or pitch | Adjust (Radix Slider).                                      |
-| Click overview waveform           | Seek (existing position bar behaviour).                     |
+| Action                             | Result                                                      |
+| ---------------------------------- | ----------------------------------------------------------- |
+| Wheel over a deck                  | Nudge (4 percent) while scrolling; 20 ms steps when paused. |
+| Drag a knob vertically             | Adjust. Shift+drag for fine. Double-click resets.           |
+| Wheel over a knob or fader         | Step adjust.                                                |
+| Drag a fader, crossfader or pitch  | Adjust (Radix Slider).                                      |
+| Click overview waveform            | Seek (existing position bar behaviour).                     |
+| Wheel over the scrolling waveforms | Zoom both decks, 2 to 32 seconds across.                    |
 
 CDJ mode (phase 4, per deck): the platter face nudges instead of grabbing, for mixers who never
 scratch.

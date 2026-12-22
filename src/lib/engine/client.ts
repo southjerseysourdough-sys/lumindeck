@@ -16,6 +16,9 @@ export const engine = {
   setOutput: (config: OutputConfig) => invoke<OutputChange>('set_output', { config }),
   loadTrack: (deck: number, path: string) => invoke<LoadedTrack>('load_track_cmd', { deck, path }),
   unloadTrack: (deck: number) => invoke<null>('unload_track', { deck }),
+  /** Raw bytes; see `WaveformBins.append`. */
+  waveform: (deck: number, trackId: number, from: number) =>
+    invoke<ArrayBuffer>('waveform', { deck, trackId, from }),
   play: (deck: number) => invoke<null>('play', { deck }),
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),

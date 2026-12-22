@@ -1,0 +1,42 @@
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
+import { WaveformBand } from './waveform-band';
+
+beforeEach(() => {
+  useZoomStore.setState({ zoom: 2 });
+});
+afterEach(cleanup);
+
+it('shows a lane per deck and stops zooming at both ends', () => {
+  render(<WaveformBand deckCount={2} />);
+  expect(screen.getByRole('img', { name: /Deck A waveform/ })).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Deck B waveform/ })).toBeTruthy();
+  const closer = screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' });
+  const wider = screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' });
+
+  fireEvent.click(closer);
+  fireEvent.click(closer);
+  expect(useZoomStore.getState().zoom).toBe(0);
+  expect(closer.disabled).toBe(true);
+  ZOOM_SECONDS.forEach(() => fireEvent.click(wider));
+  expect(useZoomStore.getState().zoom).toBe(ZOOM_SECONDS.length - 1);
+  expect(wider.disabled).toBe(true);
+});
+
+it('zooms with the wheel, adds up small turns and keeps the page still', () => {
+  render(<WaveformBand deckCount={2} />);
+  const band = screen.getByRole('region', { name: 'Waveforms' });
+  const turn = (deltaY: number) => {
+    const event = createEvent.wheel(band, { deltaY });
+    fireEvent(band, event);
+    return event.defaultPrevented;
+  };
+  expect(turn(100)).toBe(true);
+  expect(useZoomStore.getState().zoom).toBe(3);
+  turn(-40);
+  turn(-40);
+  expect(useZoomStore.getState().zoom).toBe(3);
+  turn(-40);
+  expect(useZoomStore.getState().zoom).toBe(2);
+});

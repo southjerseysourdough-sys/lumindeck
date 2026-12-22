@@ -22,7 +22,8 @@ The owner wants Lumindeck to look and feel like professional hardware, photo rea
 cartoonish, because it is meant for making real music.
 
 - **Layout:** a booth seen from above. Two top-down turntables either side of a two channel
-  mixer, with a strip reserved above the decks for the phase 3 scrolling waveforms.
+  mixer, with both scrolling waveforms in a band above them. The band takes the height that is
+  left, from 60 to 168 px.
 - **Turntable:** platter with strobe dots on the rim, slipmat, vinyl with track gaps, chrome
   tonearm with a soft shadow, start/stop and 33/45 buttons, long pitch fader with scale marks.
 - **Mixer:** gain, hi/mid/low EQ and filter knobs, segmented LED meters, long channel faders,

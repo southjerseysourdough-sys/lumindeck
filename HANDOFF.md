@@ -6,19 +6,17 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 2 is feature complete on `phase-2-mixer`. It is not merged or tagged: the device
-gate passed; a green CI run and the owner's listening checks are open. Windows is the sole target.
+**Phase:** Phase 2 is feature complete on `phase-2-mixer` (pushed), waiting for a green CI run and
+the owner's listening checks before the merge and tag. Phase 3 has started on `phase-3-analysis`,
+which branches from it and is local only. Windows is the sole target.
 
-**Built this session (all checks green locally, not yet pushed)**
+**Built this session**
 
-- Real-gear look on both decks and the mixer, isolator EQ with kills, filter and limiter.
-- Exclusive output with device and buffer settings (PLAN.md 2.4).
-- Pitch bend, pitch step and channel fader keys, wheel nudge.
-- Key lock and key shift: `crates/stretch` wraps the vendored Signalsmith Stretch (MIT, C++).
-- Headphone cue: split mono or outputs 3/4, with mix and level.
-- Format check for every supported format, and exact trimming of AAC padding (`mp4.rs`).
+- Phase 2: real-gear look, EQ with kills, filter, limiter, exclusive output, bend, key lock and
+  shift, headphone cue, a check of every audio format.
+- Phase 3, first slice: `crates/analysis`, coloured overview and scrolling waveforms with zoom.
 
-Details are in PLAN.md under phase 2, one "slice built" block each.
+Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -72,10 +70,10 @@ provides an inert stub for every Vitest run.
    headphones through a splitter cable or a four-output interface. Tunables: `LOW_MID_HZ` and
    `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
-2. **Next session starts here:** push with the owner's OK and get CI green. The run on `a0f1f3e` failed on
-   one extra AAC frame, fixed since; its deadline test and Tauri build steps have not run yet. The
-   device gate and the latency measurement are done (PLAN.md). Then ask to merge and tag v0.2.0.
-3. After that, phase 3: waveforms and analysis.
+2. Phase 2: check CI on `c3021e3` (run 51136664316). When green, ask to merge and tag v0.2.0. A fix
+   goes on `phase-2-mixer` first and is then merged into `phase-3-analysis`.
+3. **Next session starts here:** phase 3, BPM and beat grid. Try `stratum-dsp` against the click
+   fixtures (within 0.1 BPM) before writing our own. Then key, loudness and the SQLite cache.
 
 ## Session log
 
@@ -96,3 +94,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |
 | 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |
 | 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |
+| 2026-12-22 | Claude Code | Started phase 3: waveform analysis, coloured overview and scrolling waveforms.             |

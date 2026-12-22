@@ -1,0 +1,60 @@
+/* Scrolling waveforms above the decks. They take the height the decks and mixer leave free. */
+.wave-band {
+  display: flex;
+  min-height: 60px;
+  max-height: 168px;
+  flex: 1 1 60px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0a0908;
+}
+
+.wave-lanes {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.wave-lanes > canvas + canvas {
+  border-top: 1px solid var(--line);
+}
+
+.wave-playhead {
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 6px #000;
+  pointer-events: none;
+}
+
+.wave-zoom {
+  display: flex;
+  width: 36px;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+
+.wave-zoom button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--fg-muted);
+}
+
+.wave-zoom button:hover:enabled {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.wave-zoom button:disabled {
+  opacity: 0.35;
+}
+
+.wave-zoom svg {
+  width: 15px;
+  height: 15px;
+}
