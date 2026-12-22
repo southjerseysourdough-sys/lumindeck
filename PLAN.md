@@ -230,6 +230,8 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 
 **Added in phase 1:** tauri, tauri-build, tauri-plugin-dialog, cpal, symphonia, rubato, rtrb,
 assert_no_alloc (dev and `alloc-guard` feature only), thiserror, serde, serde_json, hound.
+**Added in phase 2:** biquad (EQ crossover coefficients; brings in num-traits and libm, both MIT or
+Apache-2.0).
 **Deferred** because phase 1 did not need them: tauri-plugin-log, tracing, atomic_float, anyhow,
 crossbeam-channel. Each is added in the phase that first uses it.
 
@@ -359,8 +361,8 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
 
 - Type sharing uses a checked JSON contract instead of tauri-specta (2.3). App name source is
   `productName`, not a `consts.rs` constant.
-- `crates/dsp` is not created yet; phase 1 has no DSP beyond gain ramps and interpolation, which
-  live in the engine. It arrives with the EQ in phase 2.
+- `crates/dsp` was not created in phase 1, which had no DSP beyond gain ramps and interpolation.
+  It arrived with the EQ in phase 2.
 - The release-only headless dropout test (`crates/engine/tests/deadline.rs`) renders 10 minutes of
   two playing decks in 256-frame blocks: average 3.3 µs per block against a 5.33 ms deadline,
   worst 40.5 µs, 0 missed (dev machine). The debug benchmark missed deadlines on the macOS runner.
@@ -401,9 +403,9 @@ free of snapping so a fast move across the fader stays continuous. The engine ap
 curve and gain ramps.
 
 **First slice built.** Two deck panels feed a mixer with independent trim and channel level,
-left/right/Thru assignment, both crossfader curves, master level and peak meters. The output
-still has the phase 1 clamp. The limiter, EQ, filter, pitch and tempo, format verification,
-headphone cue and WASAPI exclusive routing are subsequent phase 2 work.
+left/right/Thru assignment, both crossfader curves, master level and peak meters. The
+limiter, EQ, filter, pitch and tempo, format verification, headphone cue and WASAPI exclusive
+routing were left for later slices.
 
 **Performance slice built (2026-12-20).** Turntable layout with engine-driven platters, focus
 deck, live keys (play, focus swap, cuts, fader mode, glide, centre, release) and the
@@ -414,10 +416,8 @@ platter accepts grab-and-pull scratching through `scratch_grab`, `scratch_move` 
 exclusive (shared mode queues about 31 ms) and a listening pass on the follower bandwidth and
 mouse sensitivity.
 
-**Real-gear slice built (2026-12-22), waiting for the owner's review.** Deck A is a photo-real
-turntable and channel A a photo-real mixer strip; deck B and channel B keep the earlier look
-until the owner approves. `GEAR_DECKS` in `deck-panel.tsx` and `mixer-panel.tsx` turns the look on
-per deck.
+**Real-gear look (2026-12-22), approved by the owner and applied everywhere.** Both decks are
+photo-real turntables and the whole mixer is one hardware faceplate. The earlier flat look is gone.
 
 - Drawing: `src/lib/gear/paint.ts` paints each part once into a bitmap; the frame loop only
   places and turns bitmaps, and skips frames where nothing moved. Canvas 2D, no WebGL.
@@ -426,9 +426,27 @@ per deck.
 - New working controls: start/stop, 33/45, and a pitch fader with ±8, ±16 and ±50 percent ranges.
   Down is faster, as on hardware. The deck snapshot now carries `pitch`, and the engine accepts
   ratios up to 2.1 so 45 rpm at +50 percent fits.
-- EQ, filter and cue are left off the strip until the engine has them.
+- Cue is left off the strip until the engine has it.
 - Measured in the app on the dev machine: 100 fps with the turntable playing, 100 fps with it
   hidden, no overruns.
+
+**Tone slice built (2026-12-22).** `crates/dsp` holds the signal processing, free of I/O and tested
+on its own at 44.1, 48 and 96 kHz.
+
+- EQ: a three band isolator with fourth-order Linkwitz-Riley crossovers at 250 Hz and 2.5 kHz. Flat
+  within 0.01 dB at neutral. Knobs run from -26 to +6 dB with 0 dB upright, and the bottom stop is
+  fully off. Each band has a kill key.
+- Filter: one knob, low pass to the left and high pass to the right, 24 dB per octave. The centre is
+  bit-exact bypass. State variable filters, so fast sweeps stay stable.
+- Limiter: look-ahead (1.5 ms) on the master with a -0.5 dBFS ceiling, replacing the phase 1 clamp.
+  A lamp on the mixer shows when it works. Published positions include its delay.
+- EQ and filter come before the deck's own fade, so nothing rings on when a deck stops.
+- Keys: `H` `J` `K` kill low, mid, high; `N` `M` sweep the filter while held and stop at the centre on
+  the way back. Shift picks the other deck.
+- Release benchmark with two decks: 18.8 µs average per 5.33 ms block, 0 missed.
+
+Still open in phase 2: pitch bend and step keys, channel fader keys, key lock, cue bus, device and
+buffer settings, WASAPI exclusive, format verification.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

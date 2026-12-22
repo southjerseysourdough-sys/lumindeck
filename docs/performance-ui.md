@@ -119,15 +119,15 @@ but never click.
 
 ### Right hand: mixing posture (when it leaves the mouse)
 
-| Key           | Action                                        |
-| ------------- | --------------------------------------------- |
-| `5`–`8`       | Hot cues 5–8                                  |
-| `↑` / `↓`     | Channel fader up / down (Shift: other deck)   |
-| `[` / `]`     | Pitch bend down / up while held               |
-| `-` / `=`     | Pitch fader step down / up                    |
-| `H`, `J`, `K` | Low, mid, high kill (toggle)                  |
-| `N` / `M`     | Filter toward low pass / high pass while held |
-| `?`           | Shortcut overlay (shows live key state)       |
+| Key           | Action                                                                      |
+| ------------- | --------------------------------------------------------------------------- |
+| `5`–`8`       | Hot cues 5–8                                                                |
+| `↑` / `↓`     | Channel fader up / down (Shift: other deck)                                 |
+| `[` / `]`     | Pitch bend down / up while held                                             |
+| `-` / `=`     | Pitch fader step down / up                                                  |
+| `H`, `J`, `K` | Low, mid, high kill (toggle)                                                |
+| `N` / `M`     | Filter toward low pass / high pass while held; stops at off on the way back |
+| `?`           | Shortcut overlay (shows live key state)                                     |
 
 Full remapping, saved profiles and MIDI learn come in phase 7. Until then this map is fixed and
 the overlay is the reference.

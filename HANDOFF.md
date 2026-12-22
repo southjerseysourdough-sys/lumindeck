@@ -6,18 +6,18 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 2 continues on `phase-2-mixer`. The first real-gear slice is built and waits for
-the owner's review. Windows is the sole target.
+**Phase:** Phase 2 continues on `phase-2-mixer`. The owner approved the real-gear look and it now
+covers both decks and the mixer. Windows is the sole target.
 
 **Built this session (all checks green, not yet pushed)**
 
-- Photo-real turntable on deck A and mixer strip on channel A. Deck B and channel B keep the old
-  look for comparison. Details are in PLAN.md under phase 2, "Real-gear slice built".
-- Pitch fader, range key and 33/45 switch, driving the engine. Shared send logic is in
-  `src/hooks/use-engine-control.ts`.
-- Checked in the real app with a fixture: play, pitch by key and drag, 45 rpm, hold, pull back,
-  release, frame rate.
-- Owner's design resource list reviewed; results are in PLAN.md section 3.2.
+- Hardware look everywhere; the flat platter, mixer strips and knob are removed.
+- `crates/dsp`: isolator EQ with kills, sweep filter and look-ahead limiter, wired into the engine
+  and the mixer. Details are in PLAN.md under phase 2, "Tone slice built".
+- Keys H, J, K, N and M. Kills and filters live in `src/stores/tone.ts` because both the keyboard
+  and the mouse move them.
+- Pitch fader, range key and 33/45 switch. Owner's design resource list reviewed (PLAN.md 3.2).
+- Checked in the real app: kills, filter sweeps, EQ drag and reset, 100 fps with both decks playing.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -57,15 +57,13 @@ provides an inert stub for every Vitest run.
 
 ## Next steps
 
-1. **Next session starts here:** the owner's review of the turntable and strip. Once approved, add
-   deck 1 to both `GEAR_DECKS` lists, restyle the master section and crossfader, and remove the
-   old `Platter`, `mixer-*` strip styles and flat knob.
-2. Owner: load two fixtures, scratch by hand and report how it feels (sensitivity, smoothness,
-   release, backspin). Tune `HAND_HZ`, `MOTOR_TAU_S` and `DEFAULT_DEGREES_PER_100_COUNTS`.
-3. WASAPI exclusive mode, then measure mouse-to-audio latency to close the scratch spike.
-4. Phase 2 remaining: pitch bend and step keys, EQ with kills, filter, master
-   limiter, cue bus, remaining keys (cue, loops, hot cues). Run the phase 2 device gate before
-   asking to merge or tag.
+1. Owner: load two tracks and use the EQ, kills, filter and scratching by hand. Report anything that
+   feels off. Tunables: `LOW_MID_HZ` and `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`,
+   `MOTOR_TAU_S` and `DEFAULT_DEGREES_PER_100_COUNTS`.
+2. **Next session starts here:** WASAPI exclusive mode with device and buffer settings, then measure
+   mouse-to-audio latency to close the scratch spike.
+3. Phase 2 remaining: pitch bend and step keys, channel fader keys, key lock, cue bus, format
+   verification. Run the phase 2 device gate before asking to merge or tag.
 
 ## Session log
 
@@ -84,3 +82,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-20 | Claude Code | Committed and pushed the Codex mixer slice; planned the performance UI.                    |
 | 2026-12-20 | Claude Code | Built turntable layout, live keys, turntable physics and grab-and-pull scratching.         |
 | 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |
+| 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |

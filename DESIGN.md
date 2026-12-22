@@ -99,14 +99,15 @@ Labels are uppercase with `tracking-wider` only at 11 to 12 px.
 - Standard controls come from shadcn/ui (Radix), themed only through the tokens above.
 - Transport buttons: 56 px round, `--surface-2` at rest; when active (playing), filled
   `--lumen` with dark text and the glow.
-- Mixer knobs: matte `--surface-2` caps with a thin rim, a high-contrast position mark, and a
-  value below the label. Centered controls such as EQ and filter get a neutral mark. Keep the
-  dial visible at arm's length and its hit area at least 36 px. Use amber or blue to show deck
-  identity and keep labels readable without color.
+- Knobs: brushed metal caps with a printed scale. A centred knob (trim, EQ, filter) stands upright
+  at neutral and has a detent. Its printed name gives way to the value while it is in use; an
+  engaged filter keeps showing its cutoff. Hit area at least 36 px.
+- Kill keys sit beside their EQ knob, carry the shortcut letter and light red while the band is
+  killed.
 - Crossfader: a shallow inset track, wide raised grip and visible center mark. Label the left
   and right stops A and B and color them with the deck accents. Keep the rail legible in a
   dim room and the entire strip easy to grab. Use the same grip and rail in Blend and Cut modes.
-- The two phase 2 decks sit above the mixer. The master section separates the channel strips.
+- The decks sit either side of the mixer. The master column separates the channel strips.
   Use a short-height layout to keep the crossfader in reach on smaller Windows displays.
 - Jog platter: a matte face with a position mark and a distinct rim. Use the marker to give
   immediate feedback while grabbing or nudging. Show the Vinyl/CDJ mode next to the platter.

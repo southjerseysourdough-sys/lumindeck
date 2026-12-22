@@ -7,8 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Photo-real turntable on deck A and mixer strip on channel A, for the owner's review before the
-  look is applied everywhere.
+- Three band EQ on each channel with a kill key per band. A killed band is silent, not just quieter.
+- One-knob filter per channel: low pass to the left, high pass to the right, off in the centre.
+- Master limiter with a -0.5 dBFS ceiling and a lamp that shows when it is working.
+- Keys: H, J and K kill low, mid and high; N and M sweep the filter while held. Shift acts on the
+  other deck.
+- Photo-real look for both turntables and the whole mixer, with all three level meters side by side
+  in the master column.
 - Pitch fader with ±8, ±16 and ±50 percent ranges, and a 33/45 speed switch.
 - Tonearm that tracks progress through the track, and a platter rim that turns with the motor.
 - Two independently playable decks and a working mixer on Windows. Both deck panels accept
