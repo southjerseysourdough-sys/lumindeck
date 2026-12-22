@@ -28,6 +28,24 @@ const STEPS: &[&str] = &[
     ) STRICT, WITHOUT ROWID;",
     // 3: a hot cue can be a loop, which has an end.
     "ALTER TABLE hot_cues ADD COLUMN end_seconds REAL;",
+    // 4: the DJ's folders and the tracks in them. The index spares the track list from reading past
+    // the waveforms to get at the tempo and key.
+    "CREATE TABLE folders (path TEXT PRIMARY KEY NOT NULL) STRICT, WITHOUT ROWID;
+    CREATE TABLE tracks (
+        id          INTEGER PRIMARY KEY,
+        path        TEXT NOT NULL UNIQUE,
+        size        INTEGER NOT NULL,
+        modified_ns INTEGER NOT NULL,
+        title       TEXT NOT NULL,
+        artist      TEXT,
+        album       TEXT,
+        genre       TEXT,
+        seconds     REAL,
+        added       INTEGER NOT NULL,
+        missing     INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE INDEX analysis_facts
+        ON analysis (path, size, modified_ns, version, bpm, key_tonic, key_minor);",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

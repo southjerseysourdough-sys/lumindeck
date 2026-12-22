@@ -1,6 +1,6 @@
 //! App-wide state owned by Tauri.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::thread::JoinHandle;
@@ -12,12 +12,12 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
-use lumindeck_library::{HOT_CUES, HotCue, Library};
+use lumindeck_library::{HOT_CUES, HotCue, Library, LocalFolder, Scan};
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
 use crate::commands::VISIBLE_DECKS;
-use crate::ipc::{EngineEvent, LoadedTrackDto, OutputState};
+use crate::ipc::{EngineEvent, FolderDto, LibraryDto, LoadedTrackDto, OutputState, ScanDto};
 use crate::settings::Settings;
 
 /// Publisher tick: about 60 Hz. The UI interpolates between ticks.
@@ -152,7 +152,15 @@ impl Performance {
                 track.buffer.cancel();
                 let reloaded = load_track(&track.info.path, rate)
                     .map_err(|e| e.to_string())
-                    .and_then(|loaded| DeckTrack::new(loaded.buffer, loaded.info, library));
+                    .and_then(|loaded| {
+                        // The names come from the tags, which the engine does not read.
+                        let info = TrackInfo {
+                            title: track.info.title.clone(),
+                            artist: track.info.artist.clone(),
+                            ..loaded.info
+                        };
+                        DeckTrack::new(loaded.buffer, info, library)
+                    });
                 match reloaded {
                     Ok(reloaded) => *track = reloaded,
                     Err(_) => {
@@ -209,6 +217,8 @@ pub struct AppState {
     output: Mutex<Output>,
     tracks: Mutex<Decks>,
     publisher: Mutex<Option<Publisher>>,
+    /// Held while the folders are looked through.
+    scanning: Mutex<()>,
     /// Start and brake time of the motors, once the page has set them.
     motor: Mutex<Option<(f64, f64)>>,
     /// Set once at startup; the reason if it could not be opened.
@@ -230,6 +240,43 @@ impl AppState {
 
     fn library(&self) -> Option<&Arc<Library>> {
         self.library.get()?.as_ref().ok()
+    }
+
+    pub fn open_library_or_why(&self) -> Result<&Arc<Library>, String> {
+        self.library().ok_or_else(|| {
+            self.library_error()
+                .unwrap_or_else(|| "The library is not open".into())
+        })
+    }
+
+    pub fn library_contents(&self) -> Result<LibraryDto, String> {
+        let library = self.open_library_or_why()?;
+        let folders = library.folders().map_err(|e| e.to_string())?;
+        let tracks = library.tracks().map_err(|e| e.to_string())?;
+        let folder = |path: String| FolderDto {
+            found: Path::new(&path).is_dir(),
+            path,
+        };
+        Ok(LibraryDto {
+            folders: folders.into_iter().map(folder).collect(),
+            tracks: tracks.into_iter().map(Into::into).collect(),
+        })
+    }
+
+    /// Looks through all folders, one scan at a time. `report` hears about one folder after another.
+    pub fn scan_library(&self, mut report: impl FnMut(usize, usize)) -> Result<ScanDto, String> {
+        let library = self.open_library_or_why()?;
+        let _one_at_a_time = self.scanning.lock().map_err(|_| POISONED)?;
+        let mut all = Scan::default();
+        for folder in library.folders().map_err(|e| e.to_string())? {
+            let scan = library
+                .scan(&LocalFolder(folder.into()), &mut report)
+                .map_err(|e| e.to_string())?;
+            all.read += scan.read;
+            all.gone += scan.gone;
+            all.unread += scan.unread;
+        }
+        Ok(all.into())
     }
 
     pub fn library_error(&self) -> Option<String> {
@@ -436,8 +483,7 @@ impl AppState {
         cue: Option<HotCue>,
     ) -> Result<(), String> {
         let path = self.with_track(deck, track_id, |track| track.info.path.clone())?;
-        self.library()
-            .ok_or("The library is not open")?
+        self.open_library_or_why()?
             .set_hot_cue(&path, slot, cue)
             .map_err(|e| e.to_string())
     }

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rusqlite::params;
 
-use crate::{Library, LibraryError};
+use crate::{Library, LibraryError, key};
 
 /// Hot cues per track.
 pub const HOT_CUES: usize = 8;
@@ -64,8 +64,4 @@ impl Library {
         };
         Ok(())
     }
-}
-
-fn key(path: &Path) -> Result<&str, LibraryError> {
-    path.to_str().ok_or_else(|| LibraryError::Name(path.into()))
 }

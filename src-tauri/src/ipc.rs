@@ -1,11 +1,11 @@
 //! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
 //! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
 
-use lumindeck_analysis::Facts;
+use lumindeck_analysis::{Facts, Key};
 use lumindeck_engine::{
     DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
 };
-use lumindeck_library::HotCue;
+use lumindeck_library::{HotCue, Scan, Track};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
@@ -74,12 +74,18 @@ pub struct TempoDto {
     pub first_bar: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyDto {
     /// 0 is C, 11 is B.
     pub tonic: u8,
     pub minor: bool,
+}
+
+impl From<Key> for KeyDto {
+    fn from(Key { tonic, minor }: Key) -> Self {
+        Self { tonic, minor }
+    }
 }
 
 impl From<&Facts> for TrackFactsDto {
@@ -90,12 +96,92 @@ impl From<&Facts> for TrackFactsDto {
                 beats: tempo.beats.clone(),
                 first_bar: tempo.first_bar,
             }),
-            key: facts.key.map(|key| KeyDto {
-                tonic: key.tonic,
-                minor: key.minor,
-            }),
+            key: facts.key.map(Into::into),
             loudness: facts.loudness,
         }
+    }
+}
+
+/// The DJ's folders and every track in them.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryDto {
+    pub folders: Vec<FolderDto>,
+    pub tracks: Vec<LibraryTrackDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderDto {
+    pub path: String,
+    /// `false` if it is not there now, as when its drive is unplugged.
+    pub found: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryTrackDto {
+    pub id: i64,
+    pub path: String,
+    pub title: String,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub genre: Option<String>,
+    pub seconds: Option<f64>,
+    /// Seconds since 1970.
+    pub added: i64,
+    /// Both are `null` until the track has been analysed.
+    pub bpm: Option<f64>,
+    pub key: Option<KeyDto>,
+}
+
+impl From<Track> for LibraryTrackDto {
+    fn from(track: Track) -> Self {
+        let Track {
+            id,
+            path,
+            tags,
+            added,
+            bpm,
+            key,
+        } = track;
+        Self {
+            id,
+            path,
+            title: tags.title,
+            artist: tags.artist,
+            album: tags.album,
+            genre: tags.genre,
+            seconds: tags.seconds,
+            added,
+            bpm,
+            key: key.map(Into::into),
+        }
+    }
+}
+
+/// How many of the new and changed tracks have been read.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanProgress {
+    pub done: usize,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanDto {
+    /// New or changed tracks.
+    pub read: usize,
+    /// Tracks that are not there any more.
+    pub gone: usize,
+    /// Places that could not be looked into.
+    pub unread: usize,
+}
+
+impl From<Scan> for ScanDto {
+    fn from(Scan { read, gone, unread }: Scan) -> Self {
+        Self { read, gone, unread }
     }
 }
 
@@ -213,6 +299,7 @@ mod tests {
         let info = TrackInfo {
             path: PathBuf::from("music/track.flac"),
             title: "track".into(),
+            artist: Some("artist".into()),
             source_sample_rate: 44_100,
             source_channels: 2,
             duration_seconds: Some(240.0),
@@ -242,6 +329,23 @@ mod tests {
                 library_error: None,
             },
             "trackFacts": facts,
+            "library": LibraryDto {
+                folders: vec![FolderDto { path: "C:/music".into(), found: true }],
+                tracks: vec![LibraryTrackDto {
+                    id: 1,
+                    path: "C:/music/track.flac".into(),
+                    title: "track".into(),
+                    artist: Some("artist".into()),
+                    album: Some("album".into()),
+                    genre: Some("House".into()),
+                    seconds: Some(240.5),
+                    added: 1_700_000_000,
+                    bpm: Some(124.0),
+                    key: Some(KeyDto { tonic: 9, minor: true }),
+                }],
+            },
+            "scanProgress": ScanProgress { done: 50, total: 120 },
+            "scan": ScanDto { read: 120, gone: 1, unread: 0 },
             "hotCue": HotCueDto { seconds: 1.5, end: Some(3.5) },
             "loadedTrack": track.clone(),
             "outputDevices": [OutputDevice {

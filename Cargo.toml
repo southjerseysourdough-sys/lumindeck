@@ -20,6 +20,8 @@ rtrb = "0.4.1"
 rustfft = "6.4.1"
 ebur128 = "0.1.11"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+lofty = "0.26.0"
+walkdir = "3.1.1"
 stratum-dsp = { version = "2.2.0", default-features = false }
 assert_no_alloc = "1.1.2"
 thiserror = "2.0.21"

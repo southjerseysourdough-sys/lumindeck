@@ -1,0 +1,219 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::path::{Path, PathBuf};
+
+use lofty::config::WriteOptions;
+use lofty::prelude::*;
+use lofty::tag::{Tag, TagType};
+use lumindeck_analysis::{Facts, Key, Tempo};
+use lumindeck_library::{Library, LibraryError, LocalFolder, Scan, Stamp, Tags, Track};
+
+struct Place(PathBuf);
+
+impl Place {
+    fn new(name: &str) -> Self {
+        let place =
+            std::env::temp_dir().join(format!("lumindeck-tracks-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&place);
+        std::fs::create_dir_all(place.join("music/sub")).unwrap();
+        Self(place)
+    }
+
+    fn library(&self) -> Library {
+        Library::open(&self.0.join("library.db")).unwrap()
+    }
+
+    fn music(&self) -> PathBuf {
+        self.0.join("music")
+    }
+
+    fn wav(&self, name: &str, seconds: u32) -> PathBuf {
+        let path = self.music().join(name);
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 8_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&path, spec).unwrap();
+        for _ in 0..seconds * 8_000 {
+            writer.write_sample(0i16).unwrap();
+        }
+        writer.finalize().unwrap();
+        path
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scan(library: &Library, folder: &Path) -> Scan {
+    library
+        .scan(&LocalFolder(folder.into()), |_, _| ())
+        .unwrap()
+}
+
+fn titles(library: &Library) -> Vec<String> {
+    let mut titles: Vec<_> = library
+        .tracks()
+        .unwrap()
+        .into_iter()
+        .map(|t| t.tags.title)
+        .collect();
+    titles.sort();
+    titles
+}
+
+fn tag(path: &Path, title: &str) {
+    let mut tag = Tag::new(TagType::Id3v2);
+    tag.set_title(title.into());
+    tag.set_artist("Nina".into());
+    tag.set_album("Night".into());
+    tag.set_genre("House".into());
+    tag.save_to_path(path, WriteOptions::default()).unwrap();
+}
+
+#[test]
+fn a_folder_is_read_with_its_tags_and_only_once() {
+    let place = Place::new("read");
+    let library = place.library();
+    let tagged = place.wav("tagged.wav", 2);
+    tag(&tagged, "Blue");
+    place.wav("sub/Kid Koala - Drunk Trumpet.WAV", 1);
+    place.wav("sub/plain.wav", 1);
+    std::fs::write(place.music().join("broken.mp3"), "not music").unwrap();
+    std::fs::write(place.music().join("film.mp4"), "").unwrap();
+    std::fs::write(place.music().join("cover.jpg"), "").unwrap();
+
+    library.add_folder(&place.music()).unwrap();
+    let mut heard = Vec::new();
+    let source = LocalFolder(place.music());
+    let first = library
+        .scan(&source, |done, all| heard.push((done, all)))
+        .unwrap();
+    assert_eq!(first.read, 4);
+    assert_eq!(heard, [(0, 4), (4, 4)]);
+    assert_eq!(
+        titles(&library),
+        ["Blue", "Drunk Trumpet", "broken", "plain"]
+    );
+
+    let tracks = library.tracks().unwrap();
+    let find = |title: &str| tracks.iter().find(|t| t.tags.title == title).unwrap();
+    let wanted = Tags {
+        title: "Blue".into(),
+        artist: Some("Nina".into()),
+        album: Some("Night".into()),
+        genre: Some("House".into()),
+        seconds: Some(2.0),
+    };
+    assert_eq!(find("Blue").tags, wanted);
+    assert_eq!(
+        find("Drunk Trumpet").tags.artist.as_deref(),
+        Some("Kid Koala")
+    );
+    assert_eq!(find("plain").tags.artist, None);
+
+    assert_eq!(scan(&library, &place.music()), Scan::default());
+    tag(&tagged, "Green");
+    assert_eq!(scan(&library, &place.music()).read, 1);
+    let again = library.tracks().unwrap();
+    let green = again.iter().find(|t| t.tags.title == "Green").unwrap();
+    assert_eq!(
+        (green.id, green.added),
+        (find("Blue").id, find("Blue").added)
+    );
+}
+
+#[test]
+fn a_deleted_file_is_hidden_and_comes_back_as_the_same_track() {
+    let place = Place::new("gone");
+    let library = place.library();
+    let path = place.wav("sub/a.wav", 1);
+    place.wav("b.wav", 1);
+    library.add_folder(&place.music()).unwrap();
+    scan(&library, &place.music());
+    let id = |tracks: Vec<Track>| tracks.iter().find(|t| t.tags.title == "a").map(|t| t.id);
+    let before = id(library.tracks().unwrap());
+
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(scan(&library, &place.music()).gone, 1);
+    assert_eq!(titles(&library), ["b"]);
+    assert_eq!(scan(&library, &place.music()).gone, 0);
+    place.wav("sub/a.wav", 1);
+    scan(&library, &place.music());
+    assert_eq!(id(library.tracks().unwrap()), before);
+
+    // A drive that is not plugged in says nothing about the tracks on it.
+    std::fs::rename(place.music(), place.0.join("away")).unwrap();
+    let away = scan(&library, &place.music());
+    assert_eq!((away.gone, away.unread), (0, 1));
+    assert_eq!(titles(&library), ["a", "b"]);
+}
+
+#[test]
+fn folders_do_not_overlap_and_take_their_tracks_with_them() {
+    let place = Place::new("folders");
+    let library = place.library();
+    place.wav("a.wav", 1);
+    place.wav("sub/b.wav", 1);
+    // Only looks like it is inside.
+    std::fs::create_dir_all(place.0.join("music 2")).unwrap();
+    place.wav("../music 2/c.wav", 1);
+    let (outer, inner, other) = (
+        place.music(),
+        place.music().join("sub"),
+        place.0.join("music 2"),
+    );
+
+    library.add_folder(&inner).unwrap();
+    library.add_folder(&other).unwrap();
+    scan(&library, &inner);
+    scan(&library, &other);
+    library.add_folder(&outer).unwrap();
+    scan(&library, &outer);
+    assert_eq!(library.folders().unwrap().len(), 2);
+    assert_eq!(titles(&library), ["a", "b", "c"]);
+    assert!(matches!(library.add_folder(&inner), Err(LibraryError::Known(p)) if p == outer));
+
+    library.remove_folder(&outer).unwrap();
+    assert_eq!(titles(&library), ["c"]);
+    // A scan that was still running brings nothing back.
+    assert_eq!(scan(&library, &outer).read, 0);
+    assert_eq!(titles(&library), ["c"]);
+}
+
+#[test]
+fn tempo_and_key_show_until_the_file_changes() {
+    let place = Place::new("facts");
+    let library = place.library();
+    let path = place.wav("a.wav", 1);
+    library.add_folder(&place.music()).unwrap();
+    scan(&library, &place.music());
+    let facts = Facts {
+        tempo: Some(Tempo {
+            bpm: 124.0,
+            beats: vec![0.0, 0.5],
+            first_bar: 0,
+        }),
+        key: Some(Key {
+            tonic: 9,
+            minor: true,
+        }),
+        loudness: None,
+    };
+    let stamp = Stamp::of(&path).unwrap();
+    library
+        .save_analysis(&path, stamp, &[[1, 2, 3]], &facts)
+        .unwrap();
+    let track = library.tracks().unwrap().remove(0);
+    assert_eq!((track.bpm, track.key), (Some(124.0), facts.key));
+
+    tag(&path, "New");
+    scan(&library, &place.music());
+    let track = library.tracks().unwrap().remove(0);
+    assert_eq!((track.bpm, track.key), (None, None));
+}

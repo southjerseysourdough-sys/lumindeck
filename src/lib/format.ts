@@ -12,6 +12,11 @@ export function formatTime(seconds: number): string {
   return `${String(m)}:${ss}.${String(t)}`;
 }
 
+/** `m:ss` or `h:mm:ss`, for the length of a track. */
+export function formatLength(seconds: number): string {
+  return formatTime(Math.round(seconds)).slice(0, -2);
+}
+
 export function formatRate(hz: number): string {
   const khz = hz / 1000;
   return `${Number.isInteger(khz) ? khz.toFixed(0) : khz.toFixed(1)} kHz`;

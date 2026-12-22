@@ -71,7 +71,7 @@ SOFTWARE.
 
 ## Rust crates
 
-- MIT License (406 crates)
+- MIT License (412 crates)
 - Mozilla Public License 2.0 (20 crates)
 - Unicode License v3 (19 crates)
 - Apache License 2.0 (8 crates)
@@ -5041,6 +5041,8 @@ Used by:
 - jni-sys-macros 0.4.1 (https://github.com/jni-rs/jni-sys)
 - jni 0.22.5 (https://github.com/jni-rs/jni-rs)
 - libm 0.2.16 (https://github.com/rust-lang/compiler-builtins)
+- lofty 0.26.0 (https://github.com/Serial-ATA/lofty-rs)
+- lofty_attr 0.14.0 (https://github.com/Serial-ATA/lofty-rs)
 - ndk-context 0.1.1 (https://github.com/rust-windowing/android-ndk-rs)
 - ndk-sys 0.6.0+11769913 (https://github.com/rust-mobile/ndk)
 - ndk 0.9.0 (https://github.com/rust-mobile/ndk)
@@ -5065,6 +5067,7 @@ Used by:
 - objc2-user-notifications 0.3.2 (https://github.com/madsmtm/objc2)
 - objc2-web-kit 0.3.2 (https://github.com/madsmtm/objc2)
 - objc2 0.6.5 (https://github.com/madsmtm/objc2)
+- ogg_pager 0.8.0 (https://github.com/Serial-ATA/lofty-rs)
 - r-efi 5.3.0 (https://github.com/r-efi/r-efi)
 - r-efi 7.2.0 (https://github.com/r-efi/r-efi)
 - rsqlite-vfs 0.2.0 (https://github.com/Spxg/sqlite-wasm-rs)
@@ -5429,6 +5432,7 @@ Used by:
 - num_enum_derive 0.7.6 (https://github.com/illicitonion/num_enum)
 - once_cell 1.21.4 (https://github.com/matklad/once_cell)
 - parking 2.2.1 (https://github.com/smol-rs/parking)
+- paste 1.0.15 (https://github.com/dtolnay/paste)
 - pin-project-lite 0.2.19 (https://github.com/taiki-e/pin-project-lite)
 - proc-macro-crate 3.5.0 (https://github.com/bkchr/proc-macro-crate)
 - proc-macro2 1.0.107 (https://github.com/dtolnay/proc-macro2)
@@ -5829,6 +5833,7 @@ Used by:
 - byteorder 1.5.1 (https://github.com/BurntSushi/byteorder)
 - memchr 2.8.4 (https://github.com/BurntSushi/memchr)
 - walkdir 2.5.1 (https://github.com/BurntSushi/walkdir)
+- walkdir 3.1.1 (https://github.com/BurntSushi/walkdir)
 
 ```text
 The MIT License (MIT)
@@ -5945,6 +5950,37 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+```
+
+### MIT License
+
+Used by:
+- data-encoding 2.11.1 (https://github.com/ia0/data-encoding)
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2015-2020 Julien Cretin
+Copyright (c) 2017-2020 Google Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ```
 
@@ -9107,6 +9143,37 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------
+
+The following npm packages may be included in this product:
+
+ - @tanstack/react-virtual@3.15.4
+ - @tanstack/virtual-core@3.22.2
+
+These packages each contain the following license:
+
+MIT License
+
+Copyright (c) 2021-present Tanner Linsley
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 -----------
 

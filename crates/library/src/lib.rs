@@ -3,7 +3,10 @@
 mod analysis;
 mod cues;
 mod schema;
+mod source;
 mod stamp;
+mod tags;
+mod tracks;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -13,7 +16,10 @@ use rusqlite::Connection;
 
 pub use analysis::Saved;
 pub use cues::{HOT_CUES, HotCue};
+pub use source::{Found, Listing, LocalFolder, TrackSource};
 pub use stamp::Stamp;
+pub use tags::Tags;
+pub use tracks::{Scan, Track};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -31,6 +37,8 @@ pub enum LibraryError {
     Newer(PathBuf),
     #[error("the name of {0} cannot be stored")]
     Name(PathBuf),
+    #[error("{0} is in the library already")]
+    Known(PathBuf),
     #[error("the library could not be used: {0}")]
     Database(#[from] rusqlite::Error),
     #[error("the library is unavailable; restart the app")]
@@ -79,4 +87,9 @@ impl Library {
     fn connection(&self) -> Result<MutexGuard<'_, Connection>, LibraryError> {
         self.connection.lock().map_err(|_| LibraryError::Poisoned)
     }
+}
+
+/// How a file is named in the tables.
+fn key(path: &Path) -> Result<&str, LibraryError> {
+    path.to_str().ok_or_else(|| LibraryError::Name(path.into()))
 }

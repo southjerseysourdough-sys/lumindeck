@@ -117,6 +117,7 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `T`      | Roll: loops while held, then carries on where the track would be.                                                              |
 | `1`–`4`  | Hot cues 1–4 (Ctrl+key clears). An empty one saves the loop that is on, or the place.                                          |
 | `` ` ``  | Swap focus to the other deck.                                                                                                  |
+| `L`      | Library in place of the mixer and turntables. In its list, up, down and Enter browse and load.                                 |
 | `Esc`    | Release everything: grabbed record, held cuts, pointer lock.                                                                   |
 
 **How cuts work.** The crossfader has a resting position you set with the mouse or `Z X C`. In

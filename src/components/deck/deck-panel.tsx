@@ -9,6 +9,7 @@ import { formatChannels, formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
+import { useTrackDragStore } from '@/stores/track-drag';
 import { useTracksStore } from '@/stores/tracks';
 import { CuePads } from './cue-pads';
 import { KeyControls } from './key-controls';
@@ -27,7 +28,13 @@ function run(action: Promise<unknown>, failure: string) {
   });
 }
 
-export function DeckPanel({ deck }: { deck: number }) {
+interface DeckPanelProps {
+  deck: number;
+  /** Shows only the track and where it is, to leave room for the library. */
+  compact?: boolean;
+}
+
+export function DeckPanel({ deck, compact = false }: DeckPanelProps) {
   const letter = DECK_LETTERS[deck] ?? String(deck + 1);
   const { track, pending } = useTracksStore((s) => s.decks[deck] ?? EMPTY_DECK);
   const load = useTracksStore((s) => s.load);
@@ -48,6 +55,7 @@ export function DeckPanel({ deck }: { deck: number }) {
   const hasTrack = track?.trackId === live.trackId;
   const focused = usePerformanceStore((s) => s.focusDeck === deck);
   const setFocus = usePerformanceStore((s) => s.setFocus);
+  const dropping = useTrackDragStore((s) => s.deck === deck);
 
   const pickFile = async () => {
     const selected = await open({
@@ -81,6 +89,8 @@ export function DeckPanel({ deck }: { deck: number }) {
         focused
           ? 'border-[var(--strip-accent)] shadow-[0_0_0_1px_var(--strip-accent)]'
           : 'border-line',
+        dropping && 'bg-surface-3',
+        compact && 'gap-2 py-3',
       )}
     >
       <header className="flex items-start gap-3">
@@ -101,6 +111,7 @@ export function DeckPanel({ deck }: { deck: number }) {
                 {track.info.title || 'Untitled'}
               </h2>
               <p className="truncate text-xs text-fg-muted">
+                {track.info.artist && `${track.info.artist} · `}
                 {formatRate(track.info.sourceSampleRate)}{' '}
                 {formatChannels(track.info.sourceChannels)}
                 {track.info.sourceSampleRate !== track.sampleRate &&
@@ -163,28 +174,34 @@ export function DeckPanel({ deck }: { deck: number }) {
         </div>
       </header>
 
-      <TimeReadout deck={deck} />
-      <TrackFacts deck={deck} letter={letter} />
+      <div className={compact ? 'flex items-end justify-between gap-6 *:flex-1' : 'contents'}>
+        <TimeReadout deck={deck} />
+        <TrackFacts deck={deck} letter={letter} />
+      </div>
       <PositionBar
         deck={deck}
+        compact={compact}
         disabled={!hasTrack}
         onSeek={(seconds) => {
           run(engine.seek(deck, seconds), 'Could not seek');
         }}
       />
 
-      <CuePads deck={deck} letter={letter} />
-      <LoopControls deck={deck} letter={letter} />
-      <KeyControls deck={deck} letter={letter} />
+      {/* Hidden, not removed: held pads and moving records carry on. */}
+      <div className={compact ? 'hidden' : 'contents'}>
+        <CuePads deck={deck} letter={letter} />
+        <LoopControls deck={deck} letter={letter} />
+        <KeyControls deck={deck} letter={letter} />
 
-      <Turntable
-        deck={deck}
-        letter={letter}
-        title={track?.info.title ?? ''}
-        loaded={hasTrack}
-        playing={live.playing}
-        onTogglePlay={togglePlay}
-      />
+        <Turntable
+          deck={deck}
+          letter={letter}
+          title={track?.info.title ?? ''}
+          loaded={hasTrack}
+          playing={live.playing}
+          onTogglePlay={togglePlay}
+        />
+      </div>
     </section>
   );
 }

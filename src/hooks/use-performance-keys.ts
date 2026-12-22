@@ -23,6 +23,7 @@ import {
   resizeLoop,
   toggleLoop,
 } from '@/stores/loops';
+import { useLibraryStore } from '@/stores/library';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
 import { brake, spinback, toggleReverse } from '@/stores/motor';
@@ -204,6 +205,9 @@ export function usePerformanceKeys(): void {
           if (count > 1) state.setFocus((state.focusDeck + 1) % count);
           break;
         }
+        case 'library':
+          useLibraryStore.getState().toggle();
+          break;
         case 'releaseAll':
           state.releaseAll();
           releaseCues();
@@ -244,10 +248,13 @@ export function usePerformanceKeys(): void {
     };
 
     // A mouse move is over when the button comes up: give the keyboard back to the live keys.
-    // Controls reached with Tab keep their focus.
+    // Controls reached with Tab keep their focus, and so does the track list, to browse on.
     const onPointerUp = () => {
       const focused = document.activeElement;
-      if (focused instanceof HTMLElement && focused.matches('main :is([role], button)')) {
+      if (
+        focused instanceof HTMLElement &&
+        focused.matches('main :is([role], button):not([data-keeps-focus])')
+      ) {
         focused.blur();
       }
     };

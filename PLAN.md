@@ -271,6 +271,7 @@ license), `bpm-key` (too young).
 | animejs                                                                                                                        | 5.1.0                   | MIT               | 2026-12           | UI motion (never audio synced)         |
 | @tauri-apps/api / @tauri-apps/cli                                                                                              | 2.13.0 / 2.13.1         | MIT OR Apache-2.0 | 2026-12           | Tauri bridge, CLI                      |
 | pixi.js                                                                                                                        | 8.24.0                  | MIT               | 2026-12           | Only if WebGL2 hand code is not enough |
+| @tanstack/react-virtual                                                                                                        | 3.15.4                  | MIT               | 2026              | Track list: only the rows in view      |
 | vitest / @testing-library/react / jsdom                                                                                        | 5.1.2 / 16.3.3 / 31.3.0 | MIT               | 2026              | Tests                                  |
 | eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, eslint-config-prettier, globals | see package.json        | MIT               | 2026              | Lint                                   |
 | prettier                                                                                                                       | 3.10.3                  | MIT               | 2026-12           | Format                                 |
@@ -681,6 +682,24 @@ brake, spinback, loops, sync) with real tracks. The tunables are listed in HANDO
 TrackSource + LocalFileSource, folder import and watch, lofty tags and artwork, background
 analysis queue with rayon and a progress indicator, search/sort/filter (BPM, key, artist, genre,
 date added, rating), harmonic hints, crates/playlists, drag to deck, history, prepare queue.
+
+**First slice built (2026-12-22): folders, list, search, sort, load.** Schema step 4 adds `folders` and
+`tracks`. `TrackSource` (`source.rs`) lists tracks with their stamps and reads their tags; `LocalFolder` is
+the only one so far. `Library::scan` reads what is new or changed and marks what is gone as `missing`, so
+a file that comes back is the same track; an unplugged drive hides nothing.
+
+- The page holds the whole list and searches and sorts it itself (`lib/library/view.ts`). 5,009 files on
+  this PC: first scan 0.7 s, later ones 0.2 s, reading the list 25 ms, longest frame while typing 15 ms.
+  Those were small files on an SSD; large ones on a slow disk are not measured.
+- The index `analysis_facts` gives tempo and key to the list. Without it SQLite reads past every waveform.
+- The library takes the place of the mixer and turntables. They are hidden, not removed, so controls keep
+  their state. The live keys go on working.
+- Only rows in view exist, through TanStack Virtual (MIT), the ready-made list the reuse rule asks for.
+- Dragging uses pointer events: on Windows the webview's own drag and drop is taken by files from Explorer.
+- `mp4` files are left out of folders (nearly always films) but can still be loaded by hand.
+
+Next: analysis of the whole library in the background, then harmonic hints and filters, rating, crates,
+history and the prepare queue, artwork, moved files, and live watching if `notify` is approved.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 

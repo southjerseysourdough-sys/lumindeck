@@ -141,6 +141,7 @@
     @apply bg-bg text-fg font-sans text-sm antialiased;
     user-select: none;
     overflow: hidden;
+    scrollbar-color: var(--line-strong) transparent;
   }
   :focus-visible {
     outline: 2px solid var(--lumen);

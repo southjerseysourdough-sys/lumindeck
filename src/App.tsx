@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DeckPanel } from '@/components/deck/deck-panel';
+import { DragGhost } from '@/components/library/drag-ghost';
+import { LibraryPanel } from '@/components/library/library-panel';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { AudioSettings } from '@/components/shell/audio-settings';
 import { PlatterSettings } from '@/components/shell/platter-settings';
@@ -19,6 +21,7 @@ import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
+import { startLibrary, useLibraryStore } from '@/stores/library';
 import { startPitchFollow } from '@/stores/pitch';
 import { startMotorSync } from '@/stores/platter';
 
@@ -36,6 +39,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [plattersOpen, setPlattersOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const browsing = useLibraryStore((s) => s.open);
   const engineUp = appInfo?.output.info != null;
   usePerformanceKeys();
 
@@ -45,6 +49,7 @@ export function App() {
   useEffect(() => startCueSync(), []);
   useEffect(() => startPitchFollow(), []);
   useEffect(() => startMotorSync(), []);
+  useEffect(() => startLibrary(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,6 +123,7 @@ export function App() {
           }}
         />
         <main
+          data-browsing={browsing || undefined}
           className={cn(
             'flex flex-1 flex-col gap-4 overflow-auto p-4 transition-colors duration-180 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:py-2',
             dropping && 'bg-surface-1',
@@ -126,17 +132,28 @@ export function App() {
           <OutputAlert onOpenSettings={openSettings} />
           {deckCount > 0 && <WaveformBand deckCount={deckCount} />}
           {deckCount > 0 && (
-            <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)] items-start gap-4">
-              <DeckPanel deck={0} />
-              <MixerPanel />
-              {deckCount > 1 && <DeckPanel deck={1} />}
+            <div
+              className={cn(
+                'grid shrink-0 items-start gap-4',
+                browsing
+                  ? 'grid-cols-2'
+                  : 'grid-cols-[minmax(0,1fr)_clamp(420px,32vw,460px)_minmax(0,1fr)]',
+              )}
+            >
+              <DeckPanel deck={0} compact={browsing} />
+              <div className={browsing ? 'hidden' : 'contents'}>
+                <MixerPanel />
+              </div>
+              {deckCount > 1 && <DeckPanel deck={1} compact={browsing} />}
             </div>
           )}
+          {deckCount > 0 && browsing && <LibraryPanel />}
           {statsOpen && <StatsPanel />}
         </main>
       </div>
       <AudioSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
       <PlatterSettings open={plattersOpen} onOpenChange={setPlattersOpen} />
+      <DragGhost />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   );

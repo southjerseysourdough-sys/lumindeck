@@ -50,8 +50,11 @@ fn a_file_from_0_3_0_gains_hot_cues() {
     let db = folder.join("library.db");
     drop(Library::open(&db).unwrap());
     let raw = rusqlite::Connection::open(&db).unwrap();
-    raw.execute_batch("DROP TABLE hot_cues; PRAGMA user_version = 1;")
-        .unwrap();
+    raw.execute_batch(
+        "DROP TABLE hot_cues; DROP TABLE folders; DROP TABLE tracks;
+         DROP INDEX analysis_facts; PRAGMA user_version = 1;",
+    )
+    .unwrap();
     drop(raw);
     let library = Library::open(&db).unwrap();
     library
@@ -71,8 +74,11 @@ fn hot_cues_from_before_saved_loops_stay() {
     library.set_hot_cue(path, 2, at(7.5)).unwrap();
     drop(library);
     let raw = rusqlite::Connection::open(&db).unwrap();
-    raw.execute_batch("ALTER TABLE hot_cues DROP COLUMN end_seconds; PRAGMA user_version = 2;")
-        .unwrap();
+    raw.execute_batch(
+        "ALTER TABLE hot_cues DROP COLUMN end_seconds; DROP TABLE folders; DROP TABLE tracks;
+         DROP INDEX analysis_facts; PRAGMA user_version = 2;",
+    )
+    .unwrap();
     drop(raw);
     let library = Library::open(&db).unwrap();
     assert_eq!(library.hot_cues(path).unwrap()[2], at(7.5));

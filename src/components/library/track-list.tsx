@@ -1,0 +1,217 @@
+import { useEffect, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
+import type { LibraryTrack } from '@/lib/engine/types';
+import type { SortBy } from '@/lib/library/view';
+import { formatKey } from '@/lib/performance/key';
+import { formatLength } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { loadOnFreeDeck, useLibraryStore } from '@/stores/library';
+import { startTrackDrag } from '@/stores/track-drag';
+import { useTracksStore } from '@/stores/tracks';
+import { useNotationStore } from '@/stores/waveforms';
+import { handleListKey } from './list-keys';
+
+const ROW_PX = 32;
+const GRID =
+  'grid grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_minmax(0,1.2fr)_minmax(0,2fr)_6rem] gap-x-3 px-3';
+
+const COLUMNS: { by: SortBy; title: string; right?: boolean }[] = [
+  { by: 'title', title: 'Title' },
+  { by: 'artist', title: 'Artist' },
+  { by: 'bpm', title: 'BPM', right: true },
+  { by: 'key', title: 'Key' },
+  { by: 'seconds', title: 'Time', right: true },
+  { by: 'genre', title: 'Genre' },
+  { by: 'album', title: 'Album' },
+  { by: 'added', title: 'Added', right: true },
+];
+
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short' });
+const rowId = (id: number) => `track-${String(id)}`;
+
+function Header() {
+  const sort = useLibraryStore((s) => s.sort);
+  const sortBy = useLibraryStore((s) => s.sortBy);
+  return (
+    <div
+      role="row"
+      className={cn(
+        GRID,
+        // Leaves the same room as the rows below do for their scrollbar.
+        'h-8 shrink-0 overflow-hidden border-b border-line text-xs [scrollbar-gutter:stable]',
+      )}
+    >
+      <span role="columnheader">
+        <span className="sr-only">Deck</span>
+      </span>
+      {COLUMNS.map(({ by, title, right }) => {
+        const on = sort.by === by;
+        const Arrow = sort.descending ? ChevronDown : ChevronUp;
+        return (
+          <span
+            key={by}
+            role="columnheader"
+            aria-sort={!on ? 'none' : sort.descending ? 'descending' : 'ascending'}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                sortBy(by);
+              }}
+              className={cn(
+                'flex h-full w-full items-center gap-1 font-semibold hover:text-fg',
+                right && 'justify-end',
+                on ? 'text-fg' : 'text-fg-muted',
+              )}
+            >
+              {title}
+              {on && <Arrow className="size-3 text-lumen" aria-hidden />}
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+interface RowProps {
+  track: LibraryTrack;
+  index: number;
+  top: number;
+  selected: boolean;
+  onA: boolean;
+  onB: boolean;
+}
+
+function Row({ track, index, top, selected, onA, onB }: RowProps) {
+  const select = useLibraryStore((s) => s.select);
+  const notation = useNotationStore((s) => s.notation);
+  const cell = 'truncate';
+  return (
+    <div
+      role="row"
+      id={rowId(track.id)}
+      aria-rowindex={index + 2}
+      aria-selected={selected}
+      title={track.path}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        select(track.id);
+        startTrackDrag(track, event.clientX, event.clientY);
+      }}
+      onDoubleClick={() => {
+        loadOnFreeDeck(track.path);
+      }}
+      style={{ height: ROW_PX, transform: `translateY(${String(top)}px)` }}
+      className={cn(
+        GRID,
+        'absolute inset-x-0 top-0 cursor-default items-center text-sm text-fg-muted select-none',
+        selected ? 'bg-surface-3' : 'hover:bg-surface-2',
+      )}
+    >
+      <span role="gridcell" className="flex gap-1 text-xs font-bold">
+        {onA && (
+          <span data-deck-color="A" className="text-[var(--strip-accent)]">
+            A
+          </span>
+        )}
+        {onB && (
+          <span data-deck-color="B" className="text-[var(--strip-accent)]">
+            B
+          </span>
+        )}
+      </span>
+      <span role="gridcell" className={cn(cell, 'text-fg')}>
+        {track.title}
+      </span>
+      <span role="gridcell" className={cell}>
+        {track.artist}
+      </span>
+      <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
+        {track.bpm?.toFixed(1)}
+      </span>
+      <span role="gridcell" className={cell}>
+        {track.key && formatKey(track.key, notation)}
+      </span>
+      <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
+        {track.seconds !== null && formatLength(track.seconds)}
+      </span>
+      <span role="gridcell" className={cell}>
+        {track.genre}
+      </span>
+      <span role="gridcell" className={cell}>
+        {track.album}
+      </span>
+      <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
+        {date.format(track.added * 1000)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The tracks as a table. Only the rows in view exist, so it stays fast with any number of them.
+ * While it has the focus, up, down and Enter are its own; every other key plays on.
+ */
+export function TrackList({ tracks }: { tracks: readonly LibraryTrack[] }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const selected = useLibraryStore((s) => s.selected);
+  const onDecks = useTracksStore(
+    useShallow((s) => [0, 1].map((deck) => s.decks[deck]?.track?.info.path)),
+  );
+  // eslint-disable-next-line react-hooks/incompatible-library -- the app does not use the React compiler
+  const rows = useVirtualizer({
+    count: tracks.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_PX,
+    overscan: 8,
+  });
+  const at = tracks.findIndex((track) => track.id === selected);
+  useEffect(() => {
+    if (at >= 0) rows.scrollToIndex(at);
+  }, [at, rows]);
+
+  return (
+    <div
+      role="grid"
+      tabIndex={0}
+      data-keeps-focus
+      aria-label="Tracks"
+      aria-rowcount={tracks.length + 1}
+      aria-activedescendant={at >= 0 ? rowId(selected ?? 0) : undefined}
+      onKeyDown={(event) => {
+        if (event.target instanceof Element && event.target.closest('button')) return;
+        const page = Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / ROW_PX) - 1);
+        if (event.ctrlKey || event.altKey || !handleListKey(event, tracks, page)) return;
+        event.preventDefault();
+        // Up and down would move the channel fader as well.
+        event.stopPropagation();
+      }}
+      className="flex min-h-0 flex-1 flex-col rounded-md border border-line outline-none focus-visible:border-lumen/60"
+    >
+      <Header />
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <div role="rowgroup" className="relative" style={{ height: rows.getTotalSize() }}>
+          {rows.getVirtualItems().map(({ index, start }) => {
+            const track = tracks[index];
+            return (
+              track && (
+                <Row
+                  key={track.id}
+                  track={track}
+                  index={index}
+                  top={start}
+                  selected={index === at}
+                  onA={onDecks[0] === track.path}
+                  onB={onDecks[1] === track.path}
+                />
+              )
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

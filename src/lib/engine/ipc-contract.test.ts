@@ -4,6 +4,7 @@ import type {
   AppInfo,
   EngineEvent,
   HotCue,
+  LibraryContents,
   LoadedTrack,
   MixerControl,
   MixerSnapshot,
@@ -12,6 +13,8 @@ import type {
   OutputDevice,
   OutputInfo,
   OutputState,
+  ScanProgress,
+  ScanResult,
   TrackFacts,
 } from './types';
 
@@ -40,6 +43,28 @@ function keysOf(value: object): string[] {
 describe('IPC contract', () => {
   it('agrees on hot cues', () => {
     expect(contract.hotCue).toEqual({ seconds: 1.5, end: 3.5 } satisfies HotCue);
+  });
+
+  it('agrees on the library', () => {
+    expect(contract.library).toEqual({
+      folders: [{ path: 'C:/music', found: true }],
+      tracks: [
+        {
+          id: 1,
+          path: 'C:/music/track.flac',
+          title: 'track',
+          artist: 'artist',
+          album: 'album',
+          genre: 'House',
+          seconds: 240.5,
+          added: 1_700_000_000,
+          bpm: 124,
+          key: { tonic: 9, minor: true },
+        },
+      ],
+    } satisfies LibraryContents);
+    expect(contract.scanProgress).toEqual({ done: 50, total: 120 } satisfies ScanProgress);
+    expect(contract.scan).toEqual({ read: 120, gone: 1, unread: 0 } satisfies ScanResult);
   });
 
   it('agrees on tempo, beats and key', () => {
@@ -113,6 +138,7 @@ describe('IPC contract', () => {
     expect(keysOf(change)).toEqual(['output', 'refusal', 'tracks']);
     expect(keysOf(loadedTrack)).toEqual(['deck', 'info', 'sampleRate', 'trackId']);
     expect(keysOf(loadedTrack.info)).toEqual([
+      'artist',
       'durationSeconds',
       'path',
       'sourceChannels',

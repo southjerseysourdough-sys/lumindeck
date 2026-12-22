@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { predictPosition } from '@/lib/engine/clock';
 import { formatTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { BINS_PER_SECOND } from '@/lib/waveform/bins';
 import { bandColors, drawColumns, type BandColors } from '@/lib/waveform/draw';
@@ -14,6 +15,7 @@ import { deckWaveform } from '@/stores/waveforms';
 interface PositionBarProps {
   deck: number;
   disabled: boolean;
+  compact?: boolean;
   onSeek: (seconds: number) => void;
 }
 
@@ -28,7 +30,7 @@ function cssVar(name: string): string {
  * frame from the interpolated engine position. It fills in while the track decodes. Click or drag
  * to seek; arrow keys step five seconds.
  */
-export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
+export function PositionBar({ deck, disabled, compact = false, onSeek }: PositionBarProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragFraction = useRef<number | null>(null);
   const lastAria = useRef({ second: -1, duration: -1 });
@@ -179,7 +181,10 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
       aria-label="Track position"
       aria-valuemin={0}
       aria-disabled={disabled}
-      className="h-14 w-full cursor-pointer rounded-md bg-surface-1 aria-disabled:cursor-default"
+      className={cn(
+        'w-full cursor-pointer rounded-md bg-surface-1 aria-disabled:cursor-default',
+        compact ? 'h-10' : 'h-14',
+      )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

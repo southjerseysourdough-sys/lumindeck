@@ -1,0 +1,187 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { engine } from '@/lib/engine/client';
+import type { AppInfo, DeckSnapshot, LibraryTrack, ScanProgress } from '@/lib/engine/types';
+import { useEngineStore } from '@/stores/engine';
+import { addFolder, scanLibrary, startLibrary, useLibraryStore } from '@/stores/library';
+import { useTrackDragStore } from '@/stores/track-drag';
+import { useTracksStore } from '@/stores/tracks';
+import { useFactsStore } from '@/stores/waveforms';
+import { LibraryPanel } from './library-panel';
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
+vi.mock('@/lib/engine/client', () => ({
+  engine: {
+    library: vi.fn(),
+    scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, unread: 0 })),
+    addLibraryFolder: vi.fn(() => Promise.resolve(null)),
+    removeLibraryFolder: vi.fn(() => Promise.resolve(null)),
+  },
+  errorMessage: String,
+}));
+
+const track = (id: number, title: string, artist: string): LibraryTrack => ({
+  id,
+  path: `C:/music/${title}.mp3`,
+  title,
+  artist,
+  album: null,
+  genre: null,
+  seconds: 61.6,
+  added: 1_700_000_000,
+  bpm: null,
+  key: null,
+});
+const tracks = [track(1, 'Blue', 'Nina'), track(2, 'Red', 'Zed'), track(3, 'Green', 'Abe')];
+const folders = [{ path: 'C:/music', found: true }];
+const load = vi.fn(() => Promise.resolve());
+const playing = (...decks: boolean[]) => {
+  useEngineStore.setState({
+    appInfo: { deckCount: 2 } as AppInfo,
+    decks: decks.map((on) => ({ playing: on, previewing: false }) as DeckSnapshot),
+  });
+};
+const shown = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.children[1]?.textContent);
+const selected = () => screen.queryByRole('row', { selected: true })?.children[1]?.textContent;
+
+beforeEach(() => {
+  // jsdom has no layout, and the list only draws the rows that fit.
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  vi.mocked(engine.library).mockResolvedValue({ folders, tracks });
+  useLibraryStore.setState({ ...useLibraryStore.getInitialState(), tracks, folders });
+  useTracksStore.setState({ decks: {}, load });
+  playing(false, false);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  useFactsStore.setState({ decks: {} });
+});
+
+it('sorts, searches and is browsed with the keys', async () => {
+  render(<LibraryPanel />);
+  expect(shown()).toEqual(['Green', 'Blue', 'Red']);
+  expect(screen.getAllByText('1:02')).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Title' }));
+  expect(shown()).toEqual(['Red', 'Green', 'Blue']);
+
+  const grid = screen.getByRole('grid');
+  expect(document.activeElement).toBe(grid);
+  fireEvent.keyDown(grid, { key: 'ArrowDown' });
+  expect(selected()).toBe('Red');
+  fireEvent.keyDown(grid, { key: 'End' });
+  expect(selected()).toBe('Blue');
+  fireEvent.keyDown(grid, { key: 'ArrowUp' });
+  fireEvent.keyDown(grid, { key: 'Enter' });
+  expect(load).toHaveBeenLastCalledWith(0, 'C:/music/Green.mp3');
+  fireEvent.keyDown(grid, { key: 'Enter', shiftKey: true });
+  expect(load).toHaveBeenLastCalledWith(1, 'C:/music/Green.mp3');
+
+  const field = screen.getByRole('searchbox');
+  fireEvent.change(field, { target: { value: 'nina' } });
+  await waitFor(() => {
+    expect(shown()).toEqual(['Blue']);
+  });
+  expect(screen.getByText(/1 of 3 tracks/)).toBeDefined();
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(load).toHaveBeenLastCalledWith(0, 'C:/music/Blue.mp3');
+});
+
+it('spares a deck that is playing unless told otherwise', () => {
+  render(<LibraryPanel />);
+  const row = screen.getByRole('row', { name: /Blue/ });
+  playing(true, false);
+  fireEvent.doubleClick(row);
+  expect(load).toHaveBeenLastCalledWith(1, 'C:/music/Blue.mp3');
+  playing(true, true);
+  fireEvent.doubleClick(row);
+  expect(load).toHaveBeenCalledTimes(1);
+
+  // Dropped on it on purpose, it asks.
+  const deck = document.createElement('div');
+  deck.dataset.deckIndex = '0';
+  document.elementFromPoint = () => deck;
+  fireEvent.pointerDown(row, { button: 0, clientX: 10, clientY: 10 });
+  const at = (x: number) => ({ bubbles: true, clientX: x, clientY: 10, buttons: 1 });
+  act(() => {
+    document.dispatchEvent(new MouseEvent('pointermove', at(12)));
+  });
+  expect(useTrackDragStore.getState().drag).toBeNull();
+  act(() => {
+    document.dispatchEvent(new MouseEvent('pointermove', at(90)));
+  });
+  expect(useTrackDragStore.getState()).toMatchObject({ drag: { title: 'Blue' }, deck: 0 });
+  act(() => {
+    document.dispatchEvent(new MouseEvent('pointerup', at(90)));
+  });
+  expect(useTrackDragStore.getState().drag).toBeNull();
+  expect(load).toHaveBeenCalledTimes(1);
+  const options = vi.mocked(toast.warning).mock.calls.at(-1)?.[1];
+  const action = options?.action as unknown as { onClick: () => void };
+  action.onClick();
+  expect(load).toHaveBeenLastCalledWith(0, 'C:/music/Blue.mp3');
+});
+
+it('looks again when a folder is added during a scan, and shows how far it is', async () => {
+  let report: (progress: ScanProgress) => void = () => undefined;
+  let finish: () => void = () => undefined;
+  vi.mocked(engine.scanLibrary).mockImplementationOnce(
+    (onProgress) =>
+      new Promise((resolve) => {
+        report = onProgress;
+        finish = () => {
+          resolve({ read: 0, gone: 0, unread: 0 });
+        };
+      }),
+  );
+  render(<LibraryPanel />);
+  let scan = Promise.resolve();
+  act(() => {
+    scan = scanLibrary();
+    report({ done: 50, total: 1200 });
+  });
+  expect(screen.getByRole('status').textContent).toContain('50 of 1,200');
+  await act(async () => {
+    await addFolder('D:/more');
+  });
+  expect(engine.scanLibrary).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    finish();
+    await scan;
+  });
+  expect(engine.scanLibrary).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('invites to add a folder, and learns what a deck finds out', async () => {
+  useLibraryStore.setState({ tracks: [], folders: [] });
+  const { unmount } = render(<LibraryPanel />);
+  expect(screen.getByText('Add your music')).toBeDefined();
+  unmount();
+
+  const stop = startLibrary();
+  await waitFor(() => {
+    expect(engine.scanLibrary).toHaveBeenCalled();
+    expect(useLibraryStore.getState().scanning).toBeNull();
+  });
+  useTracksStore.setState({
+    decks: { 1: { pending: false, track: { info: { path: 'C:/music/Red.mp3' } } as never } },
+  });
+  const key = { tonic: 9, minor: true };
+  useFactsStore.setState({
+    decks: { 1: { tempo: { bpm: 124, beats: [], firstBar: 0 }, key, loudness: null } },
+  });
+  expect(useLibraryStore.getState().tracks?.[1]).toMatchObject({ bpm: 124, key });
+  expect(useLibraryStore.getState().tracks?.[0]).toBe(tracks[0]);
+  stop();
+});

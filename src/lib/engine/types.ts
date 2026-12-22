@@ -60,6 +60,7 @@ export interface AppInfo {
 export interface TrackInfo {
   path: string;
   title: string;
+  artist: string | null;
   sourceSampleRate: number;
   sourceChannels: number;
   durationSeconds: number | null;
@@ -92,6 +93,46 @@ export interface TrackFacts {
   key: TrackKey | null;
   /** Loudness of the whole track in LUFS. */
   loudness: number | null;
+}
+
+export interface LibraryTrack {
+  id: number;
+  path: string;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  genre: string | null;
+  seconds: number | null;
+  /** Seconds since 1970. */
+  added: number;
+  /** Both are `null` until the track has been analysed. */
+  bpm: number | null;
+  key: TrackKey | null;
+}
+
+export interface LibraryFolder {
+  path: string;
+  /** `false` if it is not there now, as when its drive is unplugged. */
+  found: boolean;
+}
+
+export interface LibraryContents {
+  folders: LibraryFolder[];
+  tracks: LibraryTrack[];
+}
+
+export interface ScanProgress {
+  done: number;
+  total: number;
+}
+
+export interface ScanResult {
+  /** New or changed tracks. */
+  read: number;
+  /** Tracks that are not there any more. */
+  gone: number;
+  /** Places that could not be looked into. */
+  unread: number;
 }
 
 /** A hot cue in seconds; one with an end is a saved loop. */

@@ -3,11 +3,14 @@ import type {
   AppInfo,
   EngineEvent,
   HotCue,
+  LibraryContents,
   LoadedTrack,
   MixerControl,
   OutputChange,
   OutputConfig,
   OutputDevice,
+  ScanProgress,
+  ScanResult,
   TrackFacts,
 } from './types';
 
@@ -18,6 +21,15 @@ export const engine = {
   setOutput: (config: OutputConfig) => invoke<OutputChange>('set_output', { config }),
   loadTrack: (deck: number, path: string) => invoke<LoadedTrack>('load_track_cmd', { deck, path }),
   unloadTrack: (deck: number) => invoke<null>('unload_track', { deck }),
+  library: () => invoke<LibraryContents>('library'),
+  addLibraryFolder: (path: string) => invoke<null>('add_library_folder', { path }),
+  removeLibraryFolder: (path: string) => invoke<null>('remove_library_folder', { path }),
+  /** Finds new, changed and deleted tracks in all folders. */
+  scanLibrary: (onProgress: (progress: ScanProgress) => void) => {
+    const channel = new Channel<ScanProgress>();
+    channel.onmessage = onProgress;
+    return invoke<ScanResult>('scan_library', { channel });
+  },
   /** Raw bytes; see `WaveformBins.append`. */
   waveform: (deck: number, trackId: number, from: number) =>
     invoke<ArrayBuffer>('waveform', { deck, trackId, from }),

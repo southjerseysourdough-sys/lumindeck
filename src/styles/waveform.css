@@ -10,6 +10,11 @@
   background: #0a0908;
 }
 
+/* The room is for the library then. */
+[data-browsing] .wave-band {
+  flex: 0 0 clamp(64px, 11vh, 120px);
+}
+
 .wave-lanes {
   position: relative;
   display: flex;
@@ -71,6 +76,13 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
+}
+
+/* Beside the time there is only room for the two that matter when choosing the next track. */
+@container (width < 600px) {
+  [data-browsing] .deck-fact-trim {
+    display: none;
+  }
 }
 
 .deck-fact-label {

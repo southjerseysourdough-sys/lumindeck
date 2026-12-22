@@ -158,9 +158,35 @@
     "end": 3.5,
     "seconds": 1.5
   },
+  "library": {
+    "folders": [
+      {
+        "found": true,
+        "path": "C:/music"
+      }
+    ],
+    "tracks": [
+      {
+        "added": 1700000000,
+        "album": "album",
+        "artist": "artist",
+        "bpm": 124.0,
+        "genre": "House",
+        "id": 1,
+        "key": {
+          "minor": true,
+          "tonic": 9
+        },
+        "path": "C:/music/track.flac",
+        "seconds": 240.5,
+        "title": "track"
+      }
+    ]
+  },
   "loadedTrack": {
     "deck": 0,
     "info": {
+      "artist": "artist",
       "durationSeconds": 240.0,
       "path": "music/track.flac",
       "sourceChannels": 2,
@@ -257,6 +283,7 @@
       {
         "deck": 0,
         "info": {
+          "artist": "artist",
           "durationSeconds": 240.0,
           "path": "music/track.flac",
           "sourceChannels": 2,
@@ -279,6 +306,15 @@
       "name": "Speakers"
     }
   ],
+  "scan": {
+    "gone": 1,
+    "read": 120,
+    "unread": 0
+  },
+  "scanProgress": {
+    "done": 50,
+    "total": 120
+  },
   "trackFacts": {
     "key": {
       "minor": true,

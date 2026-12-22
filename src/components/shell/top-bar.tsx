@@ -1,6 +1,7 @@
-import { Activity, Disc3 } from 'lucide-react';
+import { Activity, Disc3, LibraryBig } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { useLibraryStore } from '@/stores/library';
 import { usePerformanceStore } from '@/stores/performance';
 import { useSnapStore } from '@/stores/snap';
 import { EngineStatus } from './engine-status';
@@ -19,12 +20,32 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
   const focusDeck = usePerformanceStore((s) => s.focusDeck);
   const { snap, toggle: toggleSnap } = useSnapStore();
   const faderMode = usePerformanceStore((s) => s.faderMode);
+  const libraryOpen = useLibraryStore((s) => s.open);
+  const toggleLibrary = useLibraryStore((s) => s.toggle);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4">
+    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4 whitespace-nowrap max-[1250px]:gap-2.5">
       <div className="flex items-center gap-2">
         <span className="size-2.5 rounded-full bg-lumen shadow-glow" aria-hidden />
         <span className="text-sm font-semibold tracking-wide text-fg">{name}</span>
       </div>
+      {deckCount > 0 && (
+        <button
+          type="button"
+          aria-pressed={libraryOpen}
+          aria-keyshortcuts="L"
+          title="Library (L): find tracks and load them"
+          onClick={toggleLibrary}
+          className={cn(
+            'flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120',
+            libraryOpen
+              ? 'border-lumen/60 bg-surface-3 text-fg'
+              : 'border-line bg-surface-2 text-fg-muted hover:text-fg',
+          )}
+        >
+          <LibraryBig className="size-4" aria-hidden />
+          Library
+        </button>
+      )}
       <div className="flex-1" />
       {deckCount > 0 && (
         <div className="flex items-center gap-2 text-xs text-fg-muted" aria-live="polite">

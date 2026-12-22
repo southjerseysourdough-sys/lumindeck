@@ -82,6 +82,7 @@ describe('DeckPanel', () => {
             info: {
               path: 'C:/music/song.flac',
               title: 'song',
+              artist: 'Singer',
               sourceSampleRate: 44_100,
               sourceChannels: 2,
               durationSeconds: 10,
@@ -92,6 +93,7 @@ describe('DeckPanel', () => {
     });
     renderDeck();
     expect(screen.getByText('song')).toBeDefined();
+    expect(screen.getByText(/^Singer/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Pause' })).toHaveProperty('disabled', false);
     // Many engine events in a row must not loop or re-render endlessly.
     act(() => {

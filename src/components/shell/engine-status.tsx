@@ -18,7 +18,7 @@ export function EngineStatus({ onOpenSettings }: { onOpenSettings: () => void })
     <button
       type="button"
       onClick={onOpenSettings}
-      className="flex h-9 items-center gap-2 rounded-full border border-line bg-surface-2 px-3 text-xs text-fg-muted transition-colors duration-120 hover:bg-surface-3"
+      className="flex h-9 min-w-0 items-center gap-2 rounded-full border border-line bg-surface-2 px-3 text-xs text-fg-muted transition-colors duration-120 hover:bg-surface-3"
       title={info ? `${info.device}. Click for audio settings.` : 'Audio settings'}
     >
       <span
@@ -28,7 +28,7 @@ export function EngineStatus({ onOpenSettings }: { onOpenSettings: () => void })
       />
       {info ? (
         <>
-          <span className="max-w-56 truncate text-fg">{info.device}</span>
+          <span className="max-w-56 min-w-0 truncate text-fg">{info.device}</span>
           <span>{formatRate(info.sampleRate)}</span>
           {info.mode === 'exclusive' && <span>Exclusive</span>}
           {stats && stats.outputLatencyMs > 0 && (
@@ -38,7 +38,7 @@ export function EngineStatus({ onOpenSettings }: { onOpenSettings: () => void })
       ) : (
         <span className="text-fg">No audio</span>
       )}
-      <Settings2 className="size-4" aria-hidden />
+      <Settings2 className="size-4 shrink-0" aria-hidden />
       <span className="sr-only">Audio settings</span>
     </button>
   );

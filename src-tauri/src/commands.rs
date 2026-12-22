@@ -6,11 +6,14 @@ use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
     EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
 };
-use lumindeck_library::{HOT_CUES, HotCue};
+use lumindeck_library::{HOT_CUES, HotCue, Tags};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
-use crate::ipc::{AppInfo, EngineEvent, HotCueDto, LoadedTrackDto, OutputChange, TrackFactsDto};
+use crate::ipc::{
+    AppInfo, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto, OutputChange, ScanDto,
+    ScanProgress, TrackFactsDto,
+};
 use crate::state::AppState;
 
 type CmdResult<T> = Result<T, String>;
@@ -69,10 +72,17 @@ pub async fn load_track_cmd(
     check_deck(deck)?;
     let rate = state.engine()?.sample_rate();
     let path = PathBuf::from(path);
-    let loaded = tauri::async_runtime::spawn_blocking(move || load_track(&path, rate))
-        .await
-        .map_err(|e| format!("Loading stopped unexpectedly: {e}"))?
-        .map_err(|e| e.to_string())?;
+    let loaded = tauri::async_runtime::spawn_blocking(move || {
+        load_track(&path, rate).map(|mut loaded| {
+            let tags = Tags::read(&path);
+            loaded.info.title = tags.title;
+            loaded.info.artist = tags.artist;
+            loaded
+        })
+    })
+    .await
+    .map_err(|e| format!("Loading stopped unexpectedly: {e}"))?
+    .map_err(|e| e.to_string())?;
     // The worker finishes on its own; dropping its handle detaches it.
     state
         .load_deck(deck, loaded.buffer.clone(), loaded.info)
@@ -83,6 +93,41 @@ pub async fn load_track_cmd(
 pub fn unload_track(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;
     state.unload_deck(deck)
+}
+
+/// The DJ's folders and every track in them.
+#[tauri::command(async)]
+pub fn library(state: State<'_, AppState>) -> CmdResult<LibraryDto> {
+    state.library_contents()
+}
+
+/// Adds a folder. `scan_library` then finds the tracks in it.
+#[tauri::command(async)]
+pub fn add_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+    if !path.is_dir() {
+        return Err("That folder does not exist".into());
+    }
+    let library = state.open_library_or_why()?;
+    library.add_folder(&path).map_err(|e| e.to_string())
+}
+
+/// Takes a folder and its tracks out of the library. No file is touched.
+#[tauri::command(async)]
+pub fn remove_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
+    let library = state.open_library_or_why()?;
+    library.remove_folder(&path).map_err(|e| e.to_string())
+}
+
+/// Looks through all folders for new, changed and deleted tracks. Waits for a scan that is running.
+#[tauri::command(async)]
+pub fn scan_library(
+    state: State<'_, AppState>,
+    channel: Channel<ScanProgress>,
+) -> CmdResult<ScanDto> {
+    state.scan_library(|done, total| {
+        // The page may be gone; the scan is still worth finishing.
+        let _ = channel.send(ScanProgress { done, total });
+    })
 }
 
 /// The waveform of the track on a deck, from bin `from` on, as raw bytes: one byte that is 1 when

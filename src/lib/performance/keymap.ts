@@ -27,6 +27,7 @@ export type PerformanceAction =
   | { type: 'pitch'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'level'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'swapFocus' }
+  | { type: 'library' }
   | { type: 'releaseAll' };
 
 /** Keys that act only while held; their keyup ends the action. */
@@ -122,6 +123,8 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
       return { type: 'level', direction: -1, otherDeck: shift };
     case 'ArrowUp':
       return { type: 'level', direction: 1, otherDeck: shift };
+    case 'KeyL':
+      return { type: 'library' };
     case 'Backquote':
       return { type: 'swapFocus' };
     case 'Escape':

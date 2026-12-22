@@ -51,8 +51,10 @@ pub enum DecodeError {
 #[serde(rename_all = "camelCase")]
 pub struct TrackInfo {
     pub path: PathBuf,
-    /// File name without extension. Tag reading comes with the library (phase 5).
+    /// File name without extension. The app puts the one from the tags in its place.
     pub title: String,
+    /// Only the tags know, and the engine does not read them.
+    pub artist: Option<String>,
     pub source_sample_rate: u32,
     pub source_channels: usize,
     /// Duration in seconds if the container states it.
@@ -140,6 +142,7 @@ fn probe(path: &Path) -> Result<Probed, DecodeError> {
     let info = TrackInfo {
         path: path.to_path_buf(),
         title,
+        artist: None,
         source_sample_rate: sample_rate,
         source_channels: channels,
         duration_seconds: frames.map(|f| f as f64 / f64::from(sample_rate)),

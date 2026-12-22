@@ -27,7 +27,7 @@ describe('resolveKey', () => {
   });
 
   it('ignores keys that have no action yet', () => {
-    expect(resolveKey('KeyL', false)).toBeNull();
+    expect(resolveKey('KeyU', false)).toBeNull();
     expect(resolveKey('Digit9', false)).toBeNull();
   });
 

@@ -29,7 +29,7 @@ function TrimMatch({ deck, letter, loudness }: DeckProps & { loudness: number })
   const matched = Math.abs(useTrim(deck) - match) < 0.05;
   const text = formatTrim(match);
   return (
-    <span className="deck-fact">
+    <span className="deck-fact deck-fact-trim">
       <span className="deck-fact-label">Trim</span>
       <button
         type="button"

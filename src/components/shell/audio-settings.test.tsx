@@ -35,6 +35,7 @@ const track: LoadedTrack = {
   info: {
     path: 'a.wav',
     title: 'A',
+    artist: null,
     sourceSampleRate: 44_100,
     sourceChannels: 2,
     durationSeconds: 10,
