@@ -36,7 +36,8 @@ function targetAt(x: number, y: number): Omit<TrackDragState, 'drag'> {
 
 /**
  * Follows a press on a track until it is let go. Dropped on a deck, the track is loaded there, and on
- * a crate it is added to that. Within a crate it moves. The browser's own drag and drop is not available: the window uses it for files from Explorer.
+ * a crate it is added to that. Within a crate it moves. The browser's own drag and drop is not
+ * available: the window uses it for files from Explorer.
  */
 export function startTrackDrag(track: LibraryTrack, startX: number, startY: number): void {
   const stop = new AbortController();

@@ -94,10 +94,11 @@ fn the_one(all: &[Old], fits: impl Fn(&Old) -> bool) -> Option<usize> {
     only(true).or_else(|| only(false))
 }
 
-/// `false` for a file on a drive that is not there now: that one was copied, not moved.
+/// `false` for a file on a drive that is not there now, or in a folder that may not be opened: that one
+/// was copied, not moved.
 fn is_gone(path: &Path) -> bool {
     let drive = path.ancestors().last();
-    !path.exists() && drive.is_some_and(Path::exists)
+    matches!(path.try_exists(), Ok(false)) && drive.is_some_and(Path::exists)
 }
 
 fn rename(transaction: &Transaction<'_>, old: &str, new: &str) -> rusqlite::Result<()> {

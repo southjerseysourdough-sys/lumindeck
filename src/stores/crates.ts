@@ -42,8 +42,13 @@ function save(what: () => Promise<unknown>): void {
 
 /** Reads the crates, once every change so far is saved. */
 export async function loadCrates(): Promise<void> {
-  await saving;
-  await read();
+  let before;
+  do {
+    before = saving;
+    await before;
+    await read();
+    // A change made meanwhile is not in what was read.
+  } while (before !== saving);
 }
 
 function fill(id: number, paths: string[]): void {

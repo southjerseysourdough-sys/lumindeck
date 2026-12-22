@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import {
   addToCrate,
+  loadCrates,
   moveInCrate,
   newCrate,
   PREPARE,
@@ -104,4 +105,23 @@ it('shows what there really is when saving fails', async () => {
     expect(toast.error).toHaveBeenCalled();
     expect(paths()).toBe('abc');
   });
+});
+
+it('keeps a change that is made while the crates are read', async () => {
+  let saved = ['a'];
+  vi.mocked(engine.fillCrate).mockImplementation((_, paths) => {
+    saved = paths;
+    return Promise.resolve(null);
+  });
+  vi.mocked(engine.crates).mockImplementationOnce(() => {
+    const old = [{ id: PREPARE, name: '', paths: saved }];
+    addToCrate(PREPARE, 'b');
+    return Promise.resolve(old);
+  });
+  vi.mocked(engine.crates).mockImplementation(() =>
+    Promise.resolve([{ id: PREPARE, name: '', paths: saved }]),
+  );
+  useCratesStore.setState({ crates: [{ id: PREPARE, name: '', paths: saved }] });
+  await loadCrates();
+  expect(useCratesStore.getState().crates[0]?.paths).toEqual(['a', 'b']);
 });
