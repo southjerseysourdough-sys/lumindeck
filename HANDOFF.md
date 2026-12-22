@@ -82,7 +82,8 @@ provides an inert stub for every Vitest run.
    (`stores/platter.ts`) and `BEND` (`pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 6 (effects and recording). See PLAN.md.
+3. **Next session starts here:** phase 6 (effects and recording) on `phase-6-fx`. Recording to WAV is built;
+   next are FLAC and the effects. See PLAN.md.
 
 ## Session log
 
@@ -110,3 +111,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.                      |
 | 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching, background analysis. |
 | 2026-12-22 | Claude Code | Phase 5: mixing hints, filters, rating, crates, prepare, history, moved files, covers.                        |
+| 2026-12-22 | Claude Code | Released v0.5.0. Started phase 6: recording to WAV.                                                           |

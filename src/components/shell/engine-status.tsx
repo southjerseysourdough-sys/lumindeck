@@ -22,7 +22,7 @@ export function EngineStatus({ onOpenSettings }: { onOpenSettings: () => void })
       title={info ? `${info.device}. Click for audio settings.` : 'Audio settings'}
     >
       <span
-        className={cn('size-2 rounded-full', healthy ? 'bg-ok' : 'bg-danger')}
+        className={cn('size-2 shrink-0 rounded-full', healthy ? 'bg-ok' : 'bg-danger')}
         aria-label={!info ? 'Audio stopped' : healthy ? 'Audio healthy' : 'Dropouts detected'}
         role="img"
       />

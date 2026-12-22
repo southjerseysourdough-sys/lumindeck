@@ -16,6 +16,8 @@ import type {
   OutputInfo,
   OutputState,
   Play,
+  Recorded,
+  Recording,
   ScanProgress,
   ScanResult,
   TrackFacts,
@@ -179,7 +181,15 @@ describe('IPC contract', () => {
       'sourceSampleRate',
       'title',
     ]);
-    expect(keysOf(engineEvent)).toEqual(['decks', 'sentAtNs', 'stats']);
+    expect(keysOf(engineEvent)).toEqual(['decks', 'recording', 'sentAtNs', 'stats']);
+    expect(engineEvent.recording).toEqual({ seconds: 61.5, missed: 0 } satisfies Recording);
+    expect(contract.recorded).toEqual({
+      path: 'C:/music/mix.wav',
+      files: 1,
+      seconds: 61.5,
+      missed: 0,
+      error: 'The disk is full',
+    } satisfies Recorded);
     const deck = engineEvent.decks[0];
     expect(deck).toBeDefined();
     if (deck) {

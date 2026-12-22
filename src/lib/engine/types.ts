@@ -298,4 +298,22 @@ export interface EngineEvent {
   decks: DeckSnapshot[];
   mixer: MixerSnapshot;
   stats: EngineStats | null;
+  /** `null` while nothing is recorded. */
+  recording: Recording | null;
+}
+
+/** How far a recording is. */
+export interface Recording {
+  seconds: number;
+  /** What is missing because the disk was too slow, in seconds. */
+  missed: number;
+}
+
+/** A recording that has ended. */
+export interface Recorded extends Recording {
+  /** The file, or the first of several if it got too long for one. */
+  path: string;
+  files: number;
+  /** Why it ended by itself. */
+  error: string | null;
 }

@@ -7,6 +7,7 @@ import type {
   EngineStats,
   MixerSnapshot,
   OutputState,
+  Recording,
 } from '@/lib/engine/types';
 
 /** Engine clock mapping, shared by every render loop. Not reactive on purpose. */
@@ -17,6 +18,7 @@ interface EngineState {
   decks: DeckSnapshot[];
   stats: EngineStats | null;
   mixer: MixerSnapshot | null;
+  recording: Recording | null;
   setAppInfo: (info: AppInfo) => void;
   setOutput: (output: OutputState) => void;
   ingest: (event: EngineEvent, receivedAtMs: number) => void;
@@ -27,6 +29,7 @@ export const useEngineStore = create<EngineState>()((set) => ({
   decks: [],
   stats: null,
   mixer: null,
+  recording: null,
   setAppInfo: (appInfo) => {
     set({ appInfo });
   },
@@ -36,7 +39,12 @@ export const useEngineStore = create<EngineState>()((set) => ({
   },
   ingest: (event, receivedAtMs) => {
     engineClock.observe(event.sentAtNs, receivedAtMs);
-    set((state) => ({ decks: event.decks, mixer: event.mixer, stats: event.stats ?? state.stats }));
+    set((state) => ({
+      decks: event.decks,
+      mixer: event.mixer,
+      stats: event.stats ?? state.stats,
+      recording: event.recording,
+    }));
   },
 }));
 

@@ -5,7 +5,8 @@ use std::path::Path;
 
 use lumindeck_analysis::{Facts, Key};
 use lumindeck_engine::{
-    DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
+    DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, Recorded,
+    RecordingSnapshot, TrackInfo,
 };
 use lumindeck_library::{Crate, HotCue, Play, Scan, Track};
 use serde::{Deserialize, Serialize};
@@ -298,6 +299,32 @@ pub struct EngineEvent {
     pub mixer: MixerSnapshot,
     /// Included about four times a second.
     pub stats: Option<EngineStats>,
+    /// `None` while nothing is recorded.
+    pub recording: Option<RecordingSnapshot>,
+}
+
+/// Sent once a recording has ended, whether it was stopped or could not go on.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedDto {
+    /// The file, or the first of several if it got too long for one.
+    pub path: String,
+    pub files: usize,
+    #[serde(flatten)]
+    pub length: RecordingSnapshot,
+    /// Why it ended by itself.
+    pub error: Option<String>,
+}
+
+impl From<Recorded> for RecordedDto {
+    fn from(recorded: Recorded) -> Self {
+        Self {
+            path: recorded.path.to_string_lossy().into(),
+            files: recorded.files,
+            length: recorded.length,
+            error: recorded.error.map(|e| e.to_string()),
+        }
+    }
 }
 
 /// A hot cue in seconds; one with an end is a saved loop.
@@ -422,6 +449,10 @@ mod tests {
             info,
             sample_rate: 48_000,
         };
+        let length = RecordingSnapshot {
+            seconds: 61.5,
+            missed: 0.0,
+        };
         serde_json::json!({
             "appInfo": AppInfo {
                 name: "Lumindeck".into(),
@@ -483,6 +514,13 @@ mod tests {
                 decks: vec![deck],
                 mixer: MixerSnapshot::default(),
                 stats: Some(stats),
+                recording: Some(length),
+            },
+            "recorded": RecordedDto {
+                path: "C:/music/mix.wav".into(),
+                files: 1,
+                length,
+                error: Some("The disk is full".into()),
             },
             "mixerControls": [
                 MixerControl::Crossfader { position: -0.5 },

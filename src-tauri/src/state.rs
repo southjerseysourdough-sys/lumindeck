@@ -9,8 +9,8 @@ use std::time::Duration;
 use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::output::BUFFER_MS;
 use lumindeck_engine::{
-    DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
-    TrackInfo, load_track,
+    DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, Recorder,
+    TrackBuffer, TrackInfo, load_track,
 };
 use lumindeck_library::{FolderWatch, HOT_CUES, HotCue, Library, LocalFolder, Scan, Track};
 use tauri::ipc::Channel;
@@ -19,7 +19,7 @@ use crate::analysis::{self, TrackAnalysis};
 use crate::commands::VISIBLE_DECKS;
 use crate::ipc::{
     AnalysisDto, EngineEvent, FolderDto, LibraryDto, LibraryTrackDto, LoadedTrackDto, OutputState,
-    ScanDto,
+    RecordedDto, ScanDto,
 };
 use crate::queue::Queue;
 use crate::settings::Settings;
@@ -221,6 +221,7 @@ pub struct AppState {
     output: Mutex<Output>,
     tracks: Mutex<Decks>,
     publisher: Mutex<Option<Publisher>>,
+    recorder: Arc<Recorder>,
     /// Held while the folders are looked through.
     scanning: Mutex<()>,
     /// Start and brake time of the motors, once the page has set them.
@@ -420,6 +421,27 @@ impl AppState {
         self.engine()?.send(command).map_err(|e| e.to_string())
     }
 
+    /// Records the master to a file. `ended` hears how it went.
+    pub fn start_recording(
+        &self,
+        path: &Path,
+        ended: impl FnOnce(RecordedDto) + Send + 'static,
+    ) -> Result<(), String> {
+        // Not while the output is being switched.
+        let _output = self.output.lock().map_err(|_| POISONED)?;
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        }
+        self.recorder
+            .start(&self.engine()?, path, |recorded| ended(recorded.into()))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Ends the recording and waits until the file is complete.
+    pub fn stop_recording(&self) {
+        self.recorder.stop();
+    }
+
     pub fn output_state(&self) -> Result<OutputState, String> {
         let output = self.output.lock().map_err(|_| POISONED)?;
         Ok(self.describe(&output))
@@ -457,6 +479,8 @@ impl AppState {
                 let _ = old.send(EngineCommand::Pause { deck });
             }
             std::thread::sleep(SETTLE);
+            // The new output can have another sample rate, which one file cannot hold.
+            self.recorder.stop();
             self.engine.replace(None);
             // The device must be free before it can be opened again.
             old.shutdown();
@@ -588,6 +612,7 @@ impl AppState {
 
     pub fn subscribe(&self, channel: Channel<EngineEvent>) -> Result<(), String> {
         let slot = self.engine.clone();
+        let recorder = Arc::clone(&self.recorder);
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
@@ -604,6 +629,7 @@ impl AppState {
                             decks,
                             mixer: engine.mixer(),
                             stats,
+                            recording: recorder.snapshot(),
                         };
                         if channel.send(event).is_err() {
                             // The webview went away (reload); it will subscribe again.

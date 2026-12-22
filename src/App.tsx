@@ -22,6 +22,7 @@ import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
 import { loadCrates } from '@/stores/crates';
+import { startRecordingNews } from '@/stores/recording';
 import { loadHistory, startHistory } from '@/stores/history';
 import { startLibrary, useLibraryStore } from '@/stores/library';
 import { startMixReference } from '@/stores/mix-reference';
@@ -55,6 +56,7 @@ export function App() {
   useEffect(() => startMotorSync(), []);
   useEffect(() => startLibrary(), []);
   useEffect(() => startHistory(), []);
+  useEffect(() => startRecordingNews(), []);
   useEffect(() => {
     void loadCrates();
     void loadHistory();

@@ -40,7 +40,7 @@ fn ten_minutes_with_key_lock_on_both_decks_meet_the_deadline() {
     render_ten_minutes(true);
 }
 
-/// Renders 10 minutes of audio in 256-frame blocks with two decks playing and checks every
+/// Renders 10 minutes of audio in 256-frame blocks with two decks playing and a recording, and checks every
 /// block against its deadline.
 fn render_ten_minutes(key_lock: bool) {
     // Same priority as the real audio thread. Without it Windows moves a long test to its slower
@@ -68,6 +68,9 @@ fn render_ten_minutes(key_lock: bool) {
             .push(EngineCommand::SetPitch { deck, ratio: 0.97 })
             .unwrap();
     }
+    link.commands
+        .push(EngineCommand::Record { on: true })
+        .unwrap();
     link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
     link.commands.push(EngineCommand::Play { deck: 1 }).unwrap();
 
@@ -86,6 +89,8 @@ fn render_ten_minutes(key_lock: bool) {
         if took > deadline {
             missed += 1;
         }
+        // Not timed: another thread does this.
+        while link.tape.pop().is_ok() {}
     }
     if let Some(handle) = priority {
         audio_thread_priority::demote_current_thread_from_real_time(handle).ok();

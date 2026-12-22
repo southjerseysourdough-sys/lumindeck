@@ -112,6 +112,7 @@ describe('DeckPanel', () => {
               channels: [],
             },
             stats: null,
+            recording: null,
           },
           i * 16,
         );

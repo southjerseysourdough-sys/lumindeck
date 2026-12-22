@@ -109,6 +109,8 @@ pub struct OutputInfo {
 pub struct Engine {
     commands: Mutex<rtrb::Producer<EngineCommand>>,
     shared: Arc<Shared>,
+    /// The master output while it is recorded. Held by the one who does so.
+    pub(crate) tape: Mutex<rtrb::Consumer<[f32; 2]>>,
     info: OutputInfo,
     stop: Arc<AtomicBool>,
     threads: Mutex<Vec<JoinHandle<()>>>,
@@ -166,6 +168,7 @@ impl Engine {
         Ok(Self {
             commands: Mutex::new(link.commands),
             shared: link.shared,
+            tape: Mutex::new(link.tape),
             info,
             stop,
             threads: Mutex::new(vec![audio_thread, gc_thread]),
@@ -181,6 +184,10 @@ impl Engine {
                 let _ = thread.join();
             }
         }
+    }
+
+    pub(crate) fn shared(&self) -> &Shared {
+        &self.shared
     }
 
     pub fn info(&self) -> &OutputInfo {
@@ -221,7 +228,9 @@ impl Engine {
             | EngineCommand::ScratchMove { deck, .. }
             | EngineCommand::ScratchRelease { deck } => Some(*deck),
             EngineCommand::Mixer(change) => change.deck(),
-            EngineCommand::Motor { .. } | EngineCommand::ResetCounters => None,
+            EngineCommand::Motor { .. }
+            | EngineCommand::Record { .. }
+            | EngineCommand::ResetCounters => None,
         };
         if let Some(deck) = deck
             && deck >= MAX_DECKS

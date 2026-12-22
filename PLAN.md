@@ -766,6 +766,19 @@ assignable per deck, all preallocated. Master recording to WAV (worker thread fe
 queue from the audio thread) and FLAC, level shown while recording. Stress test dev mode: both
 decks with FX, CPU load, underruns, dropped frames.
 
+**Recording to WAV built (2026-12-22).** `crates/engine/src/recording.rs`.
+
+- The audio thread copies the master into a queue of 5 s (`EngineCommand::Record`), a normal thread writes the
+  file. What finds no room is counted and shown, never waited for.
+- It is what the room hears: after the master knob and limiter, without the headphones, also in split mode.
+- The file is called `.wav.part` until it is complete, so the library leaves it alone. Its header is brought
+  up to date every 5 s; at the next start a file that was cut off gets its name (`rescue`).
+- After 4 GB (2 hours at 96 kHz) it goes on in "part 2". A change of the output ends the recording, because
+  the new one can have another sample rate.
+- Checked in the app with a pure tone: no break in any file, also after the app was killed; 0 overruns.
+
+Next: FLAC, then the effects.
+
 ### Phase 7: MIDI and keyboard (`phase-7-midi`, v0.7.0)
 
 midir on its own thread feeding the same command queue, MIDI learn for any control, profiles,

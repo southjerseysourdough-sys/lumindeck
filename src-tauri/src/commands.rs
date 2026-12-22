@@ -1,5 +1,6 @@
 //! Tauri commands: the only way the webview talks to the engine.
 
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 
 use lumindeck_engine::mixer::PhonesOutput;
@@ -8,7 +9,7 @@ use lumindeck_engine::{
 };
 use lumindeck_library::{HOT_CUES, HotCue, MAX_STARS, Tags};
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::ipc::{
     AnalysisDto, AppInfo, CrateDto, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto,
@@ -498,4 +499,45 @@ pub fn subscribe_engine(
     channel: Channel<EngineEvent>,
 ) -> CmdResult<()> {
     state.subscribe(channel)
+}
+
+/// Where recordings go: a folder of their own in the user's music.
+pub fn recordings(app: &AppHandle) -> Option<PathBuf> {
+    let music = app.path().audio_dir().ok()?;
+    Some(music.join(format!("{} recordings", app.package_info().name)))
+}
+
+/// Records the master. `name` is what the file is called, without its folder and ending. The page
+/// hears of the end by the event `recording-ended`.
+#[tauri::command(async)]
+pub fn start_recording(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
+    let plain = |c: char| c.is_alphanumeric() || " .-_()".contains(c);
+    if name.trim_matches(['.', ' ']).is_empty() || !name.chars().all(plain) {
+        return Err("That name cannot be used for a file".into());
+    }
+    let folder = recordings(&app).ok_or("Windows did not say where your music is")?;
+    let page = app.clone();
+    state.start_recording(&folder.join(format!("{name}.wav")), move |recorded| {
+        let _ = page.emit("recording-ended", recorded);
+    })
+}
+
+#[tauri::command(async)]
+pub fn stop_recording(state: State<'_, AppState>) {
+    state.stop_recording();
+}
+
+/// Shows a recording in Explorer.
+#[tauri::command(async)]
+pub fn show_recording(app: AppHandle, path: PathBuf) -> CmdResult<()> {
+    // Only what is there and was made here, so that nothing else can be passed on to Explorer.
+    let folder = recordings(&app).ok_or("Windows did not say where your music is")?;
+    if path.parent() != Some(&folder) || !path.is_file() {
+        return Err("That recording is not there any more".into());
+    }
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn()
+        .map(drop)
+        .map_err(|e| e.to_string())
 }

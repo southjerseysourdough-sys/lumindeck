@@ -13,6 +13,7 @@ use crate::keylock::{CHUNK, KeyLock, Motion};
 use crate::looping::{Loop, SEAM, Source, Tail, mix};
 use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::platter::{Drive, Platter, STOPPED, speed_gain};
+use crate::recording::{TAPE_S, TapeState};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
 use crate::sync::{Beat, Correction, Follow};
 use crate::track::TrackBuffer;
@@ -167,6 +168,10 @@ pub enum EngineCommand {
         deck: usize,
     },
     Mixer(MixerControl),
+    /// Copies the master output to the tape, or stops doing so.
+    Record {
+        on: bool,
+    },
     ResetCounters,
 }
 
@@ -182,6 +187,7 @@ fn clock_epoch() -> Instant {
 pub struct Shared {
     pub decks: [DeckState; MAX_DECKS],
     pub(crate) mixer: MixerState,
+    pub(crate) tape: TapeState,
     pub counters: EngineCounters,
     pub start: Instant,
 }
@@ -191,6 +197,7 @@ impl Shared {
         Self {
             decks: std::array::from_fn(|_| DeckState::default()),
             mixer: MixerState::default(),
+            tape: TapeState::default(),
             counters: EngineCounters::default(),
             start: clock_epoch(),
         }
@@ -1074,6 +1081,10 @@ pub struct Renderer {
     mixer: Mixer,
     /// Headphone sound of the current block, for outputs 3 and 4.
     phones: Box<[[f32; 2]]>,
+    /// The master output of the current block, for a recording.
+    master: Box<[[f32; 2]]>,
+    tape: rtrb::Producer<[f32; 2]>,
+    taping: bool,
     commands: rtrb::Consumer<EngineCommand>,
     garbage: rtrb::Producer<Arc<TrackBuffer>>,
     shared: Arc<Shared>,
@@ -1090,6 +1101,8 @@ pub struct Renderer {
 pub struct EngineLink {
     pub commands: rtrb::Producer<EngineCommand>,
     pub garbage: rtrb::Consumer<Arc<TrackBuffer>>,
+    /// The master output while it is recorded.
+    pub tape: rtrb::Consumer<[f32; 2]>,
     pub shared: Arc<Shared>,
 }
 
@@ -1100,6 +1113,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
     shared.mixer.publish(mixer.snapshot());
     let (cmd_tx, cmd_rx) = rtrb::RingBuffer::new(COMMAND_CAPACITY);
     let (gc_tx, gc_rx) = rtrb::RingBuffer::new(GARBAGE_CAPACITY);
+    let (tape_tx, tape_rx) = rtrb::RingBuffer::new((sample_rate * TAPE_S) as usize);
     shared
         .counters
         .sample_rate
@@ -1113,6 +1127,9 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         locks: std::array::from_fn(|_| KeyLock::new(sample_rate)),
         mixer,
         phones: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
+        master: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
+        tape: tape_tx,
+        taping: false,
         commands: cmd_rx,
         garbage: gc_tx,
         shared: shared.clone(),
@@ -1124,6 +1141,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
     let link = EngineLink {
         commands: cmd_tx,
         garbage: gc_rx,
+        tape: tape_rx,
         shared,
     };
     (renderer, link)
@@ -1426,6 +1444,14 @@ impl Renderer {
                     }
                 }
                 EngineCommand::Mixer(change) => self.mixer.apply(change),
+                EngineCommand::Record { on } => {
+                    if on {
+                        self.shared.tape.missed.store(0, Ordering::Relaxed);
+                    }
+                    self.taping = on;
+                    // Released, so that whoever sees it off also finds all there is on the tape.
+                    self.shared.tape.on.store(on, Ordering::Release);
+                }
                 EngineCommand::ResetCounters => self.shared.counters.reset(),
             }
         }
@@ -1457,7 +1483,11 @@ impl Renderer {
         {
             deck.render_add(out, phones, channel, lock);
         }
-        self.mixer.finish(out, phones);
+        let master = &mut self.master[..frames];
+        self.mixer.finish(out, phones, master);
+        if self.taping {
+            tape(master, &mut self.tape, &self.shared.tape);
+        }
         self.shared.mixer.publish(self.mixer.snapshot());
         // The limiter holds audio back a little, so everything is heard that much later.
         let ahead = (frames + self.mixer.latency_frames()) as u64;
@@ -1480,6 +1510,20 @@ impl Renderer {
                 ..deck.snapshot(heard_at_ns + block_ns, self.sample_rate)
             });
         }
+    }
+}
+
+/// Puts a block on the tape. What has no room is left out and counted.
+fn tape(block: &[[f32; 2]], tape: &mut rtrb::Producer<[f32; 2]>, state: &TapeState) {
+    let fits = tape.slots().min(block.len());
+    let (now, missed) = block.split_at(fits);
+    if let Ok(chunk) = tape.write_chunk_uninit(fits) {
+        chunk.fill_from_iter(now.iter().copied());
+    }
+    if !missed.is_empty() {
+        state
+            .missed
+            .fetch_add(missed.len() as u64, Ordering::Relaxed);
     }
 }
 
@@ -1550,6 +1594,46 @@ mod tests {
             r.process(block, 0);
         }
         out
+    }
+
+    #[test]
+    fn the_tape_has_the_master_also_when_the_headphones_share_the_output() {
+        let (mut r, mut link) = create(RATE);
+        for command in [
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(RATE as usize * 8, 0.25),
+            },
+            EngineCommand::Play { deck: 0 },
+            EngineCommand::Mixer(MixerControl::PhonesOutput {
+                output: crate::mixer::PhonesOutput::Split,
+            }),
+        ] {
+            link.commands.push(command).unwrap();
+        }
+        render(&mut r, RATE as usize);
+        assert_eq!(link.tape.slots(), 0, "nothing without being asked");
+        link.commands
+            .push(EngineCommand::Record { on: true })
+            .unwrap();
+        let out = render(&mut r, 512);
+        assert!(out[1].abs() < 0.001, "the right side is the headphones");
+        assert_eq!(link.tape.slots(), 512);
+        while let Ok([left, right]) = link.tape.pop() {
+            assert!(left > 0.1 && left == right, "{left} {right}");
+        }
+        // Nobody empties it: it fills up, and the rest is counted.
+        let frames = (TAPE_S * RATE) as usize + 1000;
+        render(&mut r, frames);
+        assert_eq!(link.tape.slots(), (TAPE_S * RATE) as usize);
+        assert_eq!(link.shared.tape.missed.load(Ordering::Relaxed), 1000);
+        link.commands
+            .push(EngineCommand::Record { on: false })
+            .unwrap();
+        while link.tape.pop().is_ok() {}
+        render(&mut r, 512);
+        assert_eq!(link.tape.slots(), 0);
+        assert!(!link.shared.tape.on.load(Ordering::Relaxed));
     }
 
     #[test]

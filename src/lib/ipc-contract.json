@@ -157,6 +157,10 @@
         "output": "off"
       }
     },
+    "recording": {
+      "missed": 0.0,
+      "seconds": 61.5
+    },
     "sentAtNs": 2000000,
     "stats": {
       "averageLoad": 0.125,
@@ -335,6 +339,13 @@
     "id": 7,
     "path": "C:/music/track.flac",
     "title": "track"
+  },
+  "recorded": {
+    "error": "The disk is full",
+    "files": 1,
+    "missed": 0.0,
+    "path": "C:/music/mix.wav",
+    "seconds": 61.5
   },
   "scan": {
     "gone": 1,

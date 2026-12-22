@@ -5,6 +5,7 @@ import { useLibraryStore } from '@/stores/library';
 import { usePerformanceStore } from '@/stores/performance';
 import { useSnapStore } from '@/stores/snap';
 import { EngineStatus } from './engine-status';
+import { RecordButton } from './record-button';
 
 interface TopBarProps {
   statsOpen: boolean;
@@ -46,6 +47,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
           Library
         </button>
       )}
+      {engineUp && <RecordButton />}
       <div className="flex-1" />
       {deckCount > 0 && (
         <div className="flex items-center gap-2 text-xs text-fg-muted" aria-live="polite">
@@ -86,7 +88,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
           onClick={onOpenPlatters}
           aria-label="Platter settings"
           title="Platter settings: mouse direction, sensitivity, motor"
-          className="grid size-8 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
+          className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
         >
           <Disc3 className="size-4" aria-hidden />
         </button>
@@ -96,16 +98,18 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
         <button
           type="button"
           aria-pressed={statsOpen}
+          aria-label="Engine stats"
+          title="Engine stats"
           onClick={onToggleStats}
           className={cn(
-            'flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120',
+            'flex h-8 shrink-0 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120 max-[1250px]:px-2',
             statsOpen
               ? 'border-lumen/60 bg-surface-3 text-fg'
               : 'border-line bg-surface-2 text-fg-muted hover:text-fg',
           )}
         >
           <Activity className="size-4" />
-          Engine stats
+          <span className="max-[1250px]:hidden">Engine stats</span>
         </button>
       )}
     </header>

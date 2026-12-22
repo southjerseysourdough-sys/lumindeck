@@ -688,14 +688,21 @@ impl Mixer {
     }
 
     /// Turns the summed channels in `out` into the main outputs, and the cued channels in `phones`
-    /// into outputs 3 and 4.
-    pub(crate) fn finish(&mut self, out: &mut [[f32; 2]], phones: &mut [[f32; 2]]) {
+    /// into outputs 3 and 4. `master` gets what the room hears, which the main outputs do not have
+    /// while they are shared with the headphones.
+    pub(crate) fn finish(
+        &mut self,
+        out: &mut [[f32; 2]],
+        phones: &mut [[f32; 2]],
+        master: &mut [[f32; 2]],
+    ) {
         let mut lowest = 1.0_f32;
-        for (frame, phones) in out.iter_mut().zip(phones) {
+        for ((frame, phones), master) in out.iter_mut().zip(phones).zip(master) {
             let level = self.master.next_value();
             let program = *frame;
             let (limited, gain) = self.limiter.run(program.map(|s| s * level));
             *frame = limited;
+            *master = limited;
             self.phones.finish(phones, program, frame);
             lowest = lowest.min(gain);
             self.master_peak = self.master_peak.max(limited[0].abs()).max(limited[1].abs());

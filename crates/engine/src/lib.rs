@@ -4,6 +4,7 @@
 //! - [`decode`]: file decoding and resampling on worker threads.
 //! - [`renderer`]: the audio-thread renderer and its command protocol.
 //! - [`state`]: lock-free state the audio thread publishes.
+//! - [`recording`]: writes the master output to a file.
 //! - [`output`]: device output (shared or exclusive) and the [`Engine`] handle.
 
 pub mod decode;
@@ -13,6 +14,7 @@ pub mod mixer;
 mod mp4;
 pub mod output;
 pub mod platter;
+pub mod recording;
 pub mod renderer;
 pub mod state;
 mod sync;
@@ -24,6 +26,7 @@ pub use output::{
     Engine, EngineError, ExclusiveSupport, OutputConfig, OutputDevice, OutputInfo, OutputMode,
     output_devices,
 };
+pub use recording::{RecordError, Recorded, Recorder, RecordingSnapshot};
 pub use renderer::{EngineCommand, MAX_DECKS};
 pub use state::{DeckSnapshot, EngineStats};
 pub use track::TrackBuffer;

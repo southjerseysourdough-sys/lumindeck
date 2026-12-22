@@ -8,7 +8,7 @@ mod queue;
 mod settings;
 mod state;
 
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, RunEvent};
 
 pub fn run() {
     let covers = covers::Covers::default();
@@ -33,6 +33,10 @@ pub fn run() {
             state.analyse_library(Box::new(move |progress| {
                 let _ = handle.emit("library-analysis", progress);
             }));
+            if let Some(folder) = commands::recordings(app.handle()) {
+                // Before there can be a new one.
+                lumindeck_engine::recording::rescue(&folder);
+            }
             let settings = app.path().app_config_dir().ok();
             state.start(settings.map(|folder| folder.join("settings.json")))?;
             // The window title comes from the product name, the one place the name is set.
@@ -92,8 +96,19 @@ pub fn run() {
             commands::set_mixer,
             commands::reset_stats,
             commands::subscribe_engine,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::show_recording,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!())
+        .map(|app| {
+            app.run(|app, event| {
+                if let RunEvent::Exit = event {
+                    // Nothing after this gets to complete the file.
+                    app.state::<state::AppState>().stop_recording();
+                }
+            });
+        });
     if let Err(e) = result {
         eprintln!("Lumindeck failed to start: {e}");
         std::process::exit(1);
