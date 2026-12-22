@@ -586,6 +586,8 @@ beat and key are worked out.
   and works on.
 - A moved or renamed file is analysed again. The library in phase 5 can match those by content.
 
+**Complete as v0.3.0 (2026-12-22).** Open for the owner: compare BPM, grid and key with real tracks.
+
 ### Phase 4: Performance (`phase-4-performance`, v0.4.0)
 
 Jog wheel with vinyl and CDJ modes. Scratch engine: the platter drives a target velocity; the

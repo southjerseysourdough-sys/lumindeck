@@ -6,8 +6,9 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 2 is merged into `main` and tagged v0.2.0. The owner's listening checks are open.
-Phase 3 continues on `phase-3-analysis`. Windows is the sole target.
+**Phase:** Phase 3 is complete as version 0.3.0. It goes into `main` and gets its tag once CI is green
+on its release commit; `git tag` shows whether that has happened. The owner's listening checks and a
+test with real tracks are open. Windows is the sole target.
 
 **Built this session**
 
@@ -76,8 +77,8 @@ provides an inert stub for every Vitest run.
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 3 on `phase-3-analysis`: the SQLite cache with a progress
-   indicator.
+3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`: hot cues,
+   loops, beat jump and sync. See PLAN.md and docs/performance-ui.md.
 
 ## Session log
 
