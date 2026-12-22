@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use lumindeck_engine::TrackBuffer;
-use lumindeck_engine::mixer::{Band, Curve, MixerControl, Side};
+use lumindeck_engine::mixer::{Band, Curve, MixerControl, PhonesOutput, Side};
 use lumindeck_engine::renderer::{EngineCommand, create};
 use lumindeck_engine::track::TrackWriter;
 
@@ -120,6 +120,12 @@ fn render_and_commands_never_allocate() {
             position: 0.4,
         },
         MixerControl::Master { db: -2.0 },
+        MixerControl::Cue { deck: 0, on: true },
+        MixerControl::PhonesOutput {
+            output: PhonesOutput::Split,
+        },
+        MixerControl::PhonesMix { mix: 0.5 },
+        MixerControl::PhonesLevel { db: -6.0 },
     ] {
         link.commands.push(EngineCommand::Mixer(control)).unwrap();
     }

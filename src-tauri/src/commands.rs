@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
     EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
 };
@@ -171,6 +172,15 @@ pub fn scratch_release(state: State<'_, AppState>, deck: usize) -> CmdResult<()>
 pub fn set_mixer(state: State<'_, AppState>, change: MixerControl) -> CmdResult<()> {
     if let Some(deck) = change.deck() {
         check_deck(deck)?;
+    }
+    let wants_34 = matches!(
+        change,
+        MixerControl::PhonesOutput {
+            output: PhonesOutput::Outputs34
+        }
+    );
+    if wants_34 && state.engine()?.info().channels < 4 {
+        return Err("This device has no outputs 3 and 4".into());
     }
     state.send(EngineCommand::Mixer(change))
 }

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::output::BUFFER_MS;
 use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
@@ -102,7 +103,11 @@ impl Performance {
     /// rate but cannot be read any more leaves its deck empty.
     fn restore(&self, engine: &Engine, tracks: &mut Decks) -> Result<(), String> {
         let send = |command| engine.send(command).map_err(|e| e.to_string());
-        for control in self.mixer.controls() {
+        let mut mixer = self.mixer;
+        if mixer.phones.output == PhonesOutput::Outputs34 && engine.info().channels < 4 {
+            mixer.phones.output = PhonesOutput::Off;
+        }
+        for control in mixer.controls() {
             send(EngineCommand::Mixer(control))?;
         }
         // Let the levels arrive before any deck makes a sound.

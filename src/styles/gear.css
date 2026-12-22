@@ -580,6 +580,65 @@
   text-align: center;
 }
 
+/* Headphones */
+.gear-cue svg {
+  width: 13px;
+  height: 13px;
+  margin: 0 auto;
+}
+
+.gear-cue[aria-pressed='true']::after {
+  background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
+}
+
+.gear-cue:disabled {
+  color: var(--gear-print-dim);
+}
+
+.gear-cue:disabled::after {
+  background: #1b2a1f;
+  box-shadow: inset 0 0 1px #000;
+}
+
+.gear-phones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  box-shadow:
+    inset 0 1px 0 #ffffff1c,
+    0 -1px 0 #0000008c;
+}
+
+.gear-phones h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gear-phones h3 svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gear-phones .gear-knob {
+  width: 40px;
+}
+
+.gear-phones .gear-knob-unit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Wide enough for every value, so nothing moves while a knob turns. */
+.gear-phones .gear-knob-text {
+  min-width: 48px;
+  justify-items: start;
+}
+
 /* Crossfader */
 .gear-cross-panel {
   display: grid;

@@ -81,3 +81,32 @@ it('puts a kill back when the engine refuses it', async () => {
     expect(kill.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+it('routes the headphones and cues channels only once they can be heard', () => {
+  useEngineStore.setState({ mixer: mixerSnapshot() });
+  render(<MixerPanel />);
+
+  const cue = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Channel B in the headphones',
+  });
+  expect(cue.disabled).toBe(true);
+  // A stereo device has no third and fourth output to offer.
+  expect(screen.queryByRole('radio', { name: 'Outputs 3 and 4' })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Split the stereo output' }));
+  expect(engine.setMixer).toHaveBeenLastCalledWith({ type: 'phonesOutput', output: 'split' });
+
+  act(() => {
+    const mixer = mixerSnapshot();
+    useEngineStore.setState({
+      mixer: { ...mixer, phones: { ...mixer.phones, output: 'split' } },
+    });
+  });
+  fireEvent.click(cue);
+  expect(engine.setMixer).toHaveBeenLastCalledWith({ type: 'cue', deck: 1, on: true });
+
+  const mix = screen.getByRole('slider', { name: 'Headphone mix, cue to master' });
+  expect(mix.getAttribute('aria-valuetext')).toBe('Cue');
+  fireEvent.doubleClick(mix);
+  expect(mix.getAttribute('aria-valuetext')).toBe('Even');
+  expect(engine.setMixer).toHaveBeenCalledWith({ type: 'phonesMix', mix: 0.5 });
+});

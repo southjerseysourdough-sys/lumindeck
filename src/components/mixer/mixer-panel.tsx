@@ -7,6 +7,7 @@ import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance
 import { GearStrip } from './gear-strip';
 import { LedMeter } from './led-meter';
 import { LimitLamp } from './limit-lamp';
+import { PhonesPanel } from './phones-panel';
 
 const CROSS_MARKS = Array.from({ length: 11 }, (_, i) => i);
 
@@ -62,6 +63,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
         </section>
         <GearStrip deck={1} initial={b} />
       </div>
+      <PhonesPanel initial={initial.phones} />
       <div className="gear-cross-panel">
         <div className="gear-cross-switches">
           <ToggleGroup.Root

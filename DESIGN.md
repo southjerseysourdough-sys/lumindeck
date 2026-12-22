@@ -41,7 +41,7 @@ cartoonish, because it is meant for making real music.
   enough.
 - **Built so far:** approved by the owner on 2026-12-22 and applied to both decks and the whole
   mixer. The mixer is one faceplate: channel strips either side of a master column that holds all
-  three meters, with the crossfader across the bottom. Light comes from the upper left.
+  three meters, with the headphone row and the crossfader across the bottom. Light comes from the upper left.
   Turntable parts are painted in `src/lib/gear/paint.ts` from the layout in `geometry.ts`; panels,
   keys, faders, knobs and LEDs are CSS in `src/styles/gear.css`. Slim keys keep a 36 px target.
 

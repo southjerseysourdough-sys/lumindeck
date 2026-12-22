@@ -355,20 +355,27 @@ impl Deck {
     }
 
     /// Adds this deck into `out` (interleaved stereo).
-    fn render_add(&mut self, out: &mut [f32], channel: &mut Channel, lock: &mut KeyLock) {
+    fn render_add(
+        &mut self,
+        out: &mut [[f32; 2]],
+        phones: &mut [[f32; 2]],
+        channel: &mut Channel,
+        lock: &mut KeyLock,
+    ) {
         // Taken out for the block so the deck can move while the track is read.
         let Some(track) = self.track.take() else {
             channel.settle();
             return;
         };
-        self.render_track(&track, out, channel, lock);
+        self.render_track(&track, out, phones, channel, lock);
         self.track = Some(track);
     }
 
     fn render_track(
         &mut self,
         track: &TrackBuffer,
-        out: &mut [f32],
+        mut out: &mut [[f32; 2]],
+        mut phones: &mut [[f32; 2]],
         channel: &mut Channel,
         lock: &mut KeyLock,
     ) {
@@ -383,7 +390,6 @@ impl Deck {
             return;
         }
         let mut path = [Step::default(); CHUNK];
-        let mut out = out.as_chunks_mut::<2>().0;
         while self.running && !out.is_empty() {
             let from = self.position;
             let room = out.len().min(CHUNK);
@@ -397,15 +403,17 @@ impl Deck {
                 made,
             );
             let (now, later) = out.split_at_mut(made);
-            for (i, (frame, step)) in now.iter_mut().zip(&path).enumerate() {
+            let (cued, cued_later) = phones.split_at_mut(made);
+            for (i, ((frame, cued), step)) in now.iter_mut().zip(cued).zip(&path).enumerate() {
                 let plain = if lock.covers() {
                     [0.0; 2]
                 } else {
                     cubic(track, step.position, source.ready)
                 };
-                channel.add(frame, lock.blend(i, plain), step.gain);
+                channel.add(frame, cued, lock.blend(i, plain), step.gain);
             }
             out = later;
+            phones = cued_later;
         }
     }
 
@@ -465,6 +473,8 @@ pub struct Renderer {
     /// Kept apart from the decks, which are rebuilt on every load: these own large buffers.
     locks: [KeyLock; MAX_DECKS],
     mixer: Mixer,
+    /// Headphone sound of the current block, for outputs 3 and 4.
+    phones: Box<[[f32; 2]]>,
     commands: rtrb::Consumer<EngineCommand>,
     garbage: rtrb::Producer<Arc<TrackBuffer>>,
     shared: Arc<Shared>,
@@ -500,6 +510,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         decks: std::array::from_fn(|_| Deck::new(sample_rate)),
         locks: std::array::from_fn(|_| KeyLock::new(sample_rate)),
         mixer,
+        phones: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
         commands: cmd_rx,
         garbage: gc_tx,
         shared: shared.clone(),
@@ -641,13 +652,22 @@ impl Renderer {
         }
     }
 
+    /// What outputs 3 and 4 play during the block [`process`](Self::process) just rendered.
+    pub fn phones(&self, frames: usize) -> &[[f32; 2]] {
+        &self.phones[..frames.min(self.phones.len())]
+    }
+
     /// Renders interleaved stereo into `out` (length = frames * 2, at most
     /// [`MAX_BLOCK_FRAMES`] frames). `heard_at_ns` is when the first frame reaches the speakers,
     /// in nanoseconds since engine start; it timestamps the published deck states.
     pub fn process(&mut self, out: &mut [f32], heard_at_ns: u64) {
         self.apply_commands();
         out.fill(0.0);
-        let frames = out.len() / 2;
+        let out = &mut out.as_chunks_mut::<2>().0;
+        let frames = out.len().min(self.phones.len());
+        let out = &mut out[..frames];
+        let phones = &mut self.phones[..frames];
+        phones.fill([0.0; 2]);
         self.mixer.decay_peaks(frames, self.sample_rate);
         for ((deck, channel), lock) in self
             .decks
@@ -655,9 +675,9 @@ impl Renderer {
             .zip(&mut self.mixer.channels)
             .zip(&mut self.locks)
         {
-            deck.render_add(out, channel, lock);
+            deck.render_add(out, phones, channel, lock);
         }
-        self.mixer.finish(out);
+        self.mixer.finish(out, phones);
         self.shared.mixer.publish(self.mixer.snapshot());
         // The limiter holds audio back a little, so everything is heard that much later.
         let ahead = (frames + self.mixer.latency_frames()) as u64;
@@ -736,7 +756,9 @@ mod tests {
 
     fn render(r: &mut Renderer, frames: usize) -> Vec<f32> {
         let mut out = vec![0.0; frames * 2];
-        r.process(&mut out, 0);
+        for block in out.chunks_mut(MAX_BLOCK_FRAMES * 2) {
+            r.process(block, 0);
+        }
         out
     }
 
@@ -1303,5 +1325,112 @@ mod tests {
         // Catmull-Rom reproduces a linear ramp between interior points.
         let mid = cubic(&buffer, 1.5, ready);
         assert!((mid[0] - 1.5).abs() < 1e-6);
+    }
+
+    /// Deck 0 (loud) on the left of the crossfader, deck 1 (0.2) on the right with its fader
+    /// closed and its headphone button on. The left side is open.
+    fn cueing(output: crate::mixer::PhonesOutput) -> (Renderer, EngineLink) {
+        let (r, mut link) = create(RATE);
+        for (deck, sample) in [(0, 0.4), (1, 0.2)] {
+            push(
+                &mut link,
+                EngineCommand::Load {
+                    deck,
+                    track: constant_track(96_000, sample),
+                },
+            );
+            push(&mut link, EngineCommand::Play { deck });
+        }
+        for control in [
+            MixerControl::Crossfader { position: -1.0 },
+            MixerControl::Fader {
+                deck: 1,
+                level: 0.0,
+            },
+            MixerControl::Cue { deck: 1, on: true },
+            MixerControl::PhonesLevel { db: 0.0 },
+            MixerControl::PhonesOutput { output },
+        ] {
+            push(&mut link, EngineCommand::Mixer(control));
+        }
+        (r, link)
+    }
+
+    /// The last frame of outputs 1 to 4 after everything has settled.
+    fn settled(r: &mut Renderer) -> [f32; 4] {
+        let out = render(r, 4096);
+        let [a, b] = *r.phones(4096).last().unwrap();
+        [out[8190], out[8191], a, b]
+    }
+
+    fn assert_close(actual: [f32; 4], wanted: [f32; 4]) {
+        for (a, w) in actual.iter().zip(wanted) {
+            assert!((a - w).abs() < 1e-3, "{actual:?}, wanted {wanted:?}");
+        }
+    }
+
+    #[test]
+    fn cued_channels_reach_only_the_headphones() {
+        use crate::mixer::PhonesOutput;
+
+        let (mut r, mut link) = cueing(PhonesOutput::Outputs34);
+        assert_close(settled(&mut r), [0.4, 0.4, 0.2, 0.2]);
+        // Both in full in the middle of the mix, only the master at the end.
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::PhonesMix { mix: 0.5 }),
+        );
+        assert_close(settled(&mut r), [0.4, 0.4, 0.6, 0.6]);
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::PhonesMix { mix: 1.0 }),
+        );
+        // The master knob turns the room down, not the headphones.
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::Master { db: -20.0 }),
+        );
+        assert_close(settled(&mut r), [0.04, 0.04, 0.4, 0.4]);
+        // Off means silent on 3 and 4 and an untouched master.
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::PhonesOutput {
+                output: PhonesOutput::Off,
+            }),
+        );
+        assert_close(settled(&mut r), [0.04, 0.04, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn split_puts_the_master_left_and_the_headphones_right() {
+        use crate::mixer::PhonesOutput;
+
+        let (mut r, mut link) = cueing(PhonesOutput::Split);
+        assert_close(settled(&mut r), [0.4, 0.2, 0.0, 0.0]);
+        // Switching back fades instead of clicking.
+        push(
+            &mut link,
+            EngineCommand::Mixer(MixerControl::PhonesOutput {
+                output: PhonesOutput::Off,
+            }),
+        );
+        let out = render(&mut r, 1024);
+        let right: Vec<f32> = out.iter().skip(1).step_by(2).copied().collect();
+        assert!(right.windows(2).all(|w| (w[1] - w[0]).abs() < 0.01));
+        assert!((right[1023] - 0.4).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_headphones_are_limited_too() {
+        let (mut r, mut link) = cueing(crate::mixer::PhonesOutput::Outputs34);
+        for control in [
+            MixerControl::Trim { deck: 1, db: 12.0 },
+            MixerControl::Cue { deck: 0, on: true },
+            MixerControl::PhonesMix { mix: 0.5 },
+        ] {
+            push(&mut link, EngineCommand::Mixer(control));
+        }
+        settled(&mut r);
+        assert!(r.phones(4096).iter().flatten().all(|s| s.abs() < 0.945));
     }
 }

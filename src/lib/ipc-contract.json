@@ -42,6 +42,7 @@
     "mixer": {
       "channels": [
         {
+          "cue": false,
           "eqDb": {
             "high": 0.0,
             "low": 0.0,
@@ -59,6 +60,7 @@
           "trimDb": 0.0
         },
         {
+          "cue": false,
           "eqDb": {
             "high": 0.0,
             "low": 0.0,
@@ -76,6 +78,7 @@
           "trimDb": 0.0
         },
         {
+          "cue": false,
           "eqDb": {
             "high": 0.0,
             "low": 0.0,
@@ -93,6 +96,7 @@
           "trimDb": 0.0
         },
         {
+          "cue": false,
           "eqDb": {
             "high": 0.0,
             "low": 0.0,
@@ -114,7 +118,12 @@
       "curve": "blend",
       "limiterDb": 0.0,
       "masterDb": 0.0,
-      "masterPeak": 0.0
+      "masterPeak": 0.0,
+      "phones": {
+        "levelDb": -12.0,
+        "mix": 0.0,
+        "output": "off"
+      }
     },
     "sentAtNs": 2000000,
     "stats": {
@@ -190,6 +199,23 @@
     {
       "db": -6.0,
       "type": "master"
+    },
+    {
+      "deck": 1,
+      "on": true,
+      "type": "cue"
+    },
+    {
+      "output": "outputs34",
+      "type": "phonesOutput"
+    },
+    {
+      "mix": 0.25,
+      "type": "phonesMix"
+    },
+    {
+      "db": -18.0,
+      "type": "phonesLevel"
     }
   ],
   "outputChange": {

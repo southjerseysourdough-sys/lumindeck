@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Headphone cue: a button on each channel sends it to the headphones before its fader, with a mix
+  knob (cue to master) and a level knob. The headphones use outputs 3 and 4 of a device that has
+  them, or split a stereo output into master left and headphones right. Off by default.
 - Key lock on each deck: the tempo changes, the key does not. Play starts in key at once, and a
   scratch still sounds like vinyl.
 - Key shift by semitones, up to an octave either way. Double-click the readout for the original key.

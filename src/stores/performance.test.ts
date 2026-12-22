@@ -12,6 +12,7 @@ const mixer = (crossfader: number): MixerSnapshot => ({
   masterDb: 0,
   masterPeak: 0,
   limiterDb: 0,
+  phones: { output: 'off', mix: 0, levelDb: -12 },
   channels: [mixerChannel('a'), mixerChannel('b')],
 });
 

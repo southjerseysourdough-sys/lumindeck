@@ -3,6 +3,7 @@ import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
 import type { EqBand, MixerChannel, MixerSide } from '@/lib/engine/types';
 import { formatFilter } from '@/lib/performance/filter';
+import { CueButton } from './phones-panel';
 import { setFader, setFilter, toggleKill, useFader, useFilter, useKill } from '@/stores/tone';
 
 const SIDES = [
@@ -88,7 +89,7 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             value={trim}
             onValueChange={setTrim}
           />
-          <span />
+          <CueButton deck={deck} letter={letter} />
           <EqRow {...eq} band="high" legend="Hi" shortcut="K" initial={initial.eqDb.high} />
           <EqRow {...eq} band="mid" legend="Mid" shortcut="J" initial={initial.eqDb.mid} />
           <EqRow {...eq} band="low" legend="Low" shortcut="H" initial={initial.eqDb.low} />

@@ -93,11 +93,11 @@ where
                 .checked_duration_since(ts.callback)
                 .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(0));
             let frames = data.len() / channels;
-            blocks.run(start, latency, frames, |first, pairs| {
+            blocks.run(start, latency, frames, |first, quads| {
                 let out = &mut data[first * channels..];
-                for (frame, pair) in out.chunks_exact_mut(channels).zip(pairs) {
+                for (frame, quad) in out.chunks_exact_mut(channels).zip(quads) {
                     for (ch, sample) in frame.iter_mut().enumerate() {
-                        *sample = T::from_sample(pair.get(ch).copied().unwrap_or(0.0));
+                        *sample = T::from_sample(quad.get(ch).copied().unwrap_or(0.0));
                     }
                 }
             });

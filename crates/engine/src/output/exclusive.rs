@@ -352,12 +352,12 @@ impl ExclusiveStream {
         let frame_bytes = width * self.channels;
         let bytes = &mut self.bytes;
         self.blocks
-            .run(start, latency_ns, self.frames as usize, |first, pairs| {
+            .run(start, latency_ns, self.frames as usize, |first, quads| {
                 let out = &mut bytes[first * frame_bytes..];
-                for (frame, pair) in out.chunks_exact_mut(frame_bytes).zip(pairs) {
-                    // Channels past the second stay at the silence they were created with.
-                    for (sample, value) in frame.chunks_exact_mut(width).zip(pair) {
-                        encoder.write(*value, sample);
+                for (frame, quad) in out.chunks_exact_mut(frame_bytes).zip(quads) {
+                    // Channels past the fourth stay at the silence they were created with.
+                    for (sample, value) in frame.chunks_exact_mut(width).zip(quad) {
+                        encoder.write(value, sample);
                     }
                 }
             });

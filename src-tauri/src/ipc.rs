@@ -66,7 +66,7 @@ pub struct EngineEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lumindeck_engine::mixer::{Band, Curve, Side};
+    use lumindeck_engine::mixer::{Band, Curve, PhonesOutput, Side};
     use lumindeck_engine::{ExclusiveSupport, MixerControl, OutputDevice, OutputMode};
     use std::path::PathBuf;
 
@@ -168,6 +168,10 @@ mod tests {
                 MixerControl::Kill { deck: 1, band: Band::High, on: true },
                 MixerControl::Filter { deck: 0, position: -0.25 },
                 MixerControl::Master { db: -6.0 },
+                MixerControl::Cue { deck: 1, on: true },
+                MixerControl::PhonesOutput { output: PhonesOutput::Outputs34 },
+                MixerControl::PhonesMix { mix: 0.25 },
+                MixerControl::PhonesLevel { db: -18.0 },
             ],
         })
     }

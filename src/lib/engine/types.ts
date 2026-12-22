@@ -123,7 +123,19 @@ export interface MixerChannel {
   kills: Record<EqBand, boolean>;
   /** -1 low pass closed, 0 off, 1 high pass fully up. */
   filter: number;
+  /** Heard in the headphones, before the fader. */
+  cue: boolean;
   peak: number;
+}
+
+/** Split: master left, headphones right. Outputs 3/4 need a device that has them. */
+export type PhonesOutput = 'off' | 'split' | 'outputs34';
+
+export interface PhonesSnapshot {
+  output: PhonesOutput;
+  /** 0 plays only the cued channels, 1 only the master. */
+  mix: number;
+  levelDb: number;
 }
 
 export interface MixerSnapshot {
@@ -133,6 +145,7 @@ export interface MixerSnapshot {
   masterPeak: number;
   /** How far the limiter is turning the master down, in dB. */
   limiterDb: number;
+  phones: PhonesSnapshot;
   channels: MixerChannel[];
 }
 
@@ -145,7 +158,11 @@ export type MixerControl =
   | { type: 'eq'; deck: number; band: EqBand; db: number }
   | { type: 'kill'; deck: number; band: EqBand; on: boolean }
   | { type: 'filter'; deck: number; position: number }
-  | { type: 'master'; db: number };
+  | { type: 'master'; db: number }
+  | { type: 'cue'; deck: number; on: boolean }
+  | { type: 'phonesOutput'; output: PhonesOutput }
+  | { type: 'phonesMix'; mix: number }
+  | { type: 'phonesLevel'; db: number };
 
 export interface EngineEvent {
   sentAtNs: number;

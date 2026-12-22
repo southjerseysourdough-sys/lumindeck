@@ -42,6 +42,7 @@ describe('IPC contract', () => {
       masterDb: 0,
       masterPeak: 0,
       limiterDb: 0,
+      phones: { output: 'off', mix: 0, levelDb: -12 },
       channels: (['a', 'b', 'thru', 'thru'] as const).map((side) => ({
         side,
         trimDb: 0,
@@ -49,6 +50,7 @@ describe('IPC contract', () => {
         eqDb: { low: 0, mid: 0, high: 0 },
         kills: { low: false, mid: false, high: false },
         filter: 0,
+        cue: false,
         peak: 0,
       })),
     } satisfies MixerSnapshot);
@@ -62,6 +64,10 @@ describe('IPC contract', () => {
       { type: 'kill', deck: 1, band: 'high', on: true },
       { type: 'filter', deck: 0, position: -0.25 },
       { type: 'master', db: -6 },
+      { type: 'cue', deck: 1, on: true },
+      { type: 'phonesOutput', output: 'outputs34' },
+      { type: 'phonesMix', mix: 0.25 },
+      { type: 'phonesLevel', db: -18 },
     ] satisfies MixerControl[]);
   });
 

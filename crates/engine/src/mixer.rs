@@ -66,18 +66,92 @@ impl<T> Bands<T> {
     }
 }
 
+/// Where the headphone sound goes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PhonesOutput {
+    #[default]
+    Off,
+    /// Master in mono on the left output, headphones in mono on the right. For a stereo device
+    /// with a splitter cable.
+    Split,
+    /// Outputs 3 and 4 of a device that has them. Never chosen automatically: on a surround device
+    /// these are the centre speaker and the subwoofer.
+    Outputs34,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhonesSnapshot {
+    pub output: PhonesOutput,
+    /// 0 plays only the cued channels, 1 only the master, both in full at 0.5.
+    pub mix: f32,
+    pub level_db: f32,
+}
+
+impl Default for PhonesSnapshot {
+    fn default() -> Self {
+        Self {
+            output: PhonesOutput::Off,
+            mix: 0.0,
+            // Headphones are close to the ears: start well below full level.
+            level_db: -12.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MixerControl {
-    Crossfader { position: f32 },
-    Curve { curve: Curve },
-    Trim { deck: usize, db: f32 },
-    Fader { deck: usize, level: f32 },
-    Assignment { deck: usize, side: Side },
-    Eq { deck: usize, band: Band, db: f32 },
-    Kill { deck: usize, band: Band, on: bool },
-    Filter { deck: usize, position: f32 },
-    Master { db: f32 },
+    Crossfader {
+        position: f32,
+    },
+    Curve {
+        curve: Curve,
+    },
+    Trim {
+        deck: usize,
+        db: f32,
+    },
+    Fader {
+        deck: usize,
+        level: f32,
+    },
+    Assignment {
+        deck: usize,
+        side: Side,
+    },
+    Eq {
+        deck: usize,
+        band: Band,
+        db: f32,
+    },
+    Kill {
+        deck: usize,
+        band: Band,
+        on: bool,
+    },
+    Filter {
+        deck: usize,
+        position: f32,
+    },
+    Master {
+        db: f32,
+    },
+    /// Sends the channel to the headphones, before its fader.
+    Cue {
+        deck: usize,
+        on: bool,
+    },
+    PhonesOutput {
+        output: PhonesOutput,
+    },
+    PhonesMix {
+        mix: f32,
+    },
+    PhonesLevel {
+        db: f32,
+    },
 }
 
 impl MixerControl {
@@ -88,8 +162,14 @@ impl MixerControl {
             | Self::Assignment { deck, .. }
             | Self::Eq { deck, .. }
             | Self::Kill { deck, .. }
-            | Self::Filter { deck, .. } => Some(deck),
-            Self::Crossfader { .. } | Self::Curve { .. } | Self::Master { .. } => None,
+            | Self::Filter { deck, .. }
+            | Self::Cue { deck, .. } => Some(deck),
+            Self::Crossfader { .. }
+            | Self::Curve { .. }
+            | Self::Master { .. }
+            | Self::PhonesOutput { .. }
+            | Self::PhonesMix { .. }
+            | Self::PhonesLevel { .. } => None,
         }
     }
 }
@@ -104,6 +184,8 @@ pub struct ChannelSnapshot {
     pub kills: Bands<bool>,
     /// -1 is low pass closed, 0 off, 1 high pass fully up.
     pub filter: f32,
+    /// The channel is heard in the headphones.
+    pub cue: bool,
     /// Linear peak after the channel fader, before the crossfader.
     pub peak: f32,
 }
@@ -117,6 +199,7 @@ pub struct MixerSnapshot {
     pub master_peak: f32,
     /// How far the limiter is pulling the master down, in dB (0 when idle).
     pub limiter_db: f32,
+    pub phones: PhonesSnapshot,
     pub channels: [ChannelSnapshot; MAX_DECKS],
 }
 
@@ -128,6 +211,15 @@ impl MixerSnapshot {
             MixerControl::Curve { curve: self.curve },
             MixerControl::Crossfader {
                 position: self.crossfader,
+            },
+            MixerControl::PhonesOutput {
+                output: self.phones.output,
+            },
+            MixerControl::PhonesMix {
+                mix: self.phones.mix,
+            },
+            MixerControl::PhonesLevel {
+                db: self.phones.level_db,
             },
         ];
         for (deck, c) in self.channels.iter().enumerate() {
@@ -145,6 +237,7 @@ impl MixerSnapshot {
                     deck,
                     position: c.filter,
                 },
+                MixerControl::Cue { deck, on: c.cue },
             ]);
             for band in [Band::Low, Band::Mid, Band::High] {
                 controls.push(MixerControl::Eq {
@@ -171,6 +264,7 @@ impl Default for MixerSnapshot {
             master_db: 0.0,
             master_peak: 0.0,
             limiter_db: 0.0,
+            phones: PhonesSnapshot::default(),
             channels: std::array::from_fn(|deck| ChannelSnapshot {
                 trim_db: 0.0,
                 fader: 1.0,
@@ -182,13 +276,14 @@ impl Default for MixerSnapshot {
                 eq_db: Bands::default(),
                 kills: Bands::default(),
                 filter: 0.0,
+                cue: false,
                 peak: 0.0,
             }),
         }
     }
 }
 
-const MASTER_WORDS: usize = 5;
+const MASTER_WORDS: usize = 8;
 const CHANNEL_WORDS: usize = 9;
 const MIXER_WORDS: usize = MASTER_WORDS + MAX_DECKS * CHANNEL_WORDS;
 
@@ -205,6 +300,9 @@ impl MixerState {
             pack(s.master_db),
             pack(s.master_peak),
             pack(s.limiter_db),
+            s.phones.output as u64,
+            pack(s.phones.mix),
+            pack(s.phones.level_db),
         ]);
         let channels = channels.as_chunks_mut::<CHANNEL_WORDS>().0;
         for (words, channel) in channels.iter_mut().zip(s.channels) {
@@ -217,7 +315,10 @@ impl MixerState {
                 pack(channel.eq_db.low),
                 pack(channel.eq_db.mid),
                 pack(channel.eq_db.high),
-                u64::from(kills.low) | (u64::from(kills.mid) << 1) | (u64::from(kills.high) << 2),
+                u64::from(kills.low)
+                    | (u64::from(kills.mid) << 1)
+                    | (u64::from(kills.high) << 2)
+                    | (u64::from(channel.cue) << 3),
                 pack(channel.filter),
             ];
         }
@@ -238,8 +339,17 @@ impl MixerState {
             master_db: unpack(master[2]),
             master_peak: unpack(master[3]),
             limiter_db: unpack(master[4]),
+            phones: PhonesSnapshot {
+                output: match master[5] {
+                    n if n == PhonesOutput::Split as u64 => PhonesOutput::Split,
+                    n if n == PhonesOutput::Outputs34 as u64 => PhonesOutput::Outputs34,
+                    _ => PhonesOutput::Off,
+                },
+                mix: unpack(master[6]),
+                level_db: unpack(master[7]),
+            },
             channels: std::array::from_fn(|deck| {
-                let [trim, fader, side, peak, low, mid, high, kills, filter] = channels[deck];
+                let [trim, fader, side, peak, low, mid, high, flags, filter] = channels[deck];
                 ChannelSnapshot {
                     trim_db: unpack(trim),
                     fader: unpack(fader),
@@ -254,10 +364,11 @@ impl MixerState {
                         high: unpack(high),
                     },
                     kills: Bands {
-                        low: kills & 1 != 0,
-                        mid: kills & 2 != 0,
-                        high: kills & 4 != 0,
+                        low: flags & 1 != 0,
+                        mid: flags & 2 != 0,
+                        high: flags & 4 != 0,
                     },
+                    cue: flags & 8 != 0,
                     filter: unpack(filter),
                     peak: unpack(peak),
                 }
@@ -325,12 +436,18 @@ pub(crate) struct Channel {
     filter: SweepFilter,
     level: Ramp,
     cross: Ramp,
+    cue: Ramp,
 }
 
 impl Channel {
     fn update_level(&mut self) {
         self.level
             .set(db_gain(self.state.trim_db) * self.state.fader);
+        self.cue.set(if self.state.cue {
+            db_gain(self.state.trim_db)
+        } else {
+            0.0
+        });
     }
 
     fn update_eq(&mut self) {
@@ -346,13 +463,23 @@ impl Channel {
         self.filter.settle();
         self.level.settle();
         self.cross.settle();
+        self.cue.settle();
     }
 
-    /// Mixes one frame in. `transport` is the deck's own fade; it comes after the EQ and filter
+    /// Mixes one frame into the master and the headphones. `transport` is the deck's own fade; it comes after the EQ and filter
     /// so their tails fade with it and nothing is left ringing when the deck stops.
     #[inline]
-    pub(crate) fn add(&mut self, out: &mut [f32; 2], sample: [f32; 2], transport: f32) {
+    pub(crate) fn add(
+        &mut self,
+        out: &mut [f32; 2],
+        phones: &mut [f32; 2],
+        sample: [f32; 2],
+        transport: f32,
+    ) {
         let shaped = self.filter.run(self.eq.run(sample.map(f64::from)));
+        let cue = transport * self.cue.next_value();
+        phones[0] += shaped[0] as f32 * cue;
+        phones[1] += shaped[1] as f32 * cue;
         let gain = transport * self.level.next_value();
         let [left, right] = shaped.map(|s| s as f32 * gain);
         self.state.peak = self.state.peak.max(left.abs()).max(right.abs());
@@ -372,6 +499,71 @@ pub(crate) struct Mixer {
     master_peak: f32,
     limiter: Limiter,
     limiter_db: f32,
+    phones: Phones,
+}
+
+/// The headphone side of the mixer: cued channels and the master blended, then limited with the
+/// same delay as the master so both stay in time.
+#[derive(Debug)]
+struct Phones {
+    state: PhonesSnapshot,
+    cue: Ramp,
+    program: Ramp,
+    /// 1 while the main outputs carry master left and headphones right.
+    split: Ramp,
+    /// 1 while outputs 3 and 4 carry the headphones.
+    pair: Ramp,
+    limiter: Limiter,
+}
+
+impl Phones {
+    fn new(sample_rate: u32) -> Self {
+        let ramp = || Ramp::new(0.0, SMOOTH_FRAMES);
+        let mut phones = Self {
+            state: PhonesSnapshot::default(),
+            cue: ramp(),
+            program: ramp(),
+            split: ramp(),
+            pair: ramp(),
+            limiter: Limiter::new(sample_rate, CEILING),
+        };
+        phones.update();
+        phones.cue.settle();
+        phones.program.settle();
+        phones
+    }
+
+    fn update(&mut self) {
+        let PhonesSnapshot {
+            output,
+            mix,
+            level_db,
+        } = self.state;
+        let level = db_gain(level_db);
+        self.cue.set(level * (2.0 * (1.0 - mix)).min(1.0));
+        self.program.set(level * (2.0 * mix).min(1.0));
+        let on = |wanted| if output == wanted { 1.0 } else { 0.0 };
+        self.split.set(on(PhonesOutput::Split));
+        self.pair.set(on(PhonesOutput::Outputs34));
+    }
+
+    /// Turns one frame of cued channels in `phones` into what outputs 3 and 4 play, and puts the
+    /// split pair in `main` when asked. `program` is the mix before the master knob, so turning
+    /// the room down leaves the headphones alone.
+    #[inline]
+    fn finish(&mut self, phones: &mut [f32; 2], program: [f32; 2], main: &mut [f32; 2]) {
+        let (cue, level) = (self.cue.next_value(), self.program.next_value());
+        let heard = std::array::from_fn(|c| phones[c] * cue + program[c] * level);
+        let (heard, _) = self.limiter.run(heard);
+        let split = self.split.next_value();
+        if split > 0.0 {
+            let mono = |frame: [f32; 2]| (frame[0] + frame[1]) * 0.5;
+            let pair = [mono(*main), mono(heard)];
+            *main = std::array::from_fn(|c| main[c] + (pair[c] - main[c]) * split);
+        }
+        let pair = self.pair.next_value();
+        *phones = heard.map(|s| s * pair);
+    }
 }
 
 impl Mixer {
@@ -384,6 +576,7 @@ impl Mixer {
                 filter: SweepFilter::new(sample_rate),
                 level: Ramp::new(1.0, SMOOTH_FRAMES),
                 cross: Ramp::new(routed_gain(state.side, weights), SMOOTH_FRAMES),
+                cue: Ramp::new(0.0, SMOOTH_FRAMES),
                 state,
             }),
             crossfader: snapshot.crossfader,
@@ -393,6 +586,7 @@ impl Mixer {
             master_peak: 0.0,
             limiter: Limiter::new(sample_rate, CEILING),
             limiter_db: 0.0,
+            phones: Phones::new(sample_rate),
         }
     }
 
@@ -459,6 +653,24 @@ impl Mixer {
                 self.master_db = db.clamp(-60.0, 0.0);
                 self.master.set(db_gain(self.master_db));
             }
+            MixerControl::Cue { deck, on } => {
+                if let Some(channel) = self.channels.get_mut(deck) {
+                    channel.state.cue = on;
+                    channel.update_level();
+                }
+            }
+            MixerControl::PhonesOutput { output } => {
+                self.phones.state.output = output;
+                self.phones.update();
+            }
+            MixerControl::PhonesMix { mix } if mix.is_finite() => {
+                self.phones.state.mix = mix.clamp(0.0, 1.0);
+                self.phones.update();
+            }
+            MixerControl::PhonesLevel { db } if db.is_finite() => {
+                self.phones.state.level_db = db.clamp(-60.0, 0.0);
+                self.phones.update();
+            }
             _ => {}
         }
     }
@@ -475,12 +687,16 @@ impl Mixer {
         }
     }
 
-    pub(crate) fn finish(&mut self, out: &mut [f32]) {
+    /// Turns the summed channels in `out` into the main outputs, and the cued channels in `phones`
+    /// into outputs 3 and 4.
+    pub(crate) fn finish(&mut self, out: &mut [[f32; 2]], phones: &mut [[f32; 2]]) {
         let mut lowest = 1.0_f32;
-        for frame in out.as_chunks_mut::<2>().0 {
+        for (frame, phones) in out.iter_mut().zip(phones) {
             let level = self.master.next_value();
-            let (limited, gain) = self.limiter.run(frame.map(|s| s * level));
+            let program = *frame;
+            let (limited, gain) = self.limiter.run(program.map(|s| s * level));
             *frame = limited;
+            self.phones.finish(phones, program, frame);
             lowest = lowest.min(gain);
             self.master_peak = self.master_peak.max(limited[0].abs()).max(limited[1].abs());
         }
@@ -498,6 +714,7 @@ impl Mixer {
             master_db: self.master_db,
             master_peak: self.master_peak,
             limiter_db: self.limiter_db,
+            phones: self.phones.state,
             channels: std::array::from_fn(|deck| self.channels[deck].state),
         }
     }
@@ -549,6 +766,12 @@ mod tests {
                 deck: 0,
                 position: -0.5,
             },
+            MixerControl::Cue { deck: 1, on: true },
+            MixerControl::PhonesOutput {
+                output: PhonesOutput::Split,
+            },
+            MixerControl::PhonesMix { mix: 0.3 },
+            MixerControl::PhonesLevel { db: -20.0 },
         ] {
             mixer.apply(change);
         }

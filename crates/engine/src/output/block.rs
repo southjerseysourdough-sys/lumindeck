@@ -27,13 +27,13 @@ impl BlockRenderer {
     }
 
     /// Renders `frames` frames whose first one is heard `latency_ns` after `start`. `write`
-    /// receives each stereo block with the index of its first frame.
+    /// receives the index of each block's first frame and its frames for outputs 1 to 4.
     pub(super) fn run(
         &mut self,
         start: Instant,
         latency_ns: u64,
         frames: usize,
-        mut write: impl FnMut(usize, &[[f32; 2]]),
+        mut write: impl FnMut(usize, &mut dyn Iterator<Item = [f32; 4]>),
     ) {
         let counters = &self.shared.counters;
         let now_ns = self.shared.nanos_since_start(start);
@@ -47,7 +47,13 @@ impl BlockRenderer {
             let block = (frames - done).min(MAX_BLOCK_FRAMES);
             let stereo = &mut self.scratch[..block * 2];
             self.renderer.process(stereo, heard_at);
-            write(done, stereo.as_chunks::<2>().0);
+            let main = stereo.as_chunks::<2>().0;
+            let phones = self.renderer.phones(block);
+            let mut quads = main
+                .iter()
+                .zip(phones)
+                .map(|(&[l, r], &[cue_l, cue_r])| [l, r, cue_l, cue_r]);
+            write(done, &mut quads);
             heard_at += block as u64 * 1_000_000_000 / u64::from(self.rate.max(1));
             done += block;
         }

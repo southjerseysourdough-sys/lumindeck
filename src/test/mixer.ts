@@ -8,6 +8,7 @@ export function mixerChannel(side: MixerSide): MixerChannel {
     eqDb: { low: 0, mid: 0, high: 0 },
     kills: { low: false, mid: false, high: false },
     filter: 0,
+    cue: false,
     peak: 0,
   };
 }
@@ -20,6 +21,7 @@ export function mixerSnapshot(): MixerSnapshot {
     masterDb: 0,
     masterPeak: 0,
     limiterDb: 0,
+    phones: { output: 'off', mix: 0, levelDb: -12 },
     channels: [mixerChannel('a'), mixerChannel('b')],
   };
 }

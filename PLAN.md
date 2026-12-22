@@ -136,8 +136,10 @@ identifier: `com.lumindae.lumindeck`.
 - Changing the output keeps tracks, positions, pitch and the mixer. A refused change returns to the
   previous output. Settings live in `settings.json` in the app's config folder.
 - A stream with no callback for a second counts as stopped, whatever error code came with it.
-- Headphone cue: if the device has 4 or more outputs, master goes to 1/2 and cue to 3/4. On a
-  stereo-only device, split mono mode (master mono left, cue mono right). A second separate device
+- Headphone cue: master on 1/2 and cue on 3/4 of a device with 4 or more outputs, or split mono on
+  any device (master mono left, cue mono right). The user picks it and it starts off. It is never
+  automatic, because on a surround device 3/4 are the centre speaker and the subwoofer: the dev
+  machine's default output reports 8 channels. A second separate device
   for cue is phase 2 stretch work, because two clocks need drift correction (rubato).
 - ASIO: optional Cargo feature `asio` through cpal's ASIO host. Not in default or CI builds.
   See 4.3 for license terms and setup.
@@ -476,7 +478,16 @@ because keys and mouse both drive them. Checked in the real app with keys, mouse
 - The C and C++ runtimes are linked statically (`.cargo/config.toml`), so the app needs no Visual
   C++ redistributable.
 
-Still open in phase 2: cue bus, format verification.
+**Headphone slice built (2026-12-22).** Cue buttons, headphone output, mix and level.
+
+- A cued channel is taken after EQ and filter, before its fader. The headphones hear the master
+  before its knob, so turning the room down leaves them alone. They have their own limiter with the
+  same delay as the master's, so both stay in time.
+- Changing to a device without outputs 3 and 4 turns that routing off instead of losing it silently.
+- Tested by sample values in the engine and by clicks in the real app. Not yet heard on a real
+  four-output interface or through a splitter cable.
+
+Still open in phase 2: format verification.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 
