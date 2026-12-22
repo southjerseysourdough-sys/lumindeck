@@ -457,7 +457,11 @@ on its own at 44.1, 48 and 96 kHz.
 
 **Output slice built (2026-12-22).** Exclusive mode, device and buffer settings; see 2.4.
 
-Still open in phase 2: pitch bend and step keys, channel fader keys, key lock, cue bus, format
+**Nudge slice built (2026-12-22).** `EngineCommand::Bend` multiplies the motor speed and leaves the
+fader's pitch alone, so a released bend is exact. Pitch and channel faders moved to shared stores
+because keys and mouse both drive them. Checked in the real app with keys, mouse drag and wheel.
+
+Still open in phase 2: key lock, cue bus, format
 verification.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)

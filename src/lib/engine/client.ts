@@ -20,6 +20,7 @@ export const engine = {
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
   setPitch: (deck: number, ratio: number) => invoke<null>('set_pitch', { deck, ratio }),
+  bend: (deck: number, ratio: number) => invoke<null>('bend', { deck, ratio }),
   scratchGrab: (deck: number) => invoke<null>('scratch_grab', { deck }),
   scratchMove: (deck: number, seconds: number) => invoke<null>('scratch_move', { deck, seconds }),
   scratchRelease: (deck: number) => invoke<null>('scratch_release', { deck }),

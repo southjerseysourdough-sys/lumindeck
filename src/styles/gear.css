@@ -424,6 +424,20 @@
   white-space: nowrap;
 }
 
+.gear-pitch .gear-key-hint {
+  margin: -2px 0 -1px;
+  font-size: max(8px, 1.9cqw);
+}
+
+.gear-key-hint b {
+  color: var(--gear-print);
+}
+
+.gear-key-hint b[data-lit] {
+  color: var(--strip-accent);
+  text-shadow: 0 0 6px var(--strip-accent);
+}
+
 .gear-lamp {
   display: flex;
   align-items: center;

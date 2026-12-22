@@ -77,7 +77,7 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 
 | Action                            | Result                                                      |
 | --------------------------------- | ----------------------------------------------------------- |
-| Wheel over a deck                 | Nudge (pitch bend) while scrolling; fine scrub when paused. |
+| Wheel over a deck                 | Nudge (4 percent) while scrolling; 20 ms steps when paused. |
 | Drag a knob vertically            | Adjust. Shift+drag for fine. Double-click resets.           |
 | Wheel over a knob or fader        | Step adjust.                                                |
 | Drag a fader, crossfader or pitch | Adjust (Radix Slider).                                      |
@@ -123,8 +123,8 @@ but never click.
 | ------------- | --------------------------------------------------------------------------- |
 | `5`–`8`       | Hot cues 5–8                                                                |
 | `↑` / `↓`     | Channel fader up / down (Shift: other deck)                                 |
-| `[` / `]`     | Pitch bend down / up while held                                             |
-| `-` / `=`     | Pitch fader step down / up                                                  |
+| `[` / `]`     | Pitch bend down / up while held (4 percent)                                 |
+| `-` / `=`     | Pitch fader step down / up; hold to run                                     |
 | `H`, `J`, `K` | Low, mid, high kill (toggle)                                                |
 | `N` / `M`     | Filter toward low pass / high pass while held; stops at off on the way back |
 | `?`           | Shortcut overlay (shows live key state)                                     |

@@ -1,18 +1,9 @@
-import { useState, type KeyboardEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import { Slider, ToggleGroup } from 'radix-ui';
-import { useEngineControl } from '@/hooks/use-engine-control';
-import { engine } from '@/lib/engine/client';
-import {
-  clampPercent,
-  formatPercent,
-  PITCH_RANGES,
-  PITCH_STEP,
-  readRatio,
-  toPercent,
-  toRatio,
-  type PlatterSpeed,
-} from '@/lib/performance/pitch';
+import { formatPercent, PITCH_STEP } from '@/lib/performance/pitch';
+import { bendRatio, usePerformanceStore } from '@/stores/performance';
 import { useEngineStore } from '@/stores/engine';
+import { nextPitchRange, setPitchPercent, setPlatterSpeed, useDeckPitch } from '@/stores/pitch';
 
 /** Fader scale marks, as a share of the range from full slow (top) to full fast (bottom). */
 const MARKS = Array.from({ length: 17 }, (_, i) => i / 8 - 1);
@@ -22,37 +13,20 @@ interface PitchControlsProps {
   letter: string;
 }
 
-function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { initial: number }) {
-  const [ratio, setRatio] = useEngineControl(
-    initial,
-    (next: number) => engine.setPitch(deck, next),
-    'Could not change the pitch',
-  );
-  const [{ speed, range }, setSwitches] = useState(() => readRatio(initial));
-  const percent = toPercent(speed, ratio);
+/** Speed switch and pitch fader. They appear once the engine has reported its current pitch. */
+export function PitchControls({ deck, letter }: PitchControlsProps) {
+  const ready = useEngineStore((s) => s.decks[deck] !== undefined);
+  const { speed, range, percent } = useDeckPitch(deck);
+  const bend = usePerformanceStore((s) => bendRatio(s, deck));
+  if (!ready) return null;
   const step = PITCH_STEP[range];
   const steps = Math.round(range / step);
-
-  const setPercent = (next: number) => {
-    setRatio(toRatio(speed, clampPercent(next, range)));
-  };
-
-  const changeSpeed = (next: PlatterSpeed) => {
-    setSwitches({ speed: next, range });
-    setRatio(toRatio(next, percent));
-  };
-
-  const nextRange = () => {
-    const next = PITCH_RANGES[(PITCH_RANGES.indexOf(range) + 1) % PITCH_RANGES.length] ?? 8;
-    setSwitches({ speed, range: next });
-    setRatio(toRatio(speed, clampPercent(percent, next)));
-  };
 
   // Home would run to full slow; on a pitch fader the useful home is zero.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Home') return;
     event.preventDefault();
-    setPercent(0);
+    setPitchPercent(deck, 0);
   };
 
   return (
@@ -61,8 +35,8 @@ function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { ini
         type="single"
         value={String(speed)}
         onValueChange={(value) => {
-          if (value === '33') changeSpeed(33);
-          else if (value === '45') changeSpeed(45);
+          if (value === '33') setPlatterSpeed(deck, 33);
+          else if (value === '45') setPlatterSpeed(deck, 45);
         }}
         aria-label={`Deck ${letter} platter speed`}
         className="gear-speed"
@@ -76,9 +50,16 @@ function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { ini
       </ToggleGroup.Root>
 
       <div className="gear-pitch">
-        <output className="gear-pitch-value" aria-label={`Deck ${letter} pitch percent`}>
+        <output
+          className="gear-pitch-value"
+          title="[ and ] nudge while held, - and = step the pitch"
+          aria-label={`Deck ${letter} pitch percent`}
+        >
           {formatPercent(percent)}
         </output>
+        <span className="gear-key-hint" aria-hidden>
+          <b data-lit={bend < 1 || undefined}>[</b> bend <b data-lit={bend > 1 || undefined}>]</b>
+        </span>
         <div className="gear-pitch-slot">
           <div className="gear-pitch-marks" aria-hidden>
             {MARKS.map((mark, i) => (
@@ -95,10 +76,10 @@ function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { ini
             max={steps}
             value={[Math.round(percent / step)]}
             onValueChange={([value]) => {
-              if (value !== undefined) setPercent(value * step);
+              if (value !== undefined) setPitchPercent(deck, value * step);
             }}
             onDoubleClick={() => {
-              setPercent(0);
+              setPitchPercent(deck, 0);
             }}
             onKeyDownCapture={onKeyDown}
             className="gear-fader"
@@ -114,7 +95,9 @@ function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { ini
         </div>
         <button
           type="button"
-          onClick={nextRange}
+          onClick={() => {
+            nextPitchRange(deck);
+          }}
           aria-label={`Deck ${letter} pitch range, plus or minus ${String(range)} percent`}
           title="Change the pitch range"
           className="gear-range"
@@ -124,13 +107,4 @@ function LivePitchControls({ deck, letter, initial }: PitchControlsProps & { ini
       </div>
     </>
   );
-}
-
-/** Speed switch and pitch fader. They appear once the engine has reported its current pitch. */
-export function PitchControls({ deck, letter }: PitchControlsProps) {
-  const ready = useEngineStore((s) => s.decks[deck] !== undefined);
-  const initial = useEngineStore.getState().decks[deck]?.pitch;
-  return ready && initial !== undefined ? (
-    <LivePitchControls deck={deck} letter={letter} initial={initial} />
-  ) : null;
 }

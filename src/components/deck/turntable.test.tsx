@@ -3,10 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { DeckSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
+import { bendRatio, usePerformanceStore } from '@/stores/performance';
+import { usePitchStore } from '@/stores/pitch';
 import { Turntable } from './turntable';
 
 vi.mock('@/lib/engine/client', () => ({
   engine: {
+    seek: vi.fn(() => Promise.resolve(null)),
     setPitch: vi.fn(() => Promise.resolve(null)),
     scratchGrab: vi.fn(() => Promise.resolve(null)),
     scratchRelease: vi.fn(() => Promise.resolve(null)),
@@ -52,6 +55,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   useEngineStore.setState({ decks: [] });
+  usePitchStore.setState({ decks: {} });
+  usePerformanceStore.setState(usePerformanceStore.getInitialState());
 });
 
 it('drives the motor from the pitch fader, with down as faster and Home as zero', async () => {
@@ -112,4 +117,30 @@ it('grabs the record only when a track is loaded, and hides pitch until the engi
   expect(onTogglePlay).toHaveBeenCalledOnce();
   fireEvent.pointerDown(screen.getByRole('img', { name: 'Deck A record' }), { button: 0 });
   expect(engine.scratchGrab).toHaveBeenCalledWith(0);
+});
+
+it('nudges a playing deck with the wheel and lets go when the wheel rests', async () => {
+  useEngineStore.setState({ decks: [{ ...snapshot, playing: true }] });
+  renderDeck();
+  const record = screen.getByRole('img', { name: 'Deck A record' });
+  // Taking the event keeps the page from scrolling along.
+  expect(fireEvent.wheel(record, { deltaY: -100 })).toBe(false);
+  expect(bendRatio(usePerformanceStore.getState(), 0)).toBeGreaterThan(1);
+  fireEvent.wheel(record, { deltaY: 100 });
+  expect(bendRatio(usePerformanceStore.getState(), 0)).toBeLessThan(1);
+  await waitFor(() => {
+    expect(bendRatio(usePerformanceStore.getState(), 0)).toBe(1);
+  });
+  expect(engine.seek).not.toHaveBeenCalled();
+});
+
+it('moves a stopped record in fine steps with the wheel', () => {
+  useEngineStore.setState({ decks: [{ ...snapshot, position: 48_000 }] });
+  renderDeck();
+  const record = screen.getByRole('img', { name: 'Deck A record' });
+  fireEvent.wheel(record, { deltaY: -100 });
+  fireEvent.wheel(record, { deltaY: -100 });
+  const seeks = vi.mocked(engine.seek).mock.calls.map(([, seconds]) => seconds.toFixed(2));
+  expect(seeks).toEqual(['1.02', '1.04']);
+  expect(bendRatio(usePerformanceStore.getState(), 0)).toBe(1);
 });

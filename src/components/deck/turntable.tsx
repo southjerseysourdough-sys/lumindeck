@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { useScratchGesture } from '@/hooks/use-scratch-gesture';
+import { useWheelNudge } from '@/hooks/use-wheel-nudge';
 import { predictPosition } from '@/lib/engine/clock';
 import { ARM, armAngle, DECK, PLATTER } from '@/lib/gear/geometry';
 import { drawTurntable, paintTurntable, type TurntableLayers } from '@/lib/gear/paint';
@@ -40,6 +41,8 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   const drawn = useRef('');
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
   const { onPointerDown } = useScratchGesture(deck, loaded);
+  const plinthRef = useRef<HTMLDivElement>(null);
+  useWheelNudge(plinthRef, deck, loaded);
 
   useAnimationFrame((nowMs) => {
     const canvas = canvasRef.current;
@@ -93,14 +96,14 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   });
 
   return (
-    <div className="gear-plinth" style={{ aspectRatio: DECK.width / DECK.height }}>
+    <div ref={plinthRef} className="gear-plinth" style={{ aspectRatio: DECK.width / DECK.height }}>
       <canvas ref={canvasRef} className="absolute inset-0 size-full" aria-hidden />
       <div
         role="img"
         aria-label={`Deck ${letter} record`}
         aria-description={
           loaded
-            ? 'Hold the left mouse button and move the mouse up or down to scratch.'
+            ? 'Hold the left mouse button and move the mouse up or down to scratch. Turn the wheel to nudge.'
             : undefined
         }
         onPointerDown={onPointerDown}

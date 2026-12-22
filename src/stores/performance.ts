@@ -3,7 +3,18 @@ import { create } from 'zustand';
 import { engine, errorMessage } from '@/lib/engine/client';
 import type { MixerSnapshot } from '@/lib/engine/types';
 import { effectiveCrossfader, type FaderMode } from '@/lib/performance/crossfader';
+import { BEND } from '@/lib/performance/pitch';
 import { useEngineStore } from '@/stores/engine';
+
+/** A key moving a fader. The deck and starting point are fixed when the key goes down. */
+export interface HeldFader {
+  code: string;
+  fader: 'pitch' | 'level';
+  direction: -1 | 1;
+  deck: number;
+  origin: number;
+  since: number;
+}
 
 /**
  * Live performance state shared by the keyboard, the mouse and the mixer: which deck the keys act
@@ -23,6 +34,10 @@ interface PerformanceState {
   heldGlides: { code: string; direction: -1 | 1 }[];
   /** Held filter sweep keys. The deck is fixed when the key goes down. */
   heldSweeps: { code: string; direction: -1 | 1; deck: number }[];
+  /** What is nudging a deck: held keys, or the wheel while it turns. Most recent last. */
+  heldBends: { code: string; direction: -1 | 1; deck: number }[];
+  /** Held pitch and channel fader keys. */
+  heldFaders: HeldFader[];
   /** Deck whose record the mouse is holding, if any. */
   grabbedDeck: number | null;
   setFocus: (deck: number) => void;
@@ -35,6 +50,10 @@ interface PerformanceState {
   releaseGlide: (code: string) => void;
   pressSweep: (code: string, direction: -1 | 1, deck: number) => void;
   releaseSweep: (code: string) => void;
+  pressBend: (code: string, direction: -1 | 1, deck: number) => void;
+  releaseBend: (code: string) => void;
+  pressFader: (fader: HeldFader) => void;
+  releaseFader: (code: string) => void;
   /** The mouse lands on a deck's record; that deck takes focus. */
   grab: (deck: number) => void;
   letGo: () => void;
@@ -52,6 +71,8 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   heldCuts: [],
   heldGlides: [],
   heldSweeps: [],
+  heldBends: [],
+  heldFaders: [],
   grabbedDeck: null,
   setFocus: (focusDeck) => {
     set({ focusDeck });
@@ -84,6 +105,20 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   releaseSweep: (code) => {
     set((s) => ({ heldSweeps: s.heldSweeps.filter((h) => h.code !== code) }));
   },
+  pressBend: (code, direction, deck) => {
+    set((s) => ({
+      heldBends: [...s.heldBends.filter((b) => b.code !== code), { code, direction, deck }],
+    }));
+  },
+  releaseBend: (code) => {
+    set((s) => ({ heldBends: s.heldBends.filter((b) => b.code !== code) }));
+  },
+  pressFader: (fader) => {
+    set((s) => ({ heldFaders: [...s.heldFaders.filter((f) => f.code !== fader.code), fader] }));
+  },
+  releaseFader: (code) => {
+    set((s) => ({ heldFaders: s.heldFaders.filter((f) => f.code !== code) }));
+  },
   grab: (deck) => {
     set({ grabbedDeck: deck, focusDeck: deck });
   },
@@ -91,7 +126,14 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
     set({ grabbedDeck: null });
   },
   releaseAll: () => {
-    set({ heldCuts: [], heldGlides: [], heldSweeps: [], grabbedDeck: null });
+    set({
+      heldCuts: [],
+      heldGlides: [],
+      heldSweeps: [],
+      heldBends: [],
+      heldFaders: [],
+      grabbedDeck: null,
+    });
   },
 }));
 
@@ -156,4 +198,25 @@ export function startCrossfaderSync(
     stopEngine();
     stopPerformance();
   };
+}
+
+/** Motor multiplier for a deck right now: the latest nudge still held decides. */
+export function bendRatio(state: Pick<PerformanceState, 'heldBends'>, deck: number): number {
+  const held = state.heldBends.filter((b) => b.deck === deck).at(-1);
+  return held ? 1 + held.direction * BEND : 1;
+}
+
+/** Sends every start and end of a nudge to the engine, in order. Returns a stop function. */
+export function startBendSync(): () => void {
+  const sent = new Map<number, number>();
+  return usePerformanceStore.subscribe((state) => {
+    for (const deck of new Set([...sent.keys(), ...state.heldBends.map((b) => b.deck)])) {
+      const ratio = bendRatio(state, deck);
+      if (ratio === (sent.get(deck) ?? 1)) continue;
+      sent.set(deck, ratio);
+      engine.bend(deck, ratio).catch((error: unknown) => {
+        toast.error('Could not nudge the deck', { description: errorMessage(error) });
+      });
+    }
+  });
 }

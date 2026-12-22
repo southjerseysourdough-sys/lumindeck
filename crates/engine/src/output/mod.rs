@@ -200,6 +200,7 @@ impl Engine {
             | EngineCommand::Pause { deck }
             | EngineCommand::Seek { deck, .. }
             | EngineCommand::SetPitch { deck, .. }
+            | EngineCommand::Bend { deck, .. }
             | EngineCommand::ScratchGrab { deck }
             | EngineCommand::ScratchMove { deck, .. }
             | EngineCommand::ScratchRelease { deck } => Some(*deck),

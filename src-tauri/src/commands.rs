@@ -117,6 +117,16 @@ pub fn set_pitch(state: State<'_, AppState>, deck: usize, ratio: f64) -> CmdResu
     state.send(EngineCommand::SetPitch { deck, ratio })
 }
 
+/// Nudges a deck while a key or the wheel is held: `ratio` multiplies the pitch, 1.0 ends it.
+#[tauri::command]
+pub fn bend(state: State<'_, AppState>, deck: usize, ratio: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !ratio.is_finite() {
+        return Err("Invalid pitch bend".into());
+    }
+    state.send(EngineCommand::Bend { deck, ratio })
+}
+
 #[tauri::command]
 pub fn scratch_grab(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;

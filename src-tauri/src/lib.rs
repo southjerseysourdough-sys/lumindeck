@@ -32,6 +32,7 @@ pub fn run() {
             commands::pause,
             commands::seek,
             commands::set_pitch,
+            commands::bend,
             commands::scratch_grab,
             commands::scratch_move,
             commands::scratch_release,

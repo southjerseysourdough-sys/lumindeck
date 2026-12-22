@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampPercent, formatPercent, readRatio, toPercent, toRatio } from './pitch';
+import { clampPercent, formatPercent, heldPitch, readRatio, toPercent, toRatio } from './pitch';
 
 describe('pitch', () => {
   it('combines the speed switch and the fader into one motor ratio', () => {
@@ -31,5 +31,15 @@ describe('pitch', () => {
     expect(formatPercent(0)).toBe('0.00');
     expect(formatPercent(2.5)).toBe('+2.50');
     expect(formatPercent(-0.02)).toBe('−0.02');
+  });
+});
+
+describe('heldPitch', () => {
+  it('steps once for a tap, then runs while held, and stops at the end of the range', () => {
+    expect(heldPitch(1, 1, 0, 8)).toBe(1.02);
+    expect(heldPitch(1, -1, 300, 8)).toBe(0.98);
+    expect(heldPitch(0, 1, 1350, 8)).toBeCloseTo(1.22, 1);
+    expect(heldPitch(7.99, 1, 0, 8)).toBe(8);
+    expect(heldPitch(0, -1, 60_000, 16)).toBe(-16);
   });
 });

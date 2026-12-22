@@ -75,6 +75,10 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             ratio: 1.06,
         },
+        EngineCommand::Bend {
+            deck: 0,
+            ratio: 0.96,
+        },
         EngineCommand::ScratchGrab { deck: 0 },
         EngineCommand::ScratchMove {
             deck: 0,

@@ -2,24 +2,23 @@ import { toast } from 'sonner';
 import { create } from 'zustand';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { latestSender } from '@/lib/engine/latest';
-import type { EqBand } from '@/lib/engine/types';
+import type { EqBand, MixerChannel, MixerControl } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 
 /**
- * EQ kills and filters, which both the keyboard and the mouse move. Values set here show at once
- * and win over the engine's snapshot; when the engine refuses one it is dropped, so the control
- * falls back to what the engine really has.
+ * Channel controls that both the keyboard and the mouse move: EQ kills, filters and faders. Values
+ * set here show at once and win over the engine's snapshot; when the engine refuses one it is
+ * dropped, so the control falls back to what the engine really has.
  */
 interface ToneState {
   kills: Partial<Record<string, boolean>>;
-  filters: Partial<Record<number, number>>;
+  levels: Partial<Record<string, number>>;
 }
 
-export const useToneStore = create<ToneState>()(() => ({ kills: {}, filters: {} }));
+export const useToneStore = create<ToneState>()(() => ({ kills: {}, levels: {} }));
 
 const FAILURE = 'Could not update the mixer';
 const killKey = (deck: number, band: EqBand) => `${String(deck)}:${band}`;
-const filterSenders = new Map<number, (position: number) => void>();
 
 function engineChannel(deck: number) {
   return useEngineStore.getState().mixer?.channels[deck];
@@ -29,16 +28,6 @@ export function useKill(deck: number, band: EqBand): boolean {
   const set = useToneStore((s) => s.kills[killKey(deck, band)]);
   const actual = useEngineStore((s) => s.mixer?.channels[deck]?.kills[band] ?? false);
   return set ?? actual;
-}
-
-export function useFilter(deck: number): number {
-  const set = useToneStore((s) => s.filters[deck]);
-  const actual = useEngineStore((s) => s.mixer?.channels[deck]?.filter ?? 0);
-  return set ?? actual;
-}
-
-export function filterPosition(deck: number): number {
-  return useToneStore.getState().filters[deck] ?? engineChannel(deck)?.filter ?? 0;
 }
 
 /** Every toggle is sent, in order: a kill punched on and off within a beat must be heard. */
@@ -54,21 +43,60 @@ export function toggleKill(deck: number, band: EqBand): void {
   });
 }
 
-export function setFilter(deck: number, position: number): void {
-  const channel = engineChannel(deck);
-  if (!channel) return;
-  let send = filterSenders.get(deck);
-  if (!send) {
-    send = latestSender(
-      channel.filter,
-      (value) => engine.setMixer({ type: 'filter', deck, position: value }),
-      (_, error) => {
-        useToneStore.setState((s) => ({ filters: { ...s.filters, [deck]: undefined } }));
-        toast.error(FAILURE, { description: errorMessage(error) });
-      },
-    );
-    filterSenders.set(deck, send);
-  }
-  useToneStore.setState((s) => ({ filters: { ...s.filters, [deck]: position } }));
-  send(position);
+/** A continuous channel control: only the latest value is sent while one is on its way. */
+function channelLevel(
+  name: string,
+  read: (channel: MixerChannel) => number,
+  command: (deck: number, value: number) => MixerControl,
+) {
+  const senders = new Map<number, (value: number) => void>();
+  const keyOf = (deck: number) => `${name}:${String(deck)}`;
+
+  const useLevel = (deck: number): number => {
+    const set = useToneStore((s) => s.levels[keyOf(deck)]);
+    const actual = useEngineStore((s) => {
+      const channel = s.mixer?.channels[deck];
+      return channel ? read(channel) : 0;
+    });
+    return set ?? actual;
+  };
+
+  const getLevel = (deck: number): number => {
+    const channel = engineChannel(deck);
+    return useToneStore.getState().levels[keyOf(deck)] ?? (channel ? read(channel) : 0);
+  };
+
+  const setLevel = (deck: number, value: number): void => {
+    const channel = engineChannel(deck);
+    if (!channel) return;
+    const key = keyOf(deck);
+    let send = senders.get(deck);
+    if (!send) {
+      send = latestSender(
+        read(channel),
+        (next) => engine.setMixer(command(deck, next)),
+        (_, error) => {
+          useToneStore.setState((s) => ({ levels: { ...s.levels, [key]: undefined } }));
+          toast.error(FAILURE, { description: errorMessage(error) });
+        },
+      );
+      senders.set(deck, send);
+    }
+    useToneStore.setState((s) => ({ levels: { ...s.levels, [key]: value } }));
+    send(value);
+  };
+
+  return [useLevel, getLevel, setLevel] as const;
 }
+
+export const [useFilter, filterPosition, setFilter] = channelLevel(
+  'filter',
+  (channel) => channel.filter,
+  (deck, position) => ({ type: 'filter', deck, position }),
+);
+
+export const [useFader, faderLevel, setFader] = channelLevel(
+  'fader',
+  (channel) => channel.fader,
+  (deck, level) => ({ type: 'fader', deck, level }),
+);

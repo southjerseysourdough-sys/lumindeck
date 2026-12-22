@@ -13,7 +13,7 @@ import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
 import { usePerformanceKeys } from '@/hooks/use-performance-keys';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
-import { startCrossfaderSync } from '@/stores/performance';
+import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 
 function isAudioPath(path: string): boolean {
@@ -33,6 +33,7 @@ export function App() {
   usePerformanceKeys();
 
   useEffect(() => startCrossfaderSync(), []);
+  useEffect(() => startBendSync(), []);
 
   useEffect(() => {
     let cancelled = false;

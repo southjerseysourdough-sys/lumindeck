@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { AppInfo, DeckSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
-import { usePerformanceStore } from '@/stores/performance';
-import { filterPosition, useToneStore } from '@/stores/tone';
+import { startBendSync, usePerformanceStore } from '@/stores/performance';
+import { deckPitch, usePitchStore } from '@/stores/pitch';
+import { faderLevel, filterPosition, useToneStore } from '@/stores/tone';
 import { mixerSnapshot } from '@/test/mixer';
 import { usePerformanceKeys } from './use-performance-keys';
 
@@ -12,6 +13,8 @@ vi.mock('@/lib/engine/client', () => ({
   engine: {
     play: vi.fn(() => Promise.resolve(null)),
     pause: vi.fn(() => Promise.resolve(null)),
+    bend: vi.fn(() => Promise.resolve(null)),
+    setPitch: vi.fn(() => Promise.resolve(null)),
     setMixer: vi.fn(() => Promise.resolve(null)),
   },
   errorMessage: String,
@@ -46,7 +49,8 @@ beforeEach(() => {
 
 afterEach(() => {
   usePerformanceStore.setState(usePerformanceStore.getInitialState());
-  useToneStore.setState({ kills: {}, filters: {} });
+  useToneStore.setState({ kills: {}, levels: {} });
+  usePitchStore.setState({ decks: {} });
   useEngineStore.setState({ appInfo: null, decks: [], mixer: null });
   vi.clearAllMocks();
 });
@@ -129,6 +133,70 @@ describe('usePerformanceKeys', () => {
     });
     expect(filterPosition(0)).toBe(0);
     key('keyup', 'KeyM');
+    unmount();
+  });
+
+  it('nudges while a bracket is held and always ends the nudge, even when focus is lost', () => {
+    const stopSync = startBendSync();
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'BracketRight');
+    key('keydown', 'BracketRight', { repeat: true });
+    key('keydown', 'BracketLeft');
+    key('keyup', 'BracketLeft');
+    key('keyup', 'BracketRight');
+    key('keydown', 'BracketLeft', { shiftKey: true });
+    window.dispatchEvent(new Event('blur'));
+    expect(vi.mocked(engine.bend).mock.calls).toEqual([
+      [0, 1.04],
+      [0, 0.96],
+      [0, 1.04],
+      [0, 1],
+      [1, 0.96],
+      [1, 1],
+    ]);
+    unmount();
+    stopSync();
+  });
+
+  it('steps the pitch and the fader on a tap too short to reach the next frame', () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'Equal');
+    key('keyup', 'Equal');
+    key('keydown', 'Minus', { shiftKey: true });
+    key('keyup', 'Minus');
+    key('keydown', 'ArrowDown');
+    key('keyup', 'ArrowDown');
+    expect([deckPitch(0).percent, deckPitch(1).percent]).toEqual([0.02, -0.02]);
+    expect(faderLevel(0)).toBeCloseTo(0.98);
+    unmount();
+  });
+
+  it('moves the channel fader with the arrows, unless Tab put a slider in focus', async () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'ArrowDown');
+    await vi.waitFor(() => {
+      expect(faderLevel(0)).toBeLessThan(0.95);
+    });
+    key('keyup', 'ArrowDown');
+    expect(usePerformanceStore.getState().heldFaders).toEqual([]);
+
+    const main = document.createElement('main');
+    main.innerHTML = '<span role="slider" tabindex="0"></span>';
+    document.body.append(main);
+    const slider = main.querySelector('span');
+    slider?.focus();
+    slider?.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', bubbles: true }));
+    expect(usePerformanceStore.getState().heldFaders).toEqual([]);
+    // After a mouse drag the keyboard goes back to the live keys.
+    window.dispatchEvent(new Event('pointerup'));
+    expect(document.activeElement).toBe(document.body);
+    main.remove();
     unmount();
   });
 

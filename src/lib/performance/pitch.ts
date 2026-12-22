@@ -43,3 +43,24 @@ export function formatPercent(percent: number): string {
   if (percent === 0) return '0.00';
   return `${percent > 0 ? '+' : '−'}${Math.abs(percent).toFixed(2)}`;
 }
+
+/** Motor speed while a nudge is held, relative to the set pitch: about 4 ms of shift per tenth. */
+export const BEND = 0.04;
+
+/** A held pitch key steps once, waits, then runs. */
+const HOLD_DELAY_MS = 350;
+/** Share of the range covered per second once it runs. */
+const HOLD_SPEED = 0.15;
+
+/** Fader percent for a pitch key that went down at `origin` and has been held for `heldMs`. */
+export function heldPitch(
+  origin: number,
+  direction: -1 | 1,
+  heldMs: number,
+  range: PitchRange,
+): number {
+  const step = PITCH_STEP[range];
+  const run = (Math.max(0, heldMs - HOLD_DELAY_MS) / 1000) * range * HOLD_SPEED;
+  const steps = 1 + Math.floor(run / step);
+  return round2(clampPercent(origin + direction * steps * step, range));
+}

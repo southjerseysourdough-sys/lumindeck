@@ -3,10 +3,17 @@ import { toast } from 'sonner';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { glide } from '@/lib/performance/crossfader';
 import { sweepFilter } from '@/lib/performance/filter';
-import { isTextEntry, resolveKey, type PerformanceAction } from '@/lib/performance/keymap';
+import {
+  controlUsesArrow,
+  isTextEntry,
+  resolveKey,
+  type PerformanceAction,
+} from '@/lib/performance/keymap';
+import { heldPitch } from '@/lib/performance/pitch';
 import { deckSnapshot, useEngineStore } from '@/stores/engine';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
-import { filterPosition, setFilter, toggleKill } from '@/stores/tone';
+import { deckPitch, setPitchPercent } from '@/stores/pitch';
+import { faderLevel, filterPosition, setFader, setFilter, toggleKill } from '@/stores/tone';
 
 function deckCount(): number {
   return useEngineStore.getState().appInfo?.deckCount ?? 0;
@@ -18,6 +25,11 @@ function targetDeck(otherDeck: boolean): number {
   const focus = usePerformanceStore.getState().focusDeck;
   return otherDeck && count > 1 ? (focus + 1) % count : focus;
 }
+
+/** Full channel fader travel in seconds while an arrow key is held. */
+const FADER_TRAVEL_S = 0.7;
+/** Channel fader move for a tap. */
+const FADER_STEP = 0.02;
 
 function playPause(otherDeck: boolean) {
   if (deckCount() === 0) return;
@@ -49,11 +61,11 @@ export function usePerformanceKeys(): void {
     let frame = 0;
     let lastFrame = 0;
 
-    // One loop moves everything a held key is moving: the crossfader and the filters.
+    // One loop moves everything a held key is moving: crossfader, filters, pitch and faders.
     const holdLoop = (now: number) => {
       const direction = glideDirection(store.getState());
-      const sweeps = store.getState().heldSweeps;
-      if (direction === 0 && sweeps.length === 0) {
+      const { heldSweeps: sweeps, heldFaders: faders } = store.getState();
+      if (direction === 0 && sweeps.length === 0 && faders.length === 0) {
         frame = 0;
         return;
       }
@@ -67,6 +79,14 @@ export function usePerformanceKeys(): void {
         setFilter(deck, position);
         // Landing on the centre ends the sweep; press again to go past it.
         if (position === 0) store.getState().releaseSweep(code);
+      }
+      for (const { fader, direction: toward, deck, origin, since } of faders) {
+        if (fader === 'pitch') {
+          setPitchPercent(deck, heldPitch(origin, toward, now - since, deckPitch(deck).range));
+        } else {
+          const level = faderLevel(deck) + (toward * elapsed) / (FADER_TRAVEL_S * 1000);
+          setFader(deck, Math.min(1, Math.max(0, level)));
+        }
       }
       frame = requestAnimationFrame(holdLoop);
     };
@@ -99,6 +119,24 @@ export function usePerformanceKeys(): void {
           state.pressSweep(code, action.direction, targetDeck(action.otherDeck));
           startHoldLoop();
           break;
+        case 'bend':
+          state.pressBend(code, action.direction, targetDeck(action.otherDeck));
+          break;
+        case 'pitch':
+        case 'level': {
+          const deck = targetDeck(action.otherDeck);
+          const { direction, type: fader } = action;
+          const origin = fader === 'pitch' ? deckPitch(deck).percent : faderLevel(deck);
+          state.pressFader({ code, fader, direction, deck, origin, since: performance.now() });
+          // The first step happens now: a quick tap can end before the next frame.
+          if (fader === 'pitch') {
+            setPitchPercent(deck, heldPitch(origin, direction, 0, deckPitch(deck).range));
+          } else {
+            setFader(deck, Math.min(1, Math.max(0, origin + direction * FADER_STEP)));
+          }
+          startHoldLoop();
+          break;
+        }
         case 'centre':
           state.moveRest(0);
           break;
@@ -116,7 +154,7 @@ export function usePerformanceKeys(): void {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
       const action = resolveKey(event.code, event.shiftKey);
-      if (!action) return;
+      if (!action || controlUsesArrow(event.code, event.target)) return;
       event.preventDefault();
       if (event.repeat) return;
       perform(action, event.code);
@@ -125,11 +163,24 @@ export function usePerformanceKeys(): void {
     const onKeyUp = (event: KeyboardEvent) => {
       const action = resolveKey(event.code, event.shiftKey);
       if (!action) return;
-      if (!belongsElsewhere(event.target)) event.preventDefault();
+      if (!belongsElsewhere(event.target) && !controlUsesArrow(event.code, event.target)) {
+        event.preventDefault();
+      }
       const state = store.getState();
       if (action.type === 'cut') state.releaseCut(event.code);
       if (action.type === 'glide') state.releaseGlide(event.code);
       if (action.type === 'sweep') state.releaseSweep(event.code);
+      if (action.type === 'bend') state.releaseBend(event.code);
+      if (action.type === 'pitch' || action.type === 'level') state.releaseFader(event.code);
+    };
+
+    // A mouse move is over when the button comes up: give the keyboard back to the live keys.
+    // Controls reached with Tab keep their focus.
+    const onPointerUp = () => {
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.matches('main :is([role], button)')) {
+        focused.blur();
+      }
     };
 
     const onBlur = () => {
@@ -139,10 +190,12 @@ export function usePerformanceKeys(): void {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('pointerup', onPointerUp);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointerup', onPointerUp);
       if (frame !== 0) cancelAnimationFrame(frame);
       store.getState().releaseAll();
     };

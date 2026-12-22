@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Pitch bend: hold [ or ] to nudge the deck 4 percent slower or faster, or turn the mouse wheel
+  over a playing deck. Letting go returns to the exact fader pitch. On a stopped deck the wheel
+  moves the record in 20 ms steps.
+- Keys: - and = step the pitch fader (hold to run), up and down arrows move the channel fader. Shift
+  acts on the other deck. A slider reached with Tab keeps its own arrow keys.
 - Audio settings: choose the output device, shared or exclusive mode, and the exclusive buffer (2 to
   20 ms). Exclusive mode cuts the output delay from about 31 ms to 3 to 5 ms. Tracks, positions and
   the mixer carry over, and the choice is remembered.

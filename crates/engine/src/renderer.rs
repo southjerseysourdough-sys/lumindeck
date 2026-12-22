@@ -58,6 +58,12 @@ pub enum EngineCommand {
         deck: usize,
         frames: f64,
     },
+    /// Runs the motor faster or slower than the pitch fader says, to nudge a deck into time.
+    /// `ratio` multiplies the pitch; 1.0 ends the bend.
+    Bend {
+        deck: usize,
+        ratio: f64,
+    },
     /// The hand lets go.
     ScratchRelease {
         deck: usize,
@@ -102,6 +108,8 @@ impl Shared {
 /// at +50 percent (1.35 x 1.5).
 const PITCH_MIN: f64 = 0.5;
 const PITCH_MAX: f64 = 2.1;
+/// Furthest a bend may go from the set pitch, either way.
+const BEND_LIMIT: f64 = 0.1;
 
 #[derive(Debug)]
 struct Deck {
@@ -117,6 +125,8 @@ struct Deck {
     platter: Platter,
     /// Tempo ratio the motor drives at.
     pitch: f64,
+    /// Temporary multiplier on `pitch` while the deck is being nudged.
+    bend: f64,
     /// Where the hand is pulling the record, while it is grabbed.
     hand: Option<f64>,
     /// Released on a stopped deck and still sliding.
@@ -135,6 +145,7 @@ impl Deck {
             pending_seek: None,
             platter: Platter::new(sample_rate),
             pitch: 1.0,
+            bend: 1.0,
             hand: None,
             coasting: false,
         }
@@ -190,6 +201,12 @@ impl Deck {
         }
     }
 
+    fn set_bend(&mut self, ratio: f64) {
+        if ratio.is_finite() {
+            self.bend = ratio.clamp(1.0 - BEND_LIMIT, 1.0 + BEND_LIMIT);
+        }
+    }
+
     fn grab(&mut self) {
         if self.track.is_none() || self.hand.is_some() {
             return;
@@ -224,7 +241,7 @@ impl Deck {
     fn drive(&self) -> Drive {
         match self.hand {
             Some(target) => Drive::Hand(target),
-            None if self.intent => Drive::Motor(self.pitch),
+            None if self.intent => Drive::Motor(self.pitch * self.bend),
             None if self.coasting => Drive::Coast,
             None => Drive::Hold,
         }
@@ -494,6 +511,11 @@ impl Renderer {
                 EngineCommand::SetPitch { deck, ratio } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.set_pitch(ratio);
+                    }
+                }
+                EngineCommand::Bend { deck, ratio } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.set_bend(ratio);
                     }
                 }
                 EngineCommand::ScratchGrab { deck } => {
@@ -823,6 +845,52 @@ mod tests {
 
     fn push(link: &mut EngineLink, command: EngineCommand) {
         link.commands.push(command).unwrap();
+    }
+
+    #[test]
+    fn a_bend_nudges_the_deck_and_returns_to_the_exact_pitch() {
+        let (mut r, mut link) = create(RATE);
+        push(
+            &mut link,
+            EngineCommand::Load {
+                deck: 0,
+                track: constant_track(192_000, 0.1),
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::SetPitch {
+                deck: 0,
+                ratio: 1.02,
+            },
+        );
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        render(&mut r, 4800);
+        push(
+            &mut link,
+            EngineCommand::Bend {
+                deck: 0,
+                ratio: 1.04,
+            },
+        );
+        render(&mut r, 48_000);
+        let bent = link.shared.decks[0].snapshot();
+        assert!((bent.rate - 1.02 * 1.04).abs() < 1e-6);
+        assert!((bent.pitch - 1.02).abs() < 1e-9, "the fader has not moved");
+        push(
+            &mut link,
+            EngineCommand::Bend {
+                deck: 0,
+                ratio: 1.0,
+            },
+        );
+        render(&mut r, 48_000);
+        let s = link.shared.decks[0].snapshot();
+        assert!((s.rate - 1.02).abs() < 1e-6);
+        // One second at four percent moves the track about 40 ms against where it would be.
+        let unbent = 4800.0 * 1.02 + 96_000.0 * 1.02;
+        let moved_ms = (s.position - unbent) / f64::from(RATE) * 1000.0;
+        assert!((moved_ms - 40.8).abs() < 0.5, "{moved_ms}");
     }
 
     #[test]

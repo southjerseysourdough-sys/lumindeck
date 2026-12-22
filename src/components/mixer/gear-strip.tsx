@@ -3,7 +3,7 @@ import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
 import type { EqBand, MixerChannel, MixerSide } from '@/lib/engine/types';
 import { formatFilter } from '@/lib/performance/filter';
-import { setFilter, toggleKill, useFilter, useKill } from '@/stores/tone';
+import { setFader, setFilter, toggleKill, useFader, useFilter, useKill } from '@/stores/tone';
 
 const SIDES = [
   ['a', 'A'],
@@ -65,17 +65,13 @@ function EqRow({ deck, letter, band, legend, shortcut, initial }: EqRowProps) {
 export function GearStrip({ deck, initial }: { deck: number; initial: MixerChannel }) {
   const letter = deck === 0 ? 'A' : 'B';
   const [trim, setTrim] = useMixerControl(initial.trimDb, (db) => ({ type: 'trim', deck, db }));
-  const [level, setLevel] = useMixerControl(initial.fader, (value) => ({
-    type: 'fader',
-    deck,
-    level: value,
-  }));
   const [side, setSide] = useMixerControl(initial.side, (value: MixerSide) => ({
     type: 'assignment',
     deck,
     side: value,
   }));
   const filter = useFilter(deck);
+  const level = useFader(deck);
   const eq = { deck, letter };
 
   return (
@@ -128,9 +124,10 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             max={100}
             value={[Math.round(level * 100)]}
             onValueChange={([value]) => {
-              if (value !== undefined) setLevel(value / 100);
+              if (value !== undefined) setFader(deck, value / 100);
             }}
             className="gear-fader"
+            title="Up and down arrow keys"
           >
             <Slider.Track className="gear-fader-rail" />
             <Slider.Thumb

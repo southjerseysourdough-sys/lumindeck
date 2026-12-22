@@ -9,11 +9,21 @@ export type PerformanceAction =
   | { type: 'centre' }
   | { type: 'kill'; band: EqBand; otherDeck: boolean }
   | { type: 'sweep'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'bend'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'pitch'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'level'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'swapFocus' }
   | { type: 'releaseAll' };
 
 /** Keys that act only while held; their keyup ends the action. */
-export const HELD_ACTIONS = new Set<PerformanceAction['type']>(['cut', 'glide', 'sweep']);
+export const HELD_ACTIONS = new Set<PerformanceAction['type']>([
+  'cut',
+  'glide',
+  'sweep',
+  'bend',
+  'pitch',
+  'level',
+]);
 
 /**
  * Maps a physical key (`KeyboardEvent.code`, so AZERTY and other layouts keep the same
@@ -44,6 +54,18 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
       return { type: 'sweep', direction: -1, otherDeck: shift };
     case 'KeyM':
       return { type: 'sweep', direction: 1, otherDeck: shift };
+    case 'BracketLeft':
+      return { type: 'bend', direction: -1, otherDeck: shift };
+    case 'BracketRight':
+      return { type: 'bend', direction: 1, otherDeck: shift };
+    case 'Minus':
+      return { type: 'pitch', direction: -1, otherDeck: shift };
+    case 'Equal':
+      return { type: 'pitch', direction: 1, otherDeck: shift };
+    case 'ArrowDown':
+      return { type: 'level', direction: -1, otherDeck: shift };
+    case 'ArrowUp':
+      return { type: 'level', direction: 1, otherDeck: shift };
     case 'Backquote':
       return { type: 'swapFocus' };
     case 'Escape':
@@ -62,4 +84,16 @@ export function isTextEntry(target: EventTarget | null): boolean {
     return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset'].includes(target.type);
   }
   return false;
+}
+
+/**
+ * True when a control reached with Tab needs this arrow key itself. After a mouse drag controls do
+ * not keep focus (see `usePerformanceKeys`), so the arrows stay live keys while mixing.
+ */
+export function controlUsesArrow(code: string, target: EventTarget | null): boolean {
+  return (
+    code.startsWith('Arrow') &&
+    target instanceof Element &&
+    target.closest('[role="slider"], [role="radio"]') !== null
+  );
 }

@@ -15,7 +15,7 @@ vi.mock('@/lib/engine/client', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  useToneStore.setState({ kills: {}, filters: {} });
+  useToneStore.setState({ kills: {}, levels: {} });
   useEngineStore.setState({ mixer: null });
   usePerformanceStore.setState(usePerformanceStore.getInitialState());
 });
