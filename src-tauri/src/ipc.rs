@@ -86,6 +86,8 @@ mod tests {
             engine_time_ns: 1_000_000,
             sample_rate: 48_000,
             pitch: 1.0,
+            key_lock: false,
+            key_shift: 0,
         };
         let stats = EngineStats {
             callbacks: 10,

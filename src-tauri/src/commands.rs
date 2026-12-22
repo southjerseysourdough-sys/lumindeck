@@ -127,6 +127,20 @@ pub fn bend(state: State<'_, AppState>, deck: usize, ratio: f64) -> CmdResult<()
     state.send(EngineCommand::Bend { deck, ratio })
 }
 
+/// Keeps the key when the tempo changes.
+#[tauri::command]
+pub fn set_key_lock(state: State<'_, AppState>, deck: usize, on: bool) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::KeyLock { deck, on })
+}
+
+/// Moves the key by whole semitones; the engine clamps it to an octave either way.
+#[tauri::command]
+pub fn set_key_shift(state: State<'_, AppState>, deck: usize, semitones: i32) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::KeyShift { deck, semitones })
+}
+
 #[tauri::command]
 pub fn scratch_grab(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;

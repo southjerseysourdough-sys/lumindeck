@@ -32,6 +32,8 @@ const playing: DeckSnapshot = {
   engineTimeNs: 0,
   sampleRate: 48_000,
   pitch: 1,
+  keyLock: false,
+  keyShift: 0,
 };
 
 function renderDeck() {

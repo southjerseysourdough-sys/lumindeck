@@ -21,6 +21,9 @@ export const engine = {
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
   setPitch: (deck: number, ratio: number) => invoke<null>('set_pitch', { deck, ratio }),
   bend: (deck: number, ratio: number) => invoke<null>('bend', { deck, ratio }),
+  setKeyLock: (deck: number, on: boolean) => invoke<null>('set_key_lock', { deck, on }),
+  setKeyShift: (deck: number, semitones: number) =>
+    invoke<null>('set_key_shift', { deck, semitones }),
   scratchGrab: (deck: number) => invoke<null>('scratch_grab', { deck }),
   scratchMove: (deck: number, seconds: number) => invoke<null>('scratch_move', { deck, seconds }),
   scratchRelease: (deck: number) => invoke<null>('scratch_release', { deck }),

@@ -33,6 +33,8 @@ pub fn run() {
             commands::seek,
             commands::set_pitch,
             commands::bend,
+            commands::set_key_lock,
+            commands::set_key_shift,
             commands::scratch_grab,
             commands::scratch_move,
             commands::scratch_release,

@@ -1,0 +1,4 @@
+# Build the C and C++ runtimes in, so the app starts on a PC without the Visual C++ redistributable.
+# The time stretcher is C++ and would otherwise need MSVCP140.dll.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

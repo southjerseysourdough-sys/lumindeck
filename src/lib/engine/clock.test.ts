@@ -13,6 +13,8 @@ const base: DeckSnapshot = {
   engineTimeNs: 1_000_000_000,
   sampleRate: 48_000,
   pitch: 1,
+  keyLock: false,
+  keyShift: 0,
 };
 
 describe('ClockSync', () => {

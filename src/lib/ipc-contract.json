@@ -28,6 +28,8 @@
         "engineTimeNs": 1000000,
         "framesReady": 96000,
         "framesTotal": 480000,
+        "keyLock": false,
+        "keyShift": 0,
         "loading": true,
         "pitch": 1.0,
         "playing": true,

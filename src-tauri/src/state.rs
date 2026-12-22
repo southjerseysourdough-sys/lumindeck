@@ -113,6 +113,14 @@ impl Performance {
                 deck,
                 ratio: was.pitch,
             })?;
+            send(EngineCommand::KeyLock {
+                deck,
+                on: was.key_lock,
+            })?;
+            send(EngineCommand::KeyShift {
+                deck,
+                semitones: was.key_shift,
+            })?;
             let Some(track) = slot else { continue };
             if track.buffer.sample_rate() != rate {
                 track.buffer.cancel();

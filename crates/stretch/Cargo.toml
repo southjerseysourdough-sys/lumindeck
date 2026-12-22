@@ -1,0 +1,19 @@
+[package]
+name = "lumindeck-stretch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Counts C++ heap allocations, so tests can prove that processing makes none.
+count-allocs = []
+
+[build-dependencies]
+cc.workspace = true
+
+[dev-dependencies]
+lumindeck-stretch = { path = ".", features = ["count-allocs"] }
+
+[lints]
+workspace = true

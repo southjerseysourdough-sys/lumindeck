@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Key lock on each deck: the tempo changes, the key does not. Play starts in key at once, and a
+  scratch still sounds like vinyl.
+- Key shift by semitones, up to an octave either way. Double-click the readout for the original key.
 - Pitch bend: hold [ or ] to nudge the deck 4 percent slower or faster, or turn the mouse wheel
   over a playing deck. Letting go returns to the exact fader pitch. On a stopped deck the wheel
   moves the record in 20 ms steps.

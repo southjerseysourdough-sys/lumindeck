@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 lumindeck-dsp = { path = "../dsp" }
+lumindeck-stretch = { path = "../stretch" }
 cpal.workspace = true
 wasapi.workspace = true
 audio_thread_priority.workspace = true

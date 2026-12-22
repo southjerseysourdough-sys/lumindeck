@@ -28,6 +28,8 @@ const snapshot: DeckSnapshot = {
   engineTimeNs: 0,
   sampleRate: 48_000,
   pitch: 1,
+  keyLock: false,
+  keyShift: 0,
 };
 
 const onTogglePlay = vi.fn();

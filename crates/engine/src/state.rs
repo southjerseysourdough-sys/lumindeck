@@ -70,6 +70,10 @@ pub struct DeckSnapshot {
     pub sample_rate: u32,
     /// Motor speed ratio set by the pitch fader and 33/45 switch (1.0 = 33⅓ rpm, no pitch).
     pub pitch: f64,
+    /// The key stays put when the tempo changes.
+    pub key_lock: bool,
+    /// Key change in semitones.
+    pub key_shift: i32,
 }
 
 const DECK_WORDS: usize = 9;
@@ -83,7 +87,10 @@ pub struct DeckState(SeqLock<DECK_WORDS>);
 impl DeckState {
     #[inline]
     pub fn publish(&self, s: &DeckSnapshot) {
-        let flags = u64::from(s.playing) | (u64::from(s.loading) << 1);
+        let flags = u64::from(s.playing) | (u64::from(s.loading) << 1)
+            | (u64::from(s.key_lock) << 2)
+            // The shift fills the top half, sign included.
+            | (u64::from(s.key_shift.cast_unsigned()) << 32);
         self.0.write(&[
             s.track_id,
             flags,
@@ -110,6 +117,8 @@ impl DeckState {
             engine_time_ns: w[6],
             sample_rate: u32::try_from(w[7]).unwrap_or(0),
             pitch: f64::from_bits(w[8] ^ UNITY_BITS),
+            key_lock: w[1] & 4 != 0,
+            key_shift: ((w[1] >> 32) as u32).cast_signed(),
         }
     }
 }
@@ -332,6 +341,8 @@ mod tests {
             engine_time_ns: 99,
             sample_rate: 48_000,
             pitch: 1.35,
+            key_lock: true,
+            key_shift: -5,
         };
         state.publish(&s);
         assert_eq!(state.snapshot(), s);

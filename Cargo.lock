@@ -1826,6 +1826,7 @@ dependencies = [
  "hound",
  "lumindeck-dsp",
  "lumindeck-fixtures",
+ "lumindeck-stretch",
  "rtrb",
  "rubato",
  "serde",
@@ -1841,6 +1842,14 @@ dependencies = [
  "hound",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lumindeck-stretch"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "lumindeck-stretch",
 ]
 
 [[package]]

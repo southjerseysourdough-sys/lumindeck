@@ -42,6 +42,17 @@ try {
     readFileSync('scripts/licenses/audiocn.txt', 'utf8').replace(/\r\n/g, '\n').trim(),
     '```',
     '',
+    '- Key lock uses [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) 1.3.1 and [Signalsmith Linear](https://github.com/Signalsmith-Audio/linear), unmodified C++ headers, both under the MIT License:',
+    '',
+    '```text',
+    ...['signalsmith-stretch', 'signalsmith-linear'].flatMap((name) => [
+      readFileSync(`crates/stretch/vendor/${name}/LICENSE.txt`, 'utf8')
+        .replace(/\r\n/g, '\n')
+        .trim(),
+      '',
+    ]),
+    '```',
+    '',
     rust.trim(),
     '',
     '## npm packages (production dependencies)',

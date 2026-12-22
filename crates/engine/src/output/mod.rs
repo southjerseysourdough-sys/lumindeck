@@ -201,6 +201,8 @@ impl Engine {
             | EngineCommand::Seek { deck, .. }
             | EngineCommand::SetPitch { deck, .. }
             | EngineCommand::Bend { deck, .. }
+            | EngineCommand::KeyLock { deck, .. }
+            | EngineCommand::KeyShift { deck, .. }
             | EngineCommand::ScratchGrab { deck }
             | EngineCommand::ScratchMove { deck, .. }
             | EngineCommand::ScratchRelease { deck } => Some(*deck),

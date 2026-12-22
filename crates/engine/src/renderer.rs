@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use crate::keylock::{CHUNK, KeyLock, Motion, Source};
 use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::platter::{Drive, Platter, STOPPED, speed_gain};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
@@ -64,6 +65,16 @@ pub enum EngineCommand {
         deck: usize,
         ratio: f64,
     },
+    /// Keeps the key when the tempo changes.
+    KeyLock {
+        deck: usize,
+        on: bool,
+    },
+    /// Moves the key by whole semitones without changing the tempo.
+    KeyShift {
+        deck: usize,
+        semitones: i32,
+    },
     /// The hand lets go.
     ScratchRelease {
         deck: usize,
@@ -110,6 +121,13 @@ const PITCH_MIN: f64 = 0.5;
 const PITCH_MAX: f64 = 2.1;
 /// Furthest a bend may go from the set pitch, either way.
 const BEND_LIMIT: f64 = 0.1;
+
+/// One output frame of a moving deck: where it plays from and how loud.
+#[derive(Debug, Clone, Copy, Default)]
+struct Step {
+    position: f64,
+    gain: f32,
+}
 
 #[derive(Debug)]
 struct Deck {
@@ -247,23 +265,28 @@ impl Deck {
         }
     }
 
-    /// Adds this deck into `out` (interleaved stereo).
-    fn render_add(&mut self, out: &mut [f32], channel: &mut Channel) {
-        let Some(track) = self.track.as_deref() else {
-            channel.settle();
-            return;
-        };
-        if !self.running {
-            channel.settle();
-            return;
-        }
-        let ready = track.frames_ready();
-        let complete = track.is_complete();
-        let step = 1.0 / RAMP_FRAMES;
-        for frame in out.as_chunks_mut::<2>().0 {
-            if !self.running {
-                break;
+    /// How the record moves, for key lock.
+    fn motion(&self) -> Motion {
+        match self.drive() {
+            Drive::Hand(_) | Drive::Coast => Motion::Free,
+            Drive::Hold => Motion::Settling,
+            Drive::Motor(speed) => {
+                if (self.platter.velocity() - speed).abs() < speed * 0.01 {
+                    Motion::Steady
+                } else {
+                    Motion::Settling
+                }
             }
+        }
+    }
+
+    /// Moves the record for up to `path.len()` output frames, noting where each frame plays from
+    /// and how loud. Stops early when the playhead jumps or the deck stops. Returns the number of
+    /// frames made and where the playhead was after the last one, before any jump.
+    fn advance(&mut self, ready: usize, complete: bool, path: &mut [Step]) -> (usize, f64) {
+        let ramp = 1.0 / RAMP_FRAMES;
+        let mut made = 0;
+        for step in path {
             let pos = self.position;
             if pos >= ready as f64 {
                 if self.hand.is_some() {
@@ -273,9 +296,7 @@ impl Deck {
                         *target = target.min(self.position);
                     }
                     self.platter.set_velocity(0.0);
-                    continue;
-                }
-                if complete {
+                } else if complete {
                     // End of track.
                     self.position = ready as f64;
                     self.intent = false;
@@ -283,18 +304,23 @@ impl Deck {
                     self.running = false;
                     self.gain = 0.0;
                     self.target = 0.0;
-                    break;
+                    return (made, self.position);
                 }
-                // Decoder has not caught up yet: hold position, output silence.
+                // Pinned, or the decoder has not caught up yet: hold position in silence.
+                *step = Step {
+                    position: self.position,
+                    gain: 0.0,
+                };
+                made += 1;
                 continue;
             }
             let drive = self.drive();
             let speed = self.platter.step(&mut self.position, drive);
-            channel.add(
-                frame,
-                cubic(track, pos, ready),
-                self.gain * speed_gain(speed),
-            );
+            *step = Step {
+                position: pos,
+                gain: self.gain * speed_gain(speed),
+            };
+            made += 1;
 
             if self.coasting && speed.abs() < STOPPED {
                 self.coasting = false;
@@ -303,11 +329,13 @@ impl Deck {
             }
 
             if self.gain < self.target {
-                self.gain = (self.gain + step).min(self.target);
+                self.gain = (self.gain + ramp).min(self.target);
             } else if self.gain > self.target {
-                self.gain = (self.gain - step).max(self.target);
+                self.gain = (self.gain - ramp).max(self.target);
                 if self.gain <= 0.0 {
-                    if let Some(seek) = self.pending_seek.take() {
+                    let end = self.position;
+                    let jump = self.pending_seek.take();
+                    if let Some(seek) = jump {
                         self.position = seek;
                         if self.intent {
                             self.target = 1.0;
@@ -317,8 +345,67 @@ impl Deck {
                         self.running = false;
                         self.platter.set_velocity(self.pitch);
                     }
+                    if jump.is_some() || !self.running {
+                        return (made, end);
+                    }
                 }
             }
+        }
+        (made, self.position)
+    }
+
+    /// Adds this deck into `out` (interleaved stereo).
+    fn render_add(&mut self, out: &mut [f32], channel: &mut Channel, lock: &mut KeyLock) {
+        // Taken out for the block so the deck can move while the track is read.
+        let Some(track) = self.track.take() else {
+            channel.settle();
+            return;
+        };
+        self.render_track(&track, out, channel, lock);
+        self.track = Some(track);
+    }
+
+    fn render_track(
+        &mut self,
+        track: &TrackBuffer,
+        out: &mut [f32],
+        channel: &mut Channel,
+        lock: &mut KeyLock,
+    ) {
+        let source = Source {
+            track,
+            ready: track.frames_ready(),
+            complete: track.is_complete(),
+        };
+        if !self.running {
+            channel.settle();
+            lock.idle(source, self.position, self.pitch * self.bend, out.len() / 2);
+            return;
+        }
+        let mut path = [Step::default(); CHUNK];
+        let mut out = out.as_chunks_mut::<2>().0;
+        while self.running && !out.is_empty() {
+            let from = self.position;
+            let room = out.len().min(CHUNK);
+            let (made, to) = self.advance(source.ready, source.complete, &mut path[..room]);
+            lock.render(
+                source,
+                from,
+                to,
+                self.platter.velocity(),
+                self.motion(),
+                made,
+            );
+            let (now, later) = out.split_at_mut(made);
+            for (i, (frame, step)) in now.iter_mut().zip(&path).enumerate() {
+                let plain = if lock.covers() {
+                    [0.0; 2]
+                } else {
+                    cubic(track, step.position, source.ready)
+                };
+                channel.add(frame, lock.blend(i, plain), step.gain);
+            }
+            out = later;
         }
     }
 
@@ -345,6 +432,7 @@ impl Deck {
                 engine_time_ns,
                 sample_rate,
                 pitch: self.pitch,
+                ..DeckSnapshot::default()
             },
         }
     }
@@ -352,7 +440,7 @@ impl Deck {
 
 /// Catmull-Rom interpolation between frames around `pos`.
 #[inline]
-fn cubic(track: &TrackBuffer, pos: f64, ready: usize) -> [f32; 2] {
+pub(crate) fn cubic(track: &TrackBuffer, pos: f64, ready: usize) -> [f32; 2] {
     let base = pos.floor();
     let t = (pos - base) as f32;
     let i = base as isize;
@@ -374,6 +462,8 @@ fn cubic(track: &TrackBuffer, pos: f64, ready: usize) -> [f32; 2] {
 #[derive(Debug)]
 pub struct Renderer {
     decks: [Deck; MAX_DECKS],
+    /// Kept apart from the decks, which are rebuilt on every load: these own large buffers.
+    locks: [KeyLock; MAX_DECKS],
     mixer: Mixer,
     commands: rtrb::Consumer<EngineCommand>,
     garbage: rtrb::Producer<Arc<TrackBuffer>>,
@@ -408,6 +498,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         .store(shared.nanos_since_start(Instant::now()), Ordering::Relaxed);
     let renderer = Renderer {
         decks: std::array::from_fn(|_| Deck::new(sample_rate)),
+        locks: std::array::from_fn(|_| KeyLock::new(sample_rate)),
         mixer,
         commands: cmd_rx,
         garbage: gc_tx,
@@ -471,6 +562,7 @@ impl Renderer {
                         continue;
                     };
                     let old = d.track.replace(track);
+                    self.locks[deck].jumped();
                     *d = Deck {
                         track: d.track.take(),
                         pitch: d.pitch,
@@ -518,6 +610,16 @@ impl Renderer {
                         d.set_bend(ratio);
                     }
                 }
+                EngineCommand::KeyLock { deck, on } => {
+                    if let Some(lock) = self.locks.get_mut(deck) {
+                        lock.set_locked(on);
+                    }
+                }
+                EngineCommand::KeyShift { deck, semitones } => {
+                    if let Some(lock) = self.locks.get_mut(deck) {
+                        lock.set_semitones(semitones);
+                    }
+                }
                 EngineCommand::ScratchGrab { deck } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.grab();
@@ -547,17 +649,26 @@ impl Renderer {
         out.fill(0.0);
         let frames = out.len() / 2;
         self.mixer.decay_peaks(frames, self.sample_rate);
-        for (deck, channel) in self.decks.iter_mut().zip(&mut self.mixer.channels) {
-            deck.render_add(out, channel);
+        for ((deck, channel), lock) in self
+            .decks
+            .iter_mut()
+            .zip(&mut self.mixer.channels)
+            .zip(&mut self.locks)
+        {
+            deck.render_add(out, channel, lock);
         }
         self.mixer.finish(out);
         self.shared.mixer.publish(self.mixer.snapshot());
         // The limiter holds audio back a little, so everything is heard that much later.
         let ahead = (frames + self.mixer.latency_frames()) as u64;
         let block_ns = ahead * 1_000_000_000 / u64::from(self.sample_rate.max(1));
-        for (deck, state) in self.decks.iter().zip(&self.shared.decks) {
+        for ((deck, state), lock) in self.decks.iter().zip(&self.shared.decks).zip(&self.locks) {
             // Positions are published as of the end of this block.
-            state.publish(&deck.snapshot(heard_at_ns + block_ns, self.sample_rate));
+            state.publish(&DeckSnapshot {
+                key_lock: lock.locked(),
+                key_shift: lock.semitones(),
+                ..deck.snapshot(heard_at_ns + block_ns, self.sample_rate)
+            });
         }
     }
 }

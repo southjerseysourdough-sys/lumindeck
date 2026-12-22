@@ -85,6 +85,10 @@ export interface DeckSnapshot {
   sampleRate: number;
   /** Motor speed ratio from the pitch fader and 33/45 switch (1 = 33⅓ rpm, no pitch). */
   pitch: number;
+  /** The key stays put when the tempo changes. */
+  keyLock: boolean;
+  /** Key change in semitones. */
+  keyShift: number;
 }
 
 export interface EngineStats {

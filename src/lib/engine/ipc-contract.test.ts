@@ -106,6 +106,8 @@ describe('IPC contract', () => {
         'engineTimeNs',
         'framesReady',
         'framesTotal',
+        'keyLock',
+        'keyShift',
         'loading',
         'pitch',
         'playing',

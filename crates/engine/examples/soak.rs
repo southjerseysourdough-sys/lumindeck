@@ -1,10 +1,12 @@
 //! Plays through the real output device for a while and reports dropouts.
 //!
-//! `cargo run --release -p lumindeck-engine --example soak -- [minutes] [--tone] [--exclusive] [--device NAME] [--buffer MS]`
+//! `cargo run --release -p lumindeck-engine --example soak -- [minutes] [--tone] [--exclusive] [--device NAME] [--buffer MS] [--key-lock]`
 //! `--list` prints the output devices and exits. NAME is any part of a listed name.
 //!
 //! By default it plays digital silence through the full render path (the work done per sample is
 //! the same as for music), so it can run unattended. `--tone` plays a quiet 440 Hz sine instead.
+//! `--key-lock` stretches both decks; stretching silence is free, so it plays the sine far below
+//! hearing (master at the minimum) instead of silence.
 //! Exits with status 1 unless the engine stayed healthy (see `EngineStats::healthy`): no overrun,
 //! driver xrun or stream error, and no gap between callbacks longer than the audio queued in the
 //! device. Late callbacks are printed as scheduling jitter.
@@ -15,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use lumindeck_engine::track::TrackWriter;
 use lumindeck_engine::{
-    Engine, EngineCommand, OutputConfig, OutputMode, TrackBuffer, output_devices,
+    Engine, EngineCommand, MixerControl, OutputConfig, OutputMode, TrackBuffer, output_devices,
 };
 
 fn track(rate: u32, seconds: u32, tone: bool) -> Arc<TrackBuffer> {
@@ -42,7 +44,8 @@ fn track(rate: u32, seconds: u32, tone: bool) -> Arc<TrackBuffer> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let minutes: f64 = args.iter().find_map(|a| a.parse().ok()).unwrap_or(5.0);
-    let tone = args.iter().any(|a| a == "--tone");
+    let key_lock = args.iter().any(|a| a == "--key-lock");
+    let tone = key_lock || args.iter().any(|a| a == "--tone");
     let value = |flag: &str| {
         args.iter()
             .position(|a| a == flag)
@@ -100,8 +103,17 @@ fn main() -> ExitCode {
         info.requested_buffer_frames
     );
     let seconds = (minutes * 60.0).ceil() as u32 + 5;
+    let send = |c| engine.send(c).map_err(|e| eprintln!("{e}")).is_ok();
+    if key_lock && !send(EngineCommand::Mixer(MixerControl::Master { db: -60.0 })) {
+        return ExitCode::FAILURE;
+    }
     for deck in 0..2 {
-        let send = |c| engine.send(c).map_err(|e| eprintln!("{e}")).is_ok();
+        if key_lock
+            && !(send(EngineCommand::KeyLock { deck, on: true })
+                && send(EngineCommand::SetPitch { deck, ratio: 0.97 }))
+        {
+            return ExitCode::FAILURE;
+        }
         if !(send(EngineCommand::Load {
             deck,
             track: track(info.sample_rate, seconds, tone),

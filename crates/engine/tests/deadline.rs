@@ -30,10 +30,23 @@ fn sine_track(seconds: usize) -> Arc<TrackBuffer> {
     buffer
 }
 
-/// Renders 10 minutes of audio in 256-frame blocks with two decks playing and checks every
-/// block against its deadline. Release builds are expected to use well under 5 % of it.
 #[test]
 fn ten_minutes_of_blocks_meet_the_deadline() {
+    render_ten_minutes(false);
+}
+
+#[test]
+fn ten_minutes_with_key_lock_on_both_decks_meet_the_deadline() {
+    render_ten_minutes(true);
+}
+
+/// Renders 10 minutes of audio in 256-frame blocks with two decks playing and checks every
+/// block against its deadline.
+fn render_ten_minutes(key_lock: bool) {
+    // Same priority as the real audio thread. Without it Windows moves a long test to its slower
+    // cores and interrupts it for milliseconds, which says nothing about the engine.
+    let priority =
+        audio_thread_priority::promote_current_thread_to_real_time(BLOCK as u32, RATE).ok();
     let (mut renderer, mut link) = create(RATE);
     link.commands
         .push(EngineCommand::Load {
@@ -47,6 +60,14 @@ fn ten_minutes_of_blocks_meet_the_deadline() {
             track: sine_track(600),
         })
         .unwrap();
+    for deck in 0..2 {
+        link.commands
+            .push(EngineCommand::KeyLock { deck, on: key_lock })
+            .unwrap();
+        link.commands
+            .push(EngineCommand::SetPitch { deck, ratio: 0.97 })
+            .unwrap();
+    }
     link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
     link.commands.push(EngineCommand::Play { deck: 1 }).unwrap();
 
@@ -66,9 +87,12 @@ fn ten_minutes_of_blocks_meet_the_deadline() {
             missed += 1;
         }
     }
+    if let Some(handle) = priority {
+        audio_thread_priority::demote_current_thread_from_real_time(handle).ok();
+    }
     let average = total / blocks as u32;
     println!(
-        "blocks {blocks}, deadline {deadline:?}, average {average:?} ({:.2} %), worst {worst:?}, missed {missed}",
+        "key lock {key_lock}: blocks {blocks}, deadline {deadline:?}, average {average:?} ({:.2} %), worst {worst:?}, missed {missed}",
         average.as_secs_f64() / deadline.as_secs_f64() * 100.0
     );
     assert!(link.shared.decks[0].snapshot().playing);

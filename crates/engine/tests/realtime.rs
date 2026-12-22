@@ -75,6 +75,11 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             ratio: 1.06,
         },
+        EngineCommand::KeyLock { deck: 0, on: true },
+        EngineCommand::KeyShift {
+            deck: 0,
+            semitones: 2,
+        },
         EngineCommand::Bend {
             deck: 0,
             ratio: 0.96,

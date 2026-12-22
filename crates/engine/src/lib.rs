@@ -7,6 +7,7 @@
 //! - [`output`]: device output (shared or exclusive) and the [`Engine`] handle.
 
 pub mod decode;
+mod keylock;
 pub mod mixer;
 pub mod output;
 pub mod platter;

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
+import { KeyControls } from './key-controls';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
 import { Turntable } from './turntable';
@@ -166,6 +167,8 @@ export function DeckPanel({ deck }: { deck: number }) {
           run(engine.seek(deck, seconds), 'Could not seek');
         }}
       />
+
+      <KeyControls deck={deck} letter={letter} />
 
       <Turntable
         deck={deck}

@@ -92,6 +92,85 @@
     0 0 14px color-mix(in oklab, var(--strip-accent) 45%, transparent);
 }
 
+/* Key lock and key shift, on a slim plate above the turntable. */
+.gear-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gear-key-lock,
+.gear-key-shift button {
+  position: relative;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--gear-grain), linear-gradient(165deg, #4d4943, #302d29 55%, #23211e);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff33,
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--gear-print);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gear-key-lock {
+  padding: 0 12px 0 24px;
+}
+
+.gear-key-lock::after {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16130f;
+  content: '';
+}
+
+.gear-key-lock[aria-pressed='true']::after {
+  background: var(--strip-accent);
+  box-shadow: 0 0 6px var(--strip-accent);
+}
+
+.gear-key-lock:active,
+.gear-key-shift button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.gear-key-shift {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gear-key-shift button {
+  width: 28px;
+  font-size: 14px;
+}
+
+.gear-key-shift button:disabled {
+  color: var(--gear-print-dim);
+}
+
+.gear-key-shift output {
+  width: 36px;
+  border-radius: 3px;
+  background: #0b0a09;
+  box-shadow:
+    inset 0 1px 3px #000,
+    0 1px 0 #ffffff1f;
+  color: var(--strip-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  text-align: center;
+  user-select: none;
+}
+
 /* 33 / 45 */
 .gear-speed {
   position: absolute;

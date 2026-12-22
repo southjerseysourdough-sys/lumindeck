@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/dsp", "crates/engine", "tools/fixtures"]
+members = ["src-tauri", "crates/dsp", "crates/engine", "crates/stretch", "tools/fixtures"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 biquad = "0.6.0"
+cc = "1.2"
 cpal = "0.18.2"
 wasapi = "0.28.0"
 audio_thread_priority = { version = "0.35.1", default-features = false }
@@ -35,6 +36,9 @@ opt-level = 2
 
 # The filters run per sample, so an unoptimized build could miss the audio deadline in development.
 [profile.dev.package.lumindeck-dsp]
+opt-level = 3
+
+[profile.dev.package.lumindeck-stretch]
 opt-level = 3
 
 [profile.release]

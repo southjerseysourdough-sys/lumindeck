@@ -144,21 +144,21 @@ identifier: `com.lumindae.lumindeck`.
 
 ### 2.5 Decisions made (with reasons)
 
-| Decision                | Choice                                                                                                         | Why                                                                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Command queue           | `rtrb`                                                                                                         | Wait-free SPSC, used by cpal examples, simpler API than ringbuf for our one-producer one-consumer queues.                                              |
-| SQLite access           | `rusqlite` (bundled) + `refinery` migrations                                                                   | Library queries and the analysis cache live in Rust anyway; tauri-plugin-sql would push SQL into the webview.                                          |
-| BPM, grid, key          | Evaluate `stratum-dsp` in phase 3 against our fixtures; write our own if it misses accuracy targets            | MIT/Apache, built for DJ software, actively maintained. Our own design (onset envelope + tempogram, chromagram + Krumhansl/Temperley) is the fallback. |
-| Time stretch / key lock | `signalsmith-stretch`                                                                                          | MIT, good quality at DJ ratios. Rubber Band is GPL and banned.                                                                                         |
-| EQ and filters          | Own biquads in `crates/dsp` (RBJ cookbook) using `biquad` crate for coefficients                               | Tiny, testable, allocation free. fundsp kept for FX prototyping only if needed.                                                                        |
-| FLAC export             | `flacenc` (Apache-2.0) on a worker thread; WAV via `hound`                                                     | Both permissive. Encoding never runs on the audio thread.                                                                                              |
-| Frontend tests          | Vitest + Testing Library + jsdom                                                                               | All MIT, fast, Vite native.                                                                                                                            |
-| Waveform rendering      | Canvas 2D first, WebGL2 for the scrolling waveform if profiling demands it                                     | Lowest complexity first. PixiJS only if WebGL2 hand code becomes unwieldy.                                                                             |
-| TypeScript              | Pinned to 6.0.3                                                                                                | TypeScript 7 is latest, but typescript-eslint 8.76 supports `<6.1`. Revisit when typescript-eslint supports 7.                                         |
-| Pre-commit hook         | lefthook (MIT)                                                                                                 | One binary, no husky + lint-staged pair, runs rustfmt too.                                                                                             |
-| npm license report      | `generate-license-file` (ISC)                                                                                  | Produces a single combined file, fits THIRD_PARTY_LICENSES.md.                                                                                         |
-| Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                           |
-| Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                 |
+| Decision                | Choice                                                                                                         | Why                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command queue           | `rtrb`                                                                                                         | Wait-free SPSC, used by cpal examples, simpler API than ringbuf for our one-producer one-consumer queues.                                                             |
+| SQLite access           | `rusqlite` (bundled) + `refinery` migrations                                                                   | Library queries and the analysis cache live in Rust anyway; tauri-plugin-sql would push SQL into the webview.                                                         |
+| BPM, grid, key          | Evaluate `stratum-dsp` in phase 3 against our fixtures; write our own if it misses accuracy targets            | MIT/Apache, built for DJ software, actively maintained. Our own design (onset envelope + tempogram, chromagram + Krumhansl/Temperley) is the fallback.                |
+| Time stretch / key lock | Signalsmith Stretch C++ headers, vendored, with our own binding in `crates/stretch`                            | MIT, good quality at DJ ratios. The Rust crate needs LLVM to build and hides split computation, which spreads the work over callbacks. Rubber Band is GPL and banned. |
+| EQ and filters          | Own biquads in `crates/dsp` (RBJ cookbook) using `biquad` crate for coefficients                               | Tiny, testable, allocation free. fundsp kept for FX prototyping only if needed.                                                                                       |
+| FLAC export             | `flacenc` (Apache-2.0) on a worker thread; WAV via `hound`                                                     | Both permissive. Encoding never runs on the audio thread.                                                                                                             |
+| Frontend tests          | Vitest + Testing Library + jsdom                                                                               | All MIT, fast, Vite native.                                                                                                                                           |
+| Waveform rendering      | Canvas 2D first, WebGL2 for the scrolling waveform if profiling demands it                                     | Lowest complexity first. PixiJS only if WebGL2 hand code becomes unwieldy.                                                                                            |
+| TypeScript              | Pinned to 6.0.3                                                                                                | TypeScript 7 is latest, but typescript-eslint 8.76 supports `<6.1`. Revisit when typescript-eslint supports 7.                                                        |
+| Pre-commit hook         | lefthook (MIT)                                                                                                 | One binary, no husky + lint-staged pair, runs rustfmt too.                                                                                                            |
+| npm license report      | `generate-license-file` (ISC)                                                                                  | Produces a single combined file, fits THIRD_PARTY_LICENSES.md.                                                                                                        |
+| Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                                          |
+| Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                                |
 
 The first mixer slice uses a separate gain ramp for channel level, crossfader gain and master
 level. This keeps channel peak meters useful for gain staging when a side is faded out. Use a
@@ -218,7 +218,8 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | tracing / tracing-subscriber | 0.1.45 / 0.3.24   | MIT                                    | 2026-12           | Logging (never on audio thread)                        | 1     |
 | crossbeam-channel            | 0.5.17            | MIT OR Apache-2.0                      | 2026-09           | Non real time thread messaging                         | 1     |
 | hound                        | 3.5.1             | Apache-2.0                             | 2023-09           | WAV write (fixtures, recording)                        | 1     |
-| signalsmith-stretch          | 0.1.3             | MIT (wraps MIT C++)                    | 2025-09           | Key lock time stretch                                  | 2     |
+| Signalsmith Stretch / Linear | 1.3.1 / vendored  | MIT (C++ headers)                      | 2025-09           | Key lock time stretch, bound by `crates/stretch`       | 2     |
+| cc                           | 1.15.0            | MIT OR Apache-2.0                      | 2026              | Builds the C++ stretcher (build only)                  | 2     |
 | biquad                       | 0.6.0             | MIT OR Apache-2.0                      | 2026-03           | Filter coefficients                                    | 2     |
 | realfft / rustfft            | 3.5.1 / 6.4.1     | MIT / MIT OR Apache-2.0                | 2026-10 / 2025-09 | FFT for analysis                                       | 3     |
 | stratum-dsp                  | 2.2.0             | MIT OR Apache-2.0                      | 2026-12           | BPM, key, grid (candidate)                             | 3     |
@@ -461,8 +462,21 @@ on its own at 44.1, 48 and 96 kHz.
 fader's pitch alone, so a released bend is exact. Pitch and channel faders moved to shared stores
 because keys and mouse both drive them. Checked in the real app with keys, mouse drag and wheel.
 
-Still open in phase 2: key lock, cue bus, format
-verification.
+**Key slice built (2026-12-22).** Key lock and key shift (an octave either way) per deck.
+
+- The track is read at the speed that gives the wanted key, then stretched back to the deck's tempo.
+  Reading ahead by the stretcher's latency keeps beats on the playhead. Tested: key within 2 cents,
+  beats within 1.5 ms of the plain path, output identical to the source at normal speed.
+- A stopped deck warms the stretcher up silently, so Play starts in key. After a jump or a scratch
+  the plain turntable sound covers about 20 ms. Scratching always sounds like vinyl.
+- Two decks with key lock: 4.5 percent of a 5.33 ms block on average, 0 missed in 10 minutes. One
+  minute on a real device at 3 ms exclusive: 0 dropouts, 3.6 percent average load, 20 percent peak.
+- The deadline test now runs at audio thread priority. Without it Windows moves the test to the
+  slow cores and interrupts it for milliseconds.
+- The C and C++ runtimes are linked statically (`.cargo/config.toml`), so the app needs no Visual
+  C++ redistributable.
+
+Still open in phase 2: cue bus, format verification.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 
@@ -530,17 +544,17 @@ notes, updater configured but disabled until a signing key exists, README.
 
 ## 5. Risks
 
-| #   | Risk                                                                      | Mitigation                                                                                                                                                                                                                     |
-| --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| R1  | Scratch feel is subjective and hard                                       | Dedicated phase time, damped follower plus interpolation quality tiers, recorded listening tests, tunable constants exposed in a dev panel.                                                                                    |
-| R2  | Webview event latency makes jog input feel laggy                          | Coalesce pointer events, send deltas with timestamps, engine smooths; measure input-to-audio latency in phase 4. Fallback: handle jog math in Rust from raw deltas only.                                                       |
-| R3  | Underruns at 128/256 frames on WASAPI shared                              | Exclusive mode option, no allocation guard, preallocated FX, stress test mode, CPU budget per block tracked.                                                                                                                   |
-| R4  | RAM use from full decode (about 23 MB per stereo minute)                  | Chunked buffers, free on unload, optional 16 bit packed storage later if needed; long mixes are the edge case.                                                                                                                 |
-| R5  | `signalsmith-stretch` Rust wrapper is low activity (last publish 2025-09) | Thin wrapper over an MIT C++ header library; we can vendor and maintain our own `cc` bindings if it stalls.                                                                                                                    |
-| R6  | BPM/key accuracy on real music below expectations                         | Fixture gates plus a manual test set of the user's own tracks (never committed); stratum-dsp vs own implementation chosen by measured accuracy.                                                                                |
-| R7  | AAC/M4A patents (not a code license issue)                                | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
-| R9  | Clock drift if cue goes to a second device                                | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
-| R10 | Transitive licenses outside the allowlist                                 | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 (notify) is pending.                                                                                                                                 |
+| #   | Risk                                                     | Mitigation                                                                                                                                                                                                                     |
+| --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Scratch feel is subjective and hard                      | Dedicated phase time, damped follower plus interpolation quality tiers, recorded listening tests, tunable constants exposed in a dev panel.                                                                                    |
+| R2  | Webview event latency makes jog input feel laggy         | Coalesce pointer events, send deltas with timestamps, engine smooths; measure input-to-audio latency in phase 4. Fallback: handle jog math in Rust from raw deltas only.                                                       |
+| R3  | Underruns at 128/256 frames on WASAPI shared             | Exclusive mode option, no allocation guard, preallocated FX, stress test mode, CPU budget per block tracked.                                                                                                                   |
+| R4  | RAM use from full decode (about 23 MB per stereo minute) | Chunked buffers, free on unload, optional 16 bit packed storage later if needed; long mixes are the edge case.                                                                                                                 |
+| R5  | The `signalsmith-stretch` Rust wrapper is low activity   | Closed: we vendor the C++ headers and own the binding. Updating means copying newer headers.                                                                                                                                   |
+| R6  | BPM/key accuracy on real music below expectations        | Fixture gates plus a manual test set of the user's own tracks (never committed); stratum-dsp vs own implementation chosen by measured accuracy.                                                                                |
+| R7  | AAC/M4A patents (not a code license issue)               | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
+| R9  | Clock drift if cue goes to a second device               | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
+| R10 | Transitive licenses outside the allowlist                | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 (notify) is pending.                                                                                                                                 |
 
 ---
 
