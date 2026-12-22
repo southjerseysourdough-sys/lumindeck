@@ -21,6 +21,7 @@ const base: DeckSnapshot = {
   loopEnd: 0,
   looping: false,
   lapped: false,
+  reverse: false,
   sync: false,
   following: false,
   leading: false,
@@ -41,6 +42,13 @@ describe('a looping deck', () => {
     expect(predictPosition({ ...early, lapped: true }, 1e9 - 30e6)).toBeCloseTo(2980);
     // On the first round it is what came before the loop.
     expect(predictPosition(early, 1e9 - 30e6)).toBeCloseTo(1980);
+  });
+
+  it('comes round the other way in reverse', () => {
+    const back = { ...loop, position: 2010, rate: -1, reverse: true };
+    expect(predictPosition(back, 1e9 + 30e6)).toBeCloseTo(2980);
+    // The engine has just gone round, but the start is still to be heard.
+    expect(predictPosition({ ...back, position: 2990 }, 1e9 - 30e6)).toBeCloseTo(2020);
   });
 });
 

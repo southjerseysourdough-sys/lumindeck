@@ -65,8 +65,11 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
     const running = loaded && (snap?.playing ?? false);
     const elapsed = Math.min(100, nowMs - motor.current.at) / 1000;
     motor.current.at = nowMs;
-    if (running && snap) {
-      const turns = (elapsed * snap.pitch) / SECONDS_PER_TURN;
+    const speed = snap?.reverse ? -snap.pitch : (snap?.pitch ?? 0);
+    // Without the motor the platter runs out together with the record.
+    const turning = running ? speed : loaded ? (snap?.rate ?? 0) : 0;
+    if (turning !== 0) {
+      const turns = (elapsed * turning) / SECONDS_PER_TURN;
       motor.current.angle = (motor.current.angle + turns * Math.PI * 2) % (Math.PI * 2);
     }
 

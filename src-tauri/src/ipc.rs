@@ -180,6 +180,7 @@ mod tests {
             loop_end: 48_000.0,
             looping: true,
             lapped: false,
+            reverse: false,
             sync: true,
             following: false,
             leading: true,

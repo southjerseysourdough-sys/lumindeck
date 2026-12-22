@@ -210,6 +210,9 @@ impl Engine {
             | EngineCommand::Reloop { deck }
             | EngineCommand::Jump { deck, .. }
             | EngineCommand::Sync { deck, .. }
+            | EngineCommand::Reverse { deck, .. }
+            | EngineCommand::Brake { deck }
+            | EngineCommand::Spinback { deck }
             | EngineCommand::SetPitch { deck, .. }
             | EngineCommand::Bend { deck, .. }
             | EngineCommand::KeyLock { deck, .. }

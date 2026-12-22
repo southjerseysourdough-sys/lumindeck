@@ -48,6 +48,7 @@ const deck = (trackId: number, playing: boolean): DeckSnapshot => ({
   loopEnd: 0,
   looping: false,
   lapped: false,
+  reverse: false,
   sync: false,
   following: false,
   leading: false,

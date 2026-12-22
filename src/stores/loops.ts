@@ -55,7 +55,8 @@ function setStart(deck: number, start: LoopsState['starts'][number]): void {
 function startLoop(deck: number, roll: boolean): boolean {
   const snapshot = loaded(deck);
   const beats = snapshot && neededBeats(deck);
-  const span = beats && loopFrom(beats, heardSeconds(snapshot), loopBeats(deck), snapping());
+  const how = { snap: snapping(), reverse: snapshot?.reverse ?? false };
+  const span = beats && loopFrom(beats, heardSeconds(snapshot), loopBeats(deck), how);
   if (!span) return false;
   engine.setLoop(deck, span.start, span.end, roll).catch(report);
   return true;
@@ -113,16 +114,23 @@ export function loopIn(deck: number): void {
   setStart(deck, { trackId: snapshot.trackId, seconds });
 }
 
-/** Closes the loop that "In" began. With snap it is a whole number of beats long. */
+/**
+ * Closes the loop that "In" began. With snap it is a whole number of beats long. In reverse, "In" is
+ * the later end.
+ */
 export function loopOut(deck: number): void {
   const snapshot = loaded(deck);
-  const start = loopStart(deck);
-  if (!snapshot || start === undefined) return;
+  const from = loopStart(deck);
+  if (!snapshot || from === undefined) return;
   const beats = deckBeats(deck);
-  let end = spot(deck, snapshot);
+  const to = spot(deck, snapshot);
+  let start = snapshot.reverse ? Math.min(from, to) : from;
+  let end = snapshot.reverse ? Math.max(from, to) : to;
   if (beats && snapping()) {
-    const length = Math.max(1, Math.round(beatAt(beats, end) - beatAt(beats, start)));
-    end = secondsAt(beats, beatAt(beats, start) + length);
+    const [a, b] = [beatAt(beats, start), beatAt(beats, end)];
+    const length = Math.max(1, Math.round(b - a));
+    if (snapshot.reverse) start = Math.max(0, secondsAt(beats, b - length));
+    else end = secondsAt(beats, a + length);
   }
   if (end <= start) return;
   showLoopLength(deck, start, end);

@@ -184,6 +184,9 @@ impl Performance {
                     send(EngineCommand::ExitLoop { deck })?;
                 }
             }
+            if was.reverse {
+                send(EngineCommand::Reverse { deck, on: true })?;
+            }
             // A cue that was held is let go: its key will not come up on the new engine.
             if was.playing && !was.previewing {
                 send(EngineCommand::Play { deck })?;

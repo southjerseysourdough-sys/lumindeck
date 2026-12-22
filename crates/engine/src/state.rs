@@ -85,6 +85,8 @@ pub struct DeckSnapshot {
     pub looping: bool,
     /// The playhead came round the loop, so just after its start the end of it is still heard.
     pub lapped: bool,
+    /// The motor runs backwards.
+    pub reverse: bool,
     /// The sync switch is on.
     pub sync: bool,
     /// Tempo and beat come from the leading deck now.
@@ -112,6 +114,7 @@ impl DeckState {
             | (u64::from(s.sync) << 6)
             | (u64::from(s.following) << 7)
             | (u64::from(s.leading) << 8)
+            | (u64::from(s.reverse) << 9)
             // The shift fills the top half, sign included.
             | (u64::from(s.key_shift.cast_unsigned()) << 32);
         self.0.write(&[
@@ -154,6 +157,7 @@ impl DeckState {
             sync: w[1] & 64 != 0,
             following: w[1] & 128 != 0,
             leading: w[1] & 256 != 0,
+            reverse: w[1] & 512 != 0,
         }
     }
 }
@@ -386,6 +390,7 @@ mod tests {
             lapped: true,
             sync: true,
             following: true,
+            reverse: true,
             leading: true,
         };
         state.publish(&s);

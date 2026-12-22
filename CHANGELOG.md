@@ -26,6 +26,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Snap (P, or the switch in the top bar), on by default. New cues and loops land on the nearest beat,
   and jumping to a hot cue on a playing deck keeps the beat. Off, everything happens exactly where and
   when it is pressed. The setting is remembered.
+- Reverse (Y): plays backwards, also round a loop, until it is switched off or the track starts. A synced
+  deck goes back to the beat afterwards.
+- Brake (B): the record slows to a stop in about a second. Spinback (V): it is thrown backwards and runs
+  out. Pressing either again, or play, before it stands still picks the record up.
 
 ### Fixed
 

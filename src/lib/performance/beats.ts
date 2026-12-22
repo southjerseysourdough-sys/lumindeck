@@ -45,18 +45,19 @@ export interface Span {
 /**
  * A loop of some beats around now. It starts on the nearest beat, or for a shorter loop on the
  * nearest multiple of its length, so a press that is a little early or late is still in time. Without
- * `snap` it starts right now.
+ * `snap` it starts right now. A deck in reverse runs into it from the end, so there it ends now.
  */
 export function loopFrom(
   beats: readonly number[],
   seconds: number,
   length: number,
-  snap = true,
+  { snap = true, reverse = false } = {},
 ): Span | null {
   if (beats.length < 2) return null;
-  if (!snap) return { start: seconds, end: secondsAt(beats, beatAt(beats, seconds) + length) };
   const step = Math.min(length, 1);
-  let first = Math.round(beatAt(beats, seconds) / step) * step;
+  const now = beatAt(beats, seconds);
+  let first = snap ? Math.round(now / step) * step : now;
+  if (reverse) first -= length;
   while (secondsAt(beats, first) < 0) first += step;
   return { start: secondsAt(beats, first), end: secondsAt(beats, first + length) };
 }

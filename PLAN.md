@@ -652,7 +652,18 @@ A saved loop is a hot cue with an end (`end_seconds`, schema step 3).
 - Snap is one switch for both decks.
 - A saved loop stays on after its pad is let go on a stopped deck, so play starts looping.
 
-Next: brake, spinback and reverse, then CDJ mode and the scratch settings.
+**Reverse, brake and spinback built (2026-12-22).** All three are the platter model in `platter.rs` with
+another drive: a motor that turns the other way, or a record that slides without one (`Slide` in
+`renderer.rs`). `BRAKE_S`, `SPIN_SPEED`, `SPIN_S` and `THROW_S` are first guesses to tune by ear.
+
+- A braked or thrown deck counts as stopped at once, so the lead passes to the other deck and the page
+  shows play as off while the record still slides.
+- Key lock pauses while a deck runs backwards or slides, as it does while scratching.
+- A loop works in both directions with the same seam. A spinback runs back past its start; the loop stays
+  on, so playing on from there goes into it again.
+- Reverse is a switch. A held reverse that carries on where the track would be is not built.
+
+Next: CDJ mode and the scratch settings, then the listening pass that ends the phase.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

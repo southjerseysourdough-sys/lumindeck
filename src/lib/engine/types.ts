@@ -130,6 +130,8 @@ export interface DeckSnapshot {
   looping: boolean;
   /** The playhead came round the loop at least once. */
   lapped: boolean;
+  /** The motor runs backwards. */
+  reverse: boolean;
   /** The sync switch is on. */
   sync: boolean;
   /** Tempo and beat come from the leading deck now. */

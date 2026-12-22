@@ -109,7 +109,8 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `S`      | Sync on/off: follow the tempo and beat of the leading deck.                                                                    |
 | `Z`, `X` | Crossfader glides toward A / toward B while held.                                                                              |
 | `C`      | Crossfader to centre.                                                                                                          |
-| `V`      | Spinback. `B`: brake.                                                                                                          |
+| `V`, `B` | Spinback / brake. Again before the record stands still: pick it up.                                                            |
+| `Y`      | Reverse on/off.                                                                                                                |
 | `Q`      | Loop on/off, 4 beats unless changed. `W`, `E`: halve / double. `R`: back into the last loop, or out of it.                     |
 | `T`      | Roll: loops while held, then carries on where the track would be.                                                              |
 | `1`–`4`  | Hot cues 1–4 (Ctrl+key clears). An empty one saves the loop that is on, or the place.                                          |

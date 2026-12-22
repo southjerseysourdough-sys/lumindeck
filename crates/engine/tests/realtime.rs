@@ -108,6 +108,11 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             snap: true,
         },
+        EngineCommand::Reverse { deck: 0, on: true },
+        EngineCommand::Brake { deck: 0 },
+        EngineCommand::Spinback { deck: 0 },
+        EngineCommand::Reverse { deck: 0, on: false },
+        EngineCommand::Play { deck: 0 },
         EngineCommand::Sync { deck: 0, on: true },
         EngineCommand::Sync { deck: 1, on: true },
         EngineCommand::SetLoop {

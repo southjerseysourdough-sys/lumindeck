@@ -79,8 +79,8 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. Cue, hot
-   cues, saved loops, snap, roll, beat jump and sync are built; next are brake, spinback and reverse,
-   then CDJ mode and the scratch settings. See PLAN.md and docs/performance-ui.md.
+   cues, saved loops, snap, roll, beat jump, sync, reverse, brake and spinback are built; next are CDJ
+   mode and the scratch settings. See PLAN.md and docs/performance-ui.md.
 
 ## Session log
 

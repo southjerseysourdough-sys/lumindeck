@@ -272,3 +272,51 @@ fn a_loop_up_to_the_end_of_the_track_keeps_it_playing() {
     rig.run(1);
     assert_eq!(rig.deck().loop_start, 84_000.0);
 }
+
+#[test]
+fn a_reversed_deck_goes_round_the_loop_backwards_without_a_click() {
+    let mut rig = Rig::new(10, clicks);
+    let (start, end) = (BEAT as f64 * 5.75, BEAT as f64 * 6.25);
+    rig.seek(start + 9_000.0);
+    rig.set_loop(start, end);
+    rig.send(EngineCommand::Reverse { deck: 0, on: true });
+    rig.send(EngineCommand::Play { deck: 0 });
+    let found = onsets(&rig.run(1_000));
+    assert!(found.len() >= 11, "{} clicks", found.len());
+    for pair in found.windows(2) {
+        assert!((pair[1] - pair[0]).abs_diff(BEAT / 2) <= 2);
+    }
+    assert!((start..end).contains(&rig.deck().position));
+
+    let mut rig = Rig::new(10, sine);
+    rig.seek(100_000.0);
+    // Not a whole number of waves, so a bad seam would show.
+    rig.set_loop(96_000.0, 108_037.0);
+    rig.send(EngineCommand::Play { deck: 0 });
+    let mut out = rig.run(60);
+    for on in [true, false, true] {
+        rig.send(EngineCommand::Reverse { deck: 0, on });
+        out.extend(rig.run(400));
+    }
+    assert!(rig.deck().looping && rig.deck().lapped);
+    assert!(roughest(&out) < 0.035, "{}", roughest(&out));
+}
+
+#[test]
+fn a_loop_set_just_behind_a_reversed_playhead_catches_it_in_time() {
+    let mut rig = Rig::new(10, clicks);
+    rig.seek(200_000.0);
+    rig.send(EngineCommand::Reverse { deck: 0, on: true });
+    rig.send(EngineCommand::Play { deck: 0 });
+    rig.run(10);
+    let here = rig.deck().position;
+    // The page asks for what is heard, which the engine has passed by then.
+    let (start, end) = (here + 1_500.0, here + 1_500.0 + BEAT as f64);
+    rig.set_loop(start, end);
+    rig.run(1);
+    let deck = rig.deck();
+    let expected = here + BEAT as f64 - BLOCK as f64;
+    assert!((deck.position - expected).abs() < 1.0, "{}", deck.position);
+    rig.run(1_000);
+    assert!(rig.deck().looping && (start..end).contains(&rig.deck().position));
+}

@@ -44,6 +44,7 @@
         "position": 4800.5,
         "previewing": false,
         "rate": 1.0,
+        "reverse": false,
         "sampleRate": 48000,
         "sync": true,
         "trackId": 3

@@ -142,6 +142,7 @@ describe('IPC contract', () => {
         'position',
         'previewing',
         'rate',
+        'reverse',
         'sampleRate',
         'sync',
         'trackId',

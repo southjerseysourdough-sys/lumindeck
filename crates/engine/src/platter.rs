@@ -36,6 +36,8 @@ pub enum Drive {
     Coast,
     /// Keep the current speed exactly (used while a pause fades out).
     Hold,
+    /// A brake takes this much speed away per output frame until the record stands still.
+    Brake(f64),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +91,9 @@ impl Platter {
             }
             Drive::Coast => self.velocity -= self.velocity * self.coast_slip,
             Drive::Hold => {}
+            Drive::Brake(by) => {
+                self.velocity -= self.velocity.clamp(-by, by);
+            }
         }
         *position += self.velocity;
         if *position < 0.0 {

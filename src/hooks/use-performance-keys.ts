@@ -25,6 +25,7 @@ import {
 } from '@/stores/loops';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
+import { brake, spinback, toggleReverse } from '@/stores/motor';
 import { useSnapStore } from '@/stores/snap';
 import { toggleSync } from '@/stores/sync';
 import { faderLevel, filterPosition, setFader, setFilter, toggleKill } from '@/stores/tone';
@@ -126,6 +127,15 @@ export function usePerformanceKeys(): void {
           break;
         case 'sync':
           toggleSync(targetDeck(action.otherDeck));
+          break;
+        case 'reverse':
+          toggleReverse(targetDeck(action.otherDeck));
+          break;
+        case 'brake':
+          brake(targetDeck(action.otherDeck));
+          break;
+        case 'spinback':
+          spinback(targetDeck(action.otherDeck));
           break;
         case 'loop':
           toggleLoop(targetDeck(action.otherDeck));

@@ -217,6 +217,27 @@ pub fn sync(state: State<'_, AppState>, deck: usize, on: bool) -> CmdResult<()> 
     state.send(EngineCommand::Sync { deck, on })
 }
 
+/// Runs the motor backwards, or forwards again.
+#[tauri::command]
+pub fn reverse(state: State<'_, AppState>, deck: usize, on: bool) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Reverse { deck, on })
+}
+
+/// Lets the record slow to a stop, or picks it up while it still does.
+#[tauri::command]
+pub fn brake(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Brake { deck })
+}
+
+/// Throws the record backwards and lets it run out, or picks it up while it still does.
+#[tauri::command]
+pub fn spinback(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Spinback { deck })
+}
+
 /// Moves the playhead by some seconds without losing the beat.
 #[tauri::command]
 pub fn beat_jump(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<()> {

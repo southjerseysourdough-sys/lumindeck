@@ -41,6 +41,9 @@ export const engine = {
   /** Goes back to the last loop. */
   reloop: (deck: number) => invoke<null>('reloop', { deck }),
   sync: (deck: number, on: boolean) => invoke<null>('sync', { deck, on }),
+  reverse: (deck: number, on: boolean) => invoke<null>('reverse', { deck, on }),
+  brake: (deck: number) => invoke<null>('brake', { deck }),
+  spinback: (deck: number) => invoke<null>('spinback', { deck }),
   /** Moves the playhead without losing the beat. */
   beatJump: (deck: number, seconds: number) => invoke<null>('beat_jump', { deck, seconds }),
   hotCues: (deck: number, trackId: number) =>

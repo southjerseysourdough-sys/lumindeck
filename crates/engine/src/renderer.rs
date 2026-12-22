@@ -71,7 +71,8 @@ pub enum EngineCommand {
     CueEnd {
         deck: usize,
     },
-    /// Repeats a stretch of track from now on. A playhead past its end goes back into it, in time.
+    /// Repeats a stretch of track from now on. A playhead past its end goes back into it, in time;
+    /// so does one just before its start if the deck runs backwards.
     SetLoop {
         deck: usize,
         start: f64,
@@ -114,6 +115,21 @@ pub enum EngineCommand {
     Sync {
         deck: usize,
         on: bool,
+    },
+    /// Runs the motor backwards, or forwards again. It ends by itself at the start of the track.
+    Reverse {
+        deck: usize,
+        on: bool,
+    },
+    /// Switches the motor off and lets the record slow to a stop. Again before it stands still:
+    /// the motor picks it up.
+    Brake {
+        deck: usize,
+    },
+    /// Throws the record backwards and lets it run out. Again before it stands still: the motor
+    /// picks it up.
+    Spinback {
+        deck: usize,
     },
     /// A hand lands on the record.
     ScratchGrab {
@@ -187,6 +203,25 @@ const PITCH_MAX: f64 = 2.1;
 /// Furthest a bend may go from the set pitch, either way.
 const BEND_LIMIT: f64 = 0.1;
 
+/// How long the brake takes to stop a record, in seconds.
+const BRAKE_S: f64 = 0.9;
+/// How fast a spinback throws the record backwards, and how long it takes to run out.
+const SPIN_SPEED: f64 = 5.0;
+const SPIN_S: f64 = 1.1;
+/// How long the hand that throws it stays on the record, in seconds.
+const THROW_S: f64 = 0.05;
+
+/// What slows down a record that nothing drives.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Slide {
+    /// Only friction, after a hand let go.
+    Free,
+    /// A brake, taking this much speed away per frame.
+    Brake(f64),
+    /// Still being thrown backwards, for this many frames.
+    Thrown(u32),
+}
+
 /// One output frame of a moving deck: where it plays from and how loud.
 #[derive(Debug, Clone, Copy, Default)]
 struct Step {
@@ -214,8 +249,10 @@ struct Deck {
     bend: f64,
     /// Where the hand is pulling the record, while it is grabbed.
     hand: Option<f64>,
-    /// Released on a stopped deck and still sliding.
+    /// Without a motor and still sliding.
     coasting: bool,
+    slide: Slide,
+    reverse: bool,
     cue: f64,
     /// Where the deck goes back to when the cue that made it play is let go.
     preview: Option<f64>,
@@ -249,6 +286,8 @@ impl Deck {
             bend: 1.0,
             hand: None,
             coasting: false,
+            slide: Slide::Free,
+            reverse: false,
             cue: 0.0,
             preview: None,
             last_loop: None,
@@ -276,7 +315,7 @@ impl Deck {
         self.coasting = false;
         if !self.running {
             // Starting from rest; a coasting record is pulled up to speed by the motor instead.
-            self.platter.set_velocity(self.pitch);
+            self.platter.set_velocity(self.direction() * self.pitch);
         }
         self.running = true;
         if self.pending_seek.is_none() {
@@ -296,6 +335,38 @@ impl Deck {
         if self.gain <= 0.0 {
             self.running = false;
         }
+    }
+
+    fn direction(&self) -> f64 {
+        if self.reverse { -1.0 } else { 1.0 }
+    }
+
+    /// Lets the record slide to a stop, or picks it up again if it already does.
+    fn slide(&mut self, slide: Slide) {
+        if self.hand.is_some() {
+            // The hand decides how the record moves; the motor is off when it lets go.
+            self.pause();
+        } else if self.intent {
+            self.intent = false;
+            self.preview = None;
+            self.coasting = true;
+            self.slide = slide;
+        } else if self.coasting {
+            self.play();
+        }
+    }
+
+    fn brake(&mut self, sample_rate: u32) {
+        let frames = BRAKE_S * f64::from(sample_rate);
+        self.slide(Slide::Brake(self.platter.velocity().abs() / frames));
+    }
+
+    fn spinback(&mut self, sample_rate: u32) {
+        self.slide(Slide::Thrown((THROW_S * f64::from(sample_rate)) as u32));
+    }
+
+    fn set_reverse(&mut self, on: bool) {
+        self.reverse = on && self.track.is_some();
     }
 
     fn seek(&mut self, frame: f64) {
@@ -484,7 +555,14 @@ impl Deck {
         } else if self.roll.is_none() {
             self.roll = Some(self.position);
         }
-        self.reroute(Some(new), new.place(self.position), lock);
+        // Backwards, a playhead that has just passed the start goes back in at the end.
+        let passed = new.start - self.position;
+        let position = if self.reverse && passed > 0.0 && passed <= new.len() {
+            self.position + new.len()
+        } else {
+            new.place(self.position)
+        };
+        self.reroute(Some(new), position, lock);
     }
 
     fn end_roll(&mut self, lock: &mut KeyLock) {
@@ -574,10 +652,15 @@ impl Deck {
             && self.motion() == Motion::Steady
     }
 
-    /// Takes a playhead that ran past the end of the loop back into it.
-    fn wrap(&mut self, lock: &mut KeyLock) {
+    /// Takes a playhead that ran out of the loop back into it. `from` is where it was before.
+    fn wrap(&mut self, from: f64, lock: &mut KeyLock) {
         let Some(l) = self.looped() else { return };
-        let offset = l.place(self.position) - self.position;
+        let backwards = self.reverse && self.hand.is_none();
+        let offset = if backwards && from >= l.start && self.position < l.start {
+            l.len()
+        } else {
+            l.place(self.position) - self.position
+        };
         if offset == 0.0 {
             return;
         }
@@ -632,14 +715,21 @@ impl Deck {
     fn release(&mut self) {
         if self.hand.take().is_some() && !self.intent {
             self.coasting = true;
+            self.slide = Slide::Free;
         }
     }
 
     fn drive(&self) -> Drive {
         match self.hand {
             Some(target) => Drive::Hand(target),
-            None if self.intent => Drive::Motor(self.pitch * self.bend * self.steer),
-            None if self.coasting => Drive::Coast,
+            None if self.intent => {
+                Drive::Motor(self.direction() * self.pitch * self.bend * self.steer)
+            }
+            None if self.coasting => match self.slide {
+                Slide::Free => Drive::Coast,
+                Slide::Brake(by) => Drive::Brake(by),
+                Slide::Thrown(_) => Drive::Motor(-SPIN_SPEED),
+            },
             None => Drive::Hold,
         }
     }
@@ -647,7 +737,9 @@ impl Deck {
     /// How the record moves, for key lock.
     fn motion(&self) -> Motion {
         match self.drive() {
-            Drive::Hand(_) | Drive::Coast => Motion::Free,
+            // Key lock only knows how to go forwards.
+            _ if self.reverse || self.coasting => Motion::Free,
+            Drive::Hand(_) | Drive::Coast | Drive::Brake(_) => Motion::Free,
             Drive::Hold => Motion::Settling,
             Drive::Motor(speed) => {
                 if (self.platter.velocity() - speed).abs() < speed * 0.01 {
@@ -662,14 +754,22 @@ impl Deck {
     /// Moves the record for up to `path.len()` output frames, noting where each frame plays from
     /// and how loud. Stops early when the playhead jumps or the deck stops. Returns the number of
     /// frames made and where the playhead was after the last one, before any jump.
-    fn advance(&mut self, ready: usize, complete: bool, path: &mut [Step]) -> (usize, f64) {
+    fn advance(
+        &mut self,
+        ready: usize,
+        complete: bool,
+        rate: f64,
+        path: &mut [Step],
+    ) -> (usize, f64) {
         let ramp = 1.0 / RAMP_FRAMES;
         let mut made = 0;
         // A loop that is decoded never runs out of track.
         let repeats = self.looped().is_some_and(|l| l.end <= ready as f64);
         for step in path {
             let pos = self.position;
-            if pos >= ready as f64 && !repeats {
+            // Backwards from the end there is track to play.
+            let past = pos >= ready as f64 && !(self.reverse && complete);
+            if past && !repeats {
                 if let Some(seek) = self.pending_seek.take() {
                     // Silent already, so there is no fade to wait for.
                     self.position = seek;
@@ -717,10 +817,32 @@ impl Deck {
             };
             made += 1;
 
-            if self.coasting && speed.abs() < STOPPED {
+            if let Slide::Thrown(left) = self.slide
+                && self.coasting
+            {
+                self.slide = if left > 0 {
+                    Slide::Thrown(left - 1)
+                } else {
+                    Slide::Brake(speed.abs() / (SPIN_S * rate))
+                };
+            } else if self.coasting && speed.abs() < STOPPED {
                 self.coasting = false;
                 self.platter.set_velocity(0.0);
                 self.target = 0.0;
+            }
+
+            if self.reverse && self.hand.is_none() && speed < 0.0 {
+                let to = self.position;
+                if self.looped().is_some_and(|l| pos >= l.start) {
+                    if self.looped().is_some_and(|l| to < l.start) {
+                        // Out through the start of the loop; `wrap` takes it back in at the end.
+                        return (made, to);
+                    }
+                } else if self.intent && to < -speed * f64::from(RAMP_FRAMES) {
+                    // At the start of the track, with just enough left to fade out.
+                    self.reverse = false;
+                    self.pause();
+                }
             }
 
             if self.gain < self.target {
@@ -732,7 +854,7 @@ impl Deck {
                     let jump = self.pending_seek.take();
                     if let Some(seek) = jump {
                         self.position = seek;
-                        if self.intent {
+                        if self.intent || self.coasting {
                             self.target = 1.0;
                         }
                     }
@@ -785,11 +907,12 @@ impl Deck {
             lock.idle(source, self.position, self.pitch * self.bend, out.len() / 2);
             return;
         }
+        let rate = f64::from(track.sample_rate());
         let mut path = [Step::default(); CHUNK];
         while self.running && !out.is_empty() {
             let from = self.position;
             let room = out.len().min(CHUNK);
-            let (made, to) = self.advance(source.ready, source.complete, &mut path[..room]);
+            let (made, to) = self.advance(source.ready, source.complete, rate, &mut path[..room]);
             lock.render(
                 source,
                 from,
@@ -828,7 +951,7 @@ impl Deck {
                     ..t
                 })
                 .filter(|t| t.left > 0.0);
-            self.wrap(lock);
+            self.wrap(from, lock);
         }
     }
 
@@ -861,6 +984,7 @@ impl Deck {
                 loop_end: self.last_loop.map_or(0.0, |l| l.end),
                 looping: self.looping,
                 lapped: self.lapped,
+                reverse: self.reverse,
                 ..DeckSnapshot::default()
             },
         }
@@ -1195,6 +1319,21 @@ impl Renderer {
                     }
                 }
                 EngineCommand::Sync { deck, on } => self.set_sync(deck, on),
+                EngineCommand::Reverse { deck, on } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.set_reverse(on);
+                    }
+                }
+                EngineCommand::Brake { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.brake(self.sample_rate);
+                    }
+                }
+                EngineCommand::Spinback { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.spinback(self.sample_rate);
+                    }
+                }
                 EngineCommand::Bend { deck, ratio } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.set_bend(ratio);
@@ -1835,6 +1974,122 @@ mod tests {
         push(link, command);
         let _ = render(r, 1024);
         link.shared.decks[0].snapshot()
+    }
+
+    #[test]
+    fn the_brake_slows_the_record_evenly_and_play_picks_it_up() {
+        let (mut r, mut link) = loaded(480_000);
+        after(&mut r, &mut link, EngineCommand::Play { deck: 0 });
+        let brake = EngineCommand::Brake { deck: 0 };
+        let start = after(&mut r, &mut link, brake).position;
+        let _ = render(&mut r, 20_576);
+        let half = link.shared.decks[0].snapshot();
+        assert!(!half.playing && (half.rate - 0.5).abs() < 0.01, "{half:?}");
+        let _ = render(&mut r, 24_000);
+        let end = link.shared.decks[0].snapshot();
+        assert_eq!((end.rate, end.playing), (0.0, false));
+        // Half of what it would have played.
+        assert!((end.position - start - 21_600.0 + 1_012.0).abs() < 100.0);
+        assert!(render(&mut r, 256).iter().all(|s| *s == 0.0));
+        // Nothing to brake.
+        assert_eq!(
+            after(&mut r, &mut link, EngineCommand::Brake { deck: 0 }).rate,
+            0.0
+        );
+
+        after(&mut r, &mut link, EngineCommand::Play { deck: 0 });
+        for again in [
+            EngineCommand::Brake { deck: 0 },
+            EngineCommand::Play { deck: 0 },
+        ] {
+            after(&mut r, &mut link, EngineCommand::Brake { deck: 0 });
+            let _ = render(&mut r, 20_000);
+            push(&mut link, again);
+            let _ = render(&mut r, 9_600);
+            let s = link.shared.decks[0].snapshot();
+            assert!(s.playing && (s.rate - 1.0).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn a_spinback_throws_the_record_back_and_lets_it_run_out() {
+        let (mut r, mut link) = loaded(960_000);
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 480_000.0,
+            },
+        );
+        after(&mut r, &mut link, EngineCommand::Play { deck: 0 });
+        let start = after(&mut r, &mut link, EngineCommand::Spinback { deck: 0 }).position;
+        let _ = render(&mut r, 2_000);
+        assert!(link.shared.decks[0].snapshot().rate < -4.5);
+        let _ = render(&mut r, 56_000);
+        let s = link.shared.decks[0].snapshot();
+        assert_eq!((s.rate, s.playing), (0.0, false));
+        // About a turn and a half of the record.
+        let back = (start - s.position) / f64::from(RATE);
+        assert!((2.4..3.4).contains(&back), "{back} s");
+
+        // The start of the track stops it too.
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 20_000.0,
+            },
+        );
+        after(&mut r, &mut link, EngineCommand::Play { deck: 0 });
+        after(&mut r, &mut link, EngineCommand::Spinback { deck: 0 });
+        let _ = render(&mut r, 48_000);
+        let s = link.shared.decks[0].snapshot();
+        assert_eq!((s.position, s.rate, s.playing), (0.0, 0.0, false));
+    }
+
+    #[test]
+    fn reverse_plays_backwards_until_the_start_of_the_track() {
+        let (mut r, mut link) = loaded(96_000);
+        let on = EngineCommand::Reverse { deck: 0, on: true };
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 96_000.0,
+            },
+        );
+        // Also from the very end, and when it was switched before the deck starts.
+        push(&mut link, on);
+        after(&mut r, &mut link, EngineCommand::Play { deck: 0 });
+        let _ = render(&mut r, 23_976);
+        let s = link.shared.decks[0].snapshot();
+        assert!(s.reverse && s.playing && s.rate == -1.0);
+        assert!((s.position - 71_000.0).abs() < 1.0, "{}", s.position);
+        after(
+            &mut r,
+            &mut link,
+            EngineCommand::Reverse { deck: 0, on: false },
+        );
+        let _ = render(&mut r, 9_600);
+        assert!((link.shared.decks[0].snapshot().rate - 1.0).abs() < 1e-6);
+
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 4_000.0,
+            },
+        );
+        after(
+            &mut r,
+            &mut link,
+            EngineCommand::Reverse { deck: 0, on: true },
+        );
+        let out = render(&mut r, 9_600);
+        let s = link.shared.decks[0].snapshot();
+        assert!(!s.playing && !s.reverse && s.rate == 0.0 && s.position < 300.0);
+        let step = out.chunks(2).zip(out.chunks(2).skip(1));
+        assert!(step.map(|(a, b)| (a[0] - b[0]).abs()).fold(0.0, f32::max) < 0.01);
     }
 
     #[test]

@@ -350,3 +350,29 @@ fn the_cue_button_can_put_the_cue_on_the_beat() {
         assert!((rig.deck(0).position - wanted).abs() < 1e-6);
     }
 }
+
+#[test]
+fn a_synced_deck_is_back_on_the_beat_after_a_reverse() {
+    let mut rig = Rig::new([SLOW, FAST]);
+    rig.play(0);
+    rig.run(2.0);
+    rig.send(EngineCommand::Sync { deck: 1, on: true });
+    rig.play(1);
+    rig.run(3.0);
+    for deck in [1, 0] {
+        rig.send(EngineCommand::Reverse { deck, on: true });
+        rig.run(0.83);
+        assert!(rig.deck(deck).rate < -0.9);
+        rig.send(EngineCommand::Reverse { deck, on: false });
+        rig.run(4.0);
+        let phase = |d: usize| {
+            let Grid(first, beat) = rig.grids[d];
+            (rig.deck(d).position / RATE - first) / beat
+        };
+        let apart = phase(1) - phase(0);
+        assert!(
+            (apart - apart.round()).abs() < 0.002,
+            "deck {deck}: {apart}"
+        );
+    }
+}

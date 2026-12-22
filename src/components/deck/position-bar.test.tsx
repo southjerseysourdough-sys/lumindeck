@@ -34,6 +34,7 @@ it('updates the accessible duration on replacement and clears the position on ej
     loopEnd: 0,
     looping: false,
     lapped: false,
+    reverse: false,
     sync: false,
     following: false,
     leading: false,

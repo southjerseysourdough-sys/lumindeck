@@ -26,9 +26,14 @@ describe('the beat grid', () => {
     expect(short?.end).toBeCloseTo(1.5);
     expect(loopFrom(BEATS, 0, 1)?.start).toBeCloseTo(0.25);
     expect(loopFrom([], 1, 4)).toBeNull();
-    const exact = loopFrom(BEATS, 0.6, 2, false);
-    expect(exact?.start).toBe(0.6);
+    const exact = loopFrom(BEATS, 0.6, 2, { snap: false });
+    expect(exact?.start).toBeCloseTo(0.6);
     expect(exact?.end).toBeCloseTo(1.6);
+    // In reverse it lies behind the press.
+    const back = loopFrom(BEATS, 2.3, 2, { reverse: true });
+    expect(back?.start).toBeCloseTo(1.25);
+    expect(back?.end).toBeCloseTo(2.25);
+    expect(loopFrom(BEATS, 0.3, 4, { reverse: true })?.start).toBeGreaterThanOrEqual(0);
   });
 
   it('snaps to a beat only where there are beats', () => {

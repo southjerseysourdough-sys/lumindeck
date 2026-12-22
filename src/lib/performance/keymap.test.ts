@@ -33,6 +33,9 @@ describe('resolveKey', () => {
 
   it('puts loops on the row above the live keys and jumps on the arrows', () => {
     expect(resolveKey('KeyP', false)).toEqual({ type: 'snap' });
+    expect(resolveKey('KeyY', false)).toEqual({ type: 'reverse', otherDeck: false });
+    expect(resolveKey('KeyB', true)).toEqual({ type: 'brake', otherDeck: true });
+    expect(resolveKey('KeyV', false)).toEqual({ type: 'spinback', otherDeck: false });
     expect(resolveKey('KeyS', true)).toEqual({ type: 'sync', otherDeck: true });
     expect(resolveKey('KeyQ', false)).toEqual({ type: 'loop', otherDeck: false });
     expect(resolveKey('KeyW', true)).toEqual({ type: 'loopSize', direction: -1, otherDeck: true });

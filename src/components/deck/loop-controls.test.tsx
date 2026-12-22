@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { DeckSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
-import { beatJump, loopIn, loopOut, resizeLoop, useLoopsStore } from '@/stores/loops';
+import { beatJump, loopIn, loopOut, resizeLoop, toggleLoop, useLoopsStore } from '@/stores/loops';
 import { useFactsStore } from '@/stores/waveforms';
 import { LoopControls } from './loop-controls';
 
@@ -92,6 +92,17 @@ it('takes in and out on the beat, never shorter than one', () => {
   deck({ trackId: 6, position: 20_000 });
   loopOut(0);
   expect(engine.setLoop).toHaveBeenCalledTimes(2);
+});
+
+it('loops what lies behind the press on a deck in reverse', () => {
+  deck({ reverse: true });
+  toggleLoop(0);
+  expect(engine.setLoop).toHaveBeenLastCalledWith(0, 8, 10, false);
+  loopIn(0);
+  deck({ reverse: true, position: 8_530 });
+  loopOut(0);
+  expect(engine.setLoop).toHaveBeenLastCalledWith(0, 8.5, 10, false);
+  expect(useLoopsStore.getState().beats[0]).toBe(3);
 });
 
 it('jumps by the loop length', () => {

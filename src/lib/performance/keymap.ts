@@ -6,6 +6,9 @@ export type PerformanceAction =
   | { type: 'cue'; otherDeck: boolean }
   | { type: 'hotCue'; slot: number; otherDeck: boolean }
   | { type: 'sync'; otherDeck: boolean }
+  | { type: 'reverse'; otherDeck: boolean }
+  | { type: 'brake'; otherDeck: boolean }
+  | { type: 'spinback'; otherDeck: boolean }
   | { type: 'loop'; otherDeck: boolean }
   | { type: 'loopSize'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'reloop'; otherDeck: boolean }
@@ -81,6 +84,12 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
     case 'KeyD':
     case 'KeyF':
       return { type: 'cut' };
+    case 'KeyY':
+      return { type: 'reverse', otherDeck: shift };
+    case 'KeyB':
+      return { type: 'brake', otherDeck: shift };
+    case 'KeyV':
+      return { type: 'spinback', otherDeck: shift };
     case 'KeyP':
       return { type: 'snap' };
     case 'KeyG':
