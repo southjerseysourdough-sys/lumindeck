@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
+use lumindeck_library::Library;
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
@@ -75,8 +76,12 @@ struct DeckTrack {
 }
 
 impl DeckTrack {
-    fn new(buffer: Arc<TrackBuffer>, info: TrackInfo) -> Result<Self, String> {
-        let analysis = analysis::start(&buffer)?;
+    fn new(
+        buffer: Arc<TrackBuffer>,
+        info: TrackInfo,
+        library: Option<&Arc<Library>>,
+    ) -> Result<Self, String> {
+        let analysis = analysis::start(&buffer, &info.path, library)?;
         Ok(Self {
             buffer,
             info,
@@ -112,7 +117,12 @@ impl Performance {
 
     /// Sets a fresh engine up as captured. A track that has to be decoded again for a new sample
     /// rate but cannot be read any more leaves its deck empty.
-    fn restore(&self, engine: &Engine, tracks: &mut Decks) -> Result<(), String> {
+    fn restore(
+        &self,
+        engine: &Engine,
+        tracks: &mut Decks,
+        library: Option<&Arc<Library>>,
+    ) -> Result<(), String> {
         let send = |command| engine.send(command).map_err(|e| e.to_string());
         let mut mixer = self.mixer;
         if mixer.phones.output == PhonesOutput::Outputs34 && engine.info().channels < 4 {
@@ -142,7 +152,7 @@ impl Performance {
                 track.buffer.cancel();
                 let reloaded = load_track(&track.info.path, rate)
                     .map_err(|e| e.to_string())
-                    .and_then(|loaded| DeckTrack::new(loaded.buffer, loaded.info));
+                    .and_then(|loaded| DeckTrack::new(loaded.buffer, loaded.info, library));
                 match reloaded {
                     Ok(reloaded) => *track = reloaded,
                     Err(_) => {
@@ -176,11 +186,31 @@ pub struct AppState {
     output: Mutex<Output>,
     tracks: Mutex<Decks>,
     publisher: Mutex<Option<Publisher>>,
+    /// Set once at startup; the reason if it could not be opened.
+    library: OnceLock<Result<Arc<Library>, String>>,
 }
 
 const POISONED: &str = "The audio state is unavailable; restart the app";
 
 impl AppState {
+    /// Opens the library. Without one the app works, but remembers nothing.
+    pub fn open_library(&self, path: Option<PathBuf>) {
+        self.library.get_or_init(|| {
+            let path = path.ok_or("Windows did not say where to keep it")?;
+            Library::open(&path)
+                .map(Arc::new)
+                .map_err(|e| e.to_string())
+        });
+    }
+
+    fn library(&self) -> Option<&Arc<Library>> {
+        self.library.get()?.as_ref().ok()
+    }
+
+    pub fn library_error(&self) -> Option<String> {
+        self.library.get()?.as_ref().err().cloned()
+    }
+
     /// Opens the saved output, or the Windows default if that is not possible right now.
     pub fn start(&self, settings_path: Option<PathBuf>) -> Result<(), String> {
         let mut output = self.output.lock().map_err(|_| POISONED)?;
@@ -283,7 +313,7 @@ impl AppState {
         };
         let restored = engine.map_err(|e| e.to_string()).and_then(|engine| {
             if let Some(performance) = &performance {
-                performance.restore(&engine, &mut tracks)?;
+                performance.restore(&engine, &mut tracks, self.library())?;
             }
             Ok(engine)
         });
@@ -312,7 +342,7 @@ impl AppState {
         buffer: Arc<TrackBuffer>,
         info: TrackInfo,
     ) -> Result<LoadedTrackDto, String> {
-        let track = DeckTrack::new(buffer, info)?;
+        let track = DeckTrack::new(buffer, info, self.library())?;
         let dto = track.dto(deck);
         self.set_track(deck, Some(track))?;
         Ok(dto)

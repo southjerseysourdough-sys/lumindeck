@@ -146,21 +146,21 @@ identifier: `com.lumindae.lumindeck`.
 
 ### 2.5 Decisions made (with reasons)
 
-| Decision                | Choice                                                                                                         | Why                                                                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Command queue           | `rtrb`                                                                                                         | Wait-free SPSC, used by cpal examples, simpler API than ringbuf for our one-producer one-consumer queues.                                                             |
-| SQLite access           | `rusqlite` (bundled) + `refinery` migrations                                                                   | Library queries and the analysis cache live in Rust anyway; tauri-plugin-sql would push SQL into the webview.                                                         |
-| BPM, grid, key          | `stratum-dsp` for tempo, beats and key; our own grid alignment and bar detection in `crates/analysis`          | Measured in phase 3: tempo and key exact, bars mostly wrong. MIT/Apache, built for DJ software, actively maintained.                                                  |
-| Time stretch / key lock | Signalsmith Stretch C++ headers, vendored, with our own binding in `crates/stretch`                            | MIT, good quality at DJ ratios. The Rust crate needs LLVM to build and hides split computation, which spreads the work over callbacks. Rubber Band is GPL and banned. |
-| EQ and filters          | Own biquads in `crates/dsp` (RBJ cookbook) using `biquad` crate for coefficients                               | Tiny, testable, allocation free. fundsp kept for FX prototyping only if needed.                                                                                       |
-| FLAC export             | `flacenc` (Apache-2.0) on a worker thread; WAV via `hound`                                                     | Both permissive. Encoding never runs on the audio thread.                                                                                                             |
-| Frontend tests          | Vitest + Testing Library + jsdom                                                                               | All MIT, fast, Vite native.                                                                                                                                           |
-| Waveform rendering      | Canvas 2D first, WebGL2 for the scrolling waveform if profiling demands it                                     | Lowest complexity first. PixiJS only if WebGL2 hand code becomes unwieldy.                                                                                            |
-| TypeScript              | Pinned to 6.0.3                                                                                                | TypeScript 7 is latest, but typescript-eslint 8.76 supports `<6.1`. Revisit when typescript-eslint supports 7.                                                        |
-| Pre-commit hook         | lefthook (MIT)                                                                                                 | One binary, no husky + lint-staged pair, runs rustfmt too.                                                                                                            |
-| npm license report      | `generate-license-file` (ISC)                                                                                  | Produces a single combined file, fits THIRD_PARTY_LICENSES.md.                                                                                                        |
-| Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                                          |
-| Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                                |
+| Decision                | Choice                                                                                                         | Why                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Command queue           | `rtrb`                                                                                                         | Wait-free SPSC, used by cpal examples, simpler API than ringbuf for our one-producer one-consumer queues.                                                                                                          |
+| SQLite access           | `rusqlite` (bundled), schema steps in `crates/library`                                                         | Library queries and the analysis cache live in Rust anyway; tauri-plugin-sql would push SQL into the webview. `refinery` 0.10 stops at rusqlite 0.40, and SQLite's own `user_version` does the job in a few lines. |
+| BPM, grid, key          | `stratum-dsp` for tempo, beats and key; our own grid alignment and bar detection in `crates/analysis`          | Measured in phase 3: tempo and key exact, bars mostly wrong. MIT/Apache, built for DJ software, actively maintained.                                                                                               |
+| Time stretch / key lock | Signalsmith Stretch C++ headers, vendored, with our own binding in `crates/stretch`                            | MIT, good quality at DJ ratios. The Rust crate needs LLVM to build and hides split computation, which spreads the work over callbacks. Rubber Band is GPL and banned.                                              |
+| EQ and filters          | Own biquads in `crates/dsp` (RBJ cookbook) using `biquad` crate for coefficients                               | Tiny, testable, allocation free. fundsp kept for FX prototyping only if needed.                                                                                                                                    |
+| FLAC export             | `flacenc` (Apache-2.0) on a worker thread; WAV via `hound`                                                     | Both permissive. Encoding never runs on the audio thread.                                                                                                                                                          |
+| Frontend tests          | Vitest + Testing Library + jsdom                                                                               | All MIT, fast, Vite native.                                                                                                                                                                                        |
+| Waveform rendering      | Canvas 2D first, WebGL2 for the scrolling waveform if profiling demands it                                     | Lowest complexity first. PixiJS only if WebGL2 hand code becomes unwieldy.                                                                                                                                         |
+| TypeScript              | Pinned to 6.0.3                                                                                                | TypeScript 7 is latest, but typescript-eslint 8.76 supports `<6.1`. Revisit when typescript-eslint supports 7.                                                                                                     |
+| Pre-commit hook         | lefthook (MIT)                                                                                                 | One binary, no husky + lint-staged pair, runs rustfmt too.                                                                                                                                                         |
+| npm license report      | `generate-license-file` (ISC)                                                                                  | Produces a single combined file, fits THIRD_PARTY_LICENSES.md.                                                                                                                                                     |
+| Anime.js                | Latest major (5.x) if the `animate` / `createTimeline` ESM API matches the brief's v4 usage; otherwise pin 4.x | Brief named v4; v5 is now current. Checked when it is first used in phase 8.                                                                                                                                       |
+| Fixture generator       | Rust binary (`tools/fixtures`, uses `hound`)                                                                   | No Python dependency in CI; fixtures are regenerated, never committed.                                                                                                                                             |
 
 The first mixer slice uses a separate gain ramp for channel level, crossfader gain and master
 level. This keeps channel peak meters useful for gain staging when a side is faded out. Use a
@@ -227,7 +227,6 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 | stratum-dsp                  | 2.2.0             | MIT OR Apache-2.0                      | 2026-12 | BPM, key and beats                                     | 3     |
 | ebur128                      | 0.1.11            | MIT                                    | 2026-10 | Loudness (LUFS)                                        | 3     |
 | rusqlite (bundled)           | 0.44.0            | MIT                                    | 2026-12 | Library, analysis cache                                | 3     |
-| refinery                     | 0.10.0            | MIT                                    | 2026-10 | SQLite migrations                                      | 3     |
 | lofty                        | 0.26.0            | MIT OR Apache-2.0                      | 2026-12 | Tags and artwork                                       | 5     |
 | notify                       | 9.0.1             | **CC0-1.0**                            | 2026-12 | Folder watching                                        | 5     |
 | notify-debouncer-full        | 0.8.0             | MIT OR Apache-2.0                      | 2026-11 | Debounced watch events                                 | 5     |
@@ -575,7 +574,17 @@ an automatic gain: the DJ's trim is never moved behind their back. In the app, t
 7.9 dB apart metered 0.1 dB apart after matching. A five minute track now has its waveform after 0.8 s
 and everything else after 2.8 s (release build, 96 kHz output).
 
-Next: the SQLite cache with a progress indicator.
+**Analysis cache built (2026-12-22).** `crates/library` keeps one SQLite file, `library.db`, in the app's
+local data folder. A row per file holds the waveform and everything found, and counts only while the
+file's size and date and the analysis version (`VERSION` in `crates/analysis`) are the same: raise
+`VERSION` when results change. The deck shows a bar that fills while the track is read and pulses while
+beat and key are worked out.
+
+- In the app a five minute track that was analysed before is complete after about 37 ms instead of
+  2.9 s, also after the app was killed. The audio itself is still decoded on every load.
+- A damaged file, or one from a newer version, is left alone: the app says that nothing will be saved
+  and works on.
+- A moved or renamed file is analysed again. The library in phase 5 can match those by content.
 
 ### Phase 4: Performance (`phase-4-performance`, v0.4.0)
 

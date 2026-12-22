@@ -14,7 +14,8 @@ Phase 3 continues on `phase-3-analysis`. Windows is the sole target.
 - Phase 2: real-gear look, EQ with kills, filter, limiter, exclusive output, bend, key lock and
   shift, headphone cue, a check of every audio format.
 - Phase 3: `crates/analysis`, coloured overview and scrolling waveforms with zoom, BPM, beat grid,
-  bars, key and loudness with a trim to match.
+  bars, key, loudness with a trim to match, and a
+  library file so each track is analysed once.
 
 Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 
@@ -49,6 +50,9 @@ Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 - `assert_no_alloc` compiles out of release builds; allocation tests are debug only.
 - The deadline benchmark runs only in release. The initial macOS CI run reported nine deadline
   misses while running it in the debug workspace suite.
+- Raise `VERSION` in `crates/analysis` when the analysis gives different results, or files analysed
+  before keep their old ones. Schema changes are new steps at the end of `STEPS` in
+  `crates/library/src/schema.rs`; never edit a step that has shipped.
 - WASAPI shared mode ignores the requested buffer size (device period is used).
 - Testing Library needs an explicit `cleanup()` in `afterEach` (Vitest globals are off).
 - The engine stats reset clears dropout diagnostics and peak load. The callback total keeps
@@ -96,3 +100,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |
 | 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |
 | 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |
+| 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |

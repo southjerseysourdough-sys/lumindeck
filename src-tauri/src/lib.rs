@@ -13,9 +13,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::default())
         .setup(|app| {
+            // Not the roaming folder: this grows, and belongs to the files on this computer.
+            let local = app.path().app_local_data_dir().ok();
+            let state = app.state::<state::AppState>();
+            state.open_library(local.map(|folder| folder.join("library.db")));
             let settings = app.path().app_config_dir().ok();
-            app.state::<state::AppState>()
-                .start(settings.map(|folder| folder.join("settings.json")))?;
+            state.start(settings.map(|folder| folder.join("settings.json")))?;
             // The window title comes from the product name, the one place the name is set.
             let name = app.package_info().name.clone();
             if let Some(window) = app.get_webview_window("main") {

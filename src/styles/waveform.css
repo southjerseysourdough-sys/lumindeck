@@ -107,8 +107,57 @@
 }
 
 .deck-fact-wait {
-  color: var(--fg-subtle);
-  font-size: 12px;
+  display: flex;
+  align-self: center;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  /* A track from the library is there before this shows, so nothing flashes. */
+  animation: deck-wait-in 120ms 120ms backwards;
+}
+
+.deck-fact-wait progress {
+  width: 84px;
+  height: 3px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.deck-fact-wait progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.deck-fact-wait progress::-webkit-progress-value {
+  background: var(--strip-accent);
+}
+
+.deck-fact-wait progress:indeterminate {
+  background: var(--strip-accent);
+  animation: deck-wait-pulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes deck-wait-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes deck-wait-pulse {
+  from {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-fact-wait progress:indeterminate {
+    animation: none;
+  }
 }
 
 /* Narrow decks: three readouts still fit side by side. */

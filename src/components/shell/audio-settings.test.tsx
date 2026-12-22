@@ -21,7 +21,13 @@ const { invoke } = vi.hoisted(() => ({
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke, Channel: vi.fn() }));
 
-const appInfo: AppInfo = { name: 'Lumindeck', version: '0.1.0', output: outputState, deckCount: 2 };
+const appInfo: AppInfo = {
+  name: 'Lumindeck',
+  version: '0.1.0',
+  output: outputState,
+  deckCount: 2,
+  libraryError: null,
+};
 const track: LoadedTrack = {
   deck: 0,
   trackId: 9,

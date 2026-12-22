@@ -19,6 +19,7 @@ const appInfo: AppInfo = {
   version: '0.1.0',
   output: outputState,
   deckCount: 1,
+  libraryError: null,
 };
 
 const playing: DeckSnapshot = {

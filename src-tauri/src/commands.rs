@@ -33,6 +33,7 @@ pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<AppInfo
         version: package.version.to_string(),
         output: state.output_state()?,
         deck_count: VISIBLE_DECKS.min(MAX_DECKS),
+        library_error: state.library_error(),
     })
 }
 

@@ -13,6 +13,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   names (Am). A track without a steady beat gets no grid.
 - Loudness matching. Each deck shows the trim that brings its track to the level of every other
   matched track (-11 LUFS). Click it to set the channel's trim; nothing changes on its own.
+- Tracks are analysed once. The waveform, BPM, beat grid, key and loudness are kept on this computer,
+  so a track you have loaded before shows everything at once. An edited file is analysed again. A bar
+  on the deck shows how far a new track is.
 - Waveforms. Each deck shows its whole track with the played part dimmed, and both decks scroll
   past one playhead above the mixer. Dark is bass, mid tone is mids, bright is highs, split where
   the EQ splits them. The mouse wheel or the buttons zoom from 2 to 32 seconds, and the pitch fader

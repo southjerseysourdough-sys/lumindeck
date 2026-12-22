@@ -1,6 +1,7 @@
 {
   "appInfo": {
     "deckCount": 2,
+    "libraryError": null,
     "name": "Lumindeck",
     "output": {
       "config": {

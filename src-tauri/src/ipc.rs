@@ -15,6 +15,8 @@ pub struct AppInfo {
     pub version: String,
     pub output: OutputState,
     pub deck_count: usize,
+    /// Why nothing is remembered about tracks, if the library could not be opened.
+    pub library_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -201,6 +203,7 @@ mod tests {
                 version: "0.1.0".into(),
                 output: output.clone(),
                 deck_count: 2,
+                library_error: None,
             },
             "trackFacts": facts,
             "loadedTrack": track.clone(),

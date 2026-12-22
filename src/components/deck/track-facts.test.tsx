@@ -4,7 +4,7 @@ import { engine } from '@/lib/engine/client';
 import type { DeckSnapshot, MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { useToneStore } from '@/stores/tone';
-import { useFactsStore, useNotationStore } from '@/stores/waveforms';
+import { useFactsStore, useNotationStore, useProgressStore } from '@/stores/waveforms';
 import { TrackFacts } from './track-facts';
 
 const live = (pitch: number, keyShift: number) => {
@@ -66,4 +66,20 @@ it('offers the matching trim and only sets it when asked', () => {
   fireEvent.click(match);
   expect(send).toHaveBeenCalledWith({ type: 'trim', deck: 0, db: -2.5 });
   expect(match.getAttribute('aria-pressed')).toBe('true');
+});
+
+it('shows how far the analysis is until the facts are there', () => {
+  useFactsStore.setState({ decks: { 0: null } });
+  useProgressStore.setState({ decks: { 0: 40 } });
+  render(<TrackFacts deck={0} letter="A" />);
+  const bar = screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Deck A analysis' });
+  expect(bar.value).toBe(40);
+  act(() => {
+    useProgressStore.setState({ decks: { 0: null } });
+  });
+  expect(bar.hasAttribute('value')).toBe(false);
+  act(() => {
+    useFactsStore.setState({ decks: { 0: { tempo: null, key: null, loudness: null } } });
+  });
+  expect(screen.queryByRole('progressbar')).toBeNull();
 });

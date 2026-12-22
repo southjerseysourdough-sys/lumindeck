@@ -53,6 +53,8 @@ export interface AppInfo {
   version: string;
   output: OutputState;
   deckCount: number;
+  /** Why nothing is remembered about tracks, if the library could not be opened. */
+  libraryError: string | null;
 }
 
 export interface TrackInfo {

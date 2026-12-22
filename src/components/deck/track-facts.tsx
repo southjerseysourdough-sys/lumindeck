@@ -1,5 +1,5 @@
 import { useEngineStore } from '@/stores/engine';
-import { useFactsStore, useNotationStore } from '@/stores/waveforms';
+import { useFactsStore, useNotationStore, useProgressStore } from '@/stores/waveforms';
 import { formatKey, transpose } from '@/lib/performance/key';
 import { formatTrim, matchingTrim } from '@/lib/performance/loudness';
 import { setTrim, useTrim } from '@/stores/tone';
@@ -7,6 +7,17 @@ import { setTrim, useTrim } from '@/stores/tone';
 interface DeckProps {
   deck: number;
   letter: string;
+}
+
+/** How far the analysis is. The bar fills while the track is read, then pulses for beat and key. */
+function Progress({ deck, letter }: DeckProps) {
+  const percent = useProgressStore((s) => s.decks[deck]) ?? null;
+  return (
+    <span className="deck-fact-wait">
+      <span aria-hidden>Analysing</span>
+      <progress aria-label={`Deck ${letter} analysis`} max={100} value={percent ?? undefined} />
+    </span>
+  );
 }
 
 /**
@@ -64,7 +75,7 @@ export function TrackFacts({ deck, letter }: DeckProps) {
           {playing ?? none}
         </output>
       </span>
-      {waiting && <span className="deck-fact-wait">Analysing</span>}
+      {waiting && <Progress deck={deck} letter={letter} />}
       {facts?.loudness != null && (
         <TrimMatch deck={deck} letter={letter} loudness={facts.loudness} />
       )}

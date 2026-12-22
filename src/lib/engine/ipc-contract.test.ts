@@ -82,7 +82,7 @@ describe('IPC contract', () => {
   });
 
   it('has exactly the keys the TypeScript types declare', () => {
-    expect(keysOf(appInfo)).toEqual(['deckCount', 'name', 'output', 'version']);
+    expect(keysOf(appInfo)).toEqual(['deckCount', 'libraryError', 'name', 'output', 'version']);
     expect(appInfo.output).toEqual({
       config: { device: '{0.0.0.00000000}.{1}', mode: 'exclusive', bufferMs: 5 },
       info: {

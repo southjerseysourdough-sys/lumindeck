@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/analysis", "crates/dsp", "crates/engine", "crates/stretch", "tools/fixtures"]
+members = ["src-tauri", "crates/analysis", "crates/dsp", "crates/engine", "crates/library", "crates/stretch", "tools/fixtures"]
 
 [workspace.package]
 version = "0.2.0"
@@ -19,6 +19,7 @@ rubato = "5.1.1"
 rtrb = "0.4.1"
 rustfft = "6.4.1"
 ebur128 = "0.1.11"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 stratum-dsp = { version = "2.2.0", default-features = false }
 assert_no_alloc = "1.1.2"
 thiserror = "2.0.21"

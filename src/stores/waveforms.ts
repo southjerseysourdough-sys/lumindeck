@@ -4,14 +4,18 @@ import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
 import type { TrackFacts } from '@/lib/engine/types';
 import type { KeyNotation } from '@/lib/performance/key';
-import { WaveformBins } from '@/lib/waveform/bins';
+import { BINS_PER_SECOND, WaveformBins } from '@/lib/waveform/bins';
 import { useTracksStore } from '@/stores/tracks';
 
 /** How often to ask for more while a track is still being decoded. */
 const POLL_MS = 80;
+/** The first answer comes sooner: a track from the library is there at once. */
+const FIRST_POLL_MS = 15;
 
 interface DeckWaveform {
   trackId: number;
+  /** Length of the track if the file states it. */
+  seconds: number | null;
   bins: WaveformBins;
 }
 
@@ -32,6 +36,25 @@ export const useFactsStore = create<FactsState>()(() => ({ decks: {} }));
 
 function setFacts(deck: number, facts: TrackFacts | null | undefined): void {
   useFactsStore.setState((s) => ({ decks: { ...s.decks, [deck]: facts } }));
+}
+
+interface ProgressState {
+  /**
+   * How much of the track has been listened to, in whole percent. `null` once all of it has, while
+   * beat and key are worked out, or if the length is not known.
+   */
+  decks: Record<number, number | null | undefined>;
+}
+
+/** How far the analysis of the loaded tracks is. Only means something while facts are `null`. */
+export const useProgressStore = create<ProgressState>()(() => ({ decks: {} }));
+
+function setProgress(deck: number, { bins, seconds }: DeckWaveform): void {
+  const percent =
+    seconds === null || seconds <= 0 || bins.complete
+      ? null
+      : Math.min(100, Math.floor((bins.count / BINS_PER_SECOND / seconds) * 100));
+  useProgressStore.setState((s) => ({ decks: { ...s.decks, [deck]: percent } }));
 }
 
 interface NotationState {
@@ -55,12 +78,14 @@ async function follow(deck: number, waveform: DeckWaveform): Promise<void> {
   // The track can leave the deck during any wait; its replacement brings its own waveform.
   const gone = (): boolean => waveforms.get(deck) !== waveform;
   const { trackId, bins } = waveform;
-  const pause = () => new Promise((next) => setTimeout(next, POLL_MS));
+  const pause = () =>
+    new Promise((next) => setTimeout(next, bins.count === 0 ? FIRST_POLL_MS : POLL_MS));
   try {
     for (;;) {
       const reply = await engine.waveform(deck, trackId, bins.count);
       if (gone()) return;
       bins.append(new Uint8Array(reply));
+      setProgress(deck, waveform);
       if (bins.complete) break;
       await pause();
       if (gone()) return;
@@ -91,9 +116,11 @@ export function startWaveformSync(): () => void {
         setFacts(deck, undefined);
         continue;
       }
-      const waveform = { trackId, bins: new WaveformBins() };
+      const seconds = entry?.track?.info.durationSeconds ?? null;
+      const waveform = { trackId, seconds, bins: new WaveformBins() };
       waveforms.set(deck, waveform);
       setFacts(deck, null);
+      setProgress(deck, waveform);
       void follow(deck, waveform);
     }
   };
@@ -103,6 +130,7 @@ export function startWaveformSync(): () => void {
     stop();
     waveforms.clear();
     useFactsStore.setState({ decks: {} });
+    useProgressStore.setState({ decks: {} });
   };
 }
 

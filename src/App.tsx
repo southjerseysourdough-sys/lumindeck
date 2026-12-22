@@ -46,6 +46,13 @@ export function App() {
         if (cancelled) return;
         setAppInfo(info);
         document.title = info.name;
+        if (info.libraryError !== null) {
+          toast.warning('Track analysis will not be saved', {
+            description: info.libraryError,
+            duration: Infinity,
+            closeButton: true,
+          });
+        }
         await engine.subscribe((event) => {
           ingest(event, performance.now());
         });
