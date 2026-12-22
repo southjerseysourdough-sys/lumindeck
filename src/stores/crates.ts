@@ -21,7 +21,7 @@ const update = (id: number, change: Partial<Crate>) => {
   }));
 };
 
-export async function loadCrates(): Promise<void> {
+async function read(): Promise<void> {
   try {
     useCratesStore.setState({ crates: await engine.crates() });
   } catch (error) {
@@ -36,8 +36,14 @@ function save(what: () => Promise<unknown>): void {
   saving = saving.then(what).catch(async (error: unknown) => {
     toast.error('Could not save the crate', { description: errorMessage(error) });
     // Shows what there really is.
-    await loadCrates();
+    await read();
   });
+}
+
+/** Reads the crates, once every change so far is saved. */
+export async function loadCrates(): Promise<void> {
+  await saving;
+  await read();
 }
 
 function fill(id: number, paths: string[]): void {

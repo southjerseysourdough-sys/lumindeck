@@ -3,6 +3,7 @@
 mod analysis;
 mod crates;
 mod cues;
+mod moved;
 mod plays;
 mod ratings;
 mod schema;

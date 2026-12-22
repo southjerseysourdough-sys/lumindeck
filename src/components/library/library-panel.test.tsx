@@ -40,7 +40,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@/lib/engine/client', () => ({
   engine: {
     library: vi.fn(),
-    scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, unread: 0 })),
+    scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, moved: 0, unread: 0 })),
     addLibraryFolder: vi.fn(() => Promise.resolve(null)),
     fillCrate: vi.fn(() => Promise.resolve(null)),
     addCrate: vi.fn(() => Promise.resolve(5)),
@@ -177,7 +177,7 @@ it('looks again when a folder is added during a scan, and shows how far it is', 
       new Promise((resolve) => {
         report = onProgress;
         finish = () => {
-          resolve({ read: 0, gone: 0, unread: 0 });
+          resolve({ read: 0, gone: 0, moved: 0, unread: 0 });
         };
       }),
   );
@@ -221,11 +221,14 @@ it('invites to add a folder, and learns what a deck finds out', async () => {
   expect(useLibraryStore.getState().tracks?.[1]).toMatchObject({ bpm: 124, key });
   expect(useLibraryStore.getState().tracks?.[0]).toBe(tracks[0]);
 
+  expect(useLibraryStore.getState().moves).toBe(0);
+  vi.mocked(engine.scanLibrary).mockResolvedValueOnce({ read: 1, gone: 0, moved: 1, unread: 0 });
   vi.mocked(engine.library).mockResolvedValue({ folders, tracks: tracks.slice(1) });
   tell('library-changed');
   await waitFor(() => {
     expect(useLibraryStore.getState().tracks).toHaveLength(2);
   });
+  expect(useLibraryStore.getState().moves).toBe(1);
   stop();
 });
 

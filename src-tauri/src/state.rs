@@ -348,6 +348,7 @@ impl AppState {
                 .map_err(|e| e.to_string())?;
             all.read += scan.read;
             all.gone += scan.gone;
+            all.moved += scan.moved;
             all.unread += scan.unread;
             self.analyse_changes()?;
         }

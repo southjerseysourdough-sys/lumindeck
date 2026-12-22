@@ -8,7 +8,9 @@ use lofty::config::WriteOptions;
 use lofty::prelude::*;
 use lofty::tag::{Tag, TagType};
 use lumindeck_analysis::{Facts, Key, Tempo};
-use lumindeck_library::{HotCue, Library, LibraryError, LocalFolder, Scan, Stamp, Tags, Track};
+use lumindeck_library::{
+    HotCue, Library, LibraryError, LocalFolder, PREPARE, Scan, Stamp, Tags, Track,
+};
 
 struct Place(PathBuf);
 
@@ -271,4 +273,112 @@ fn stars_outlive_changes_to_the_file_and_the_folder() {
     library.add_folder(&music).unwrap();
     scan(&library, &music);
     assert_eq!(stars(), [4, 0]);
+}
+
+/// Everything a DJ can have done to a track.
+fn work_on(library: &Library, path: &Path) {
+    let cue = HotCue {
+        seconds: 1.0,
+        end: None,
+    };
+    library.set_hot_cue(path, 0, Some(cue)).unwrap();
+    library.rate(path, 3).unwrap();
+    library
+        .fill_crate(PREPARE, &[path.to_str().unwrap().into()])
+        .unwrap();
+    library.add_play(path, "Old", None).unwrap();
+    let stamp = Stamp::of(path).unwrap();
+    let nothing = Facts {
+        tempo: None,
+        key: None,
+        loudness: None,
+    };
+    library.save_analysis(path, stamp, &[], &nothing).unwrap();
+}
+
+fn assert_worked_on(library: &Library, path: &Path) {
+    assert!(library.hot_cues(path).unwrap()[0].is_some());
+    let name = path.to_str().unwrap();
+    let track = library
+        .tracks()
+        .unwrap()
+        .into_iter()
+        .find(|t| t.path == name);
+    assert_eq!(track.unwrap().stars, 3);
+    assert_eq!(library.crates().unwrap()[0].paths, [name]);
+    assert_eq!(library.plays().unwrap()[0].path, name);
+    let stamp = Stamp::of(path).unwrap();
+    assert!(library.analysis(path, stamp).unwrap().is_some());
+}
+
+#[test]
+fn a_moved_or_renamed_file_keeps_everything() {
+    let place = Place::new("moved");
+    let library = place.library();
+    let music = place.music();
+    library.add_folder(&music).unwrap();
+    let a = place.wav("a.wav", 1);
+    scan(&library, &music);
+    work_on(&library, &a);
+    let before = library.tracks().unwrap().remove(0);
+
+    // Renamed, and into another folder.
+    let b = music.join("sub").join("b.wav");
+    std::fs::rename(&a, &b).unwrap();
+    let found = scan(&library, &music);
+    assert_eq!((found.read, found.moved, found.gone), (1, 1, 0));
+    assert_worked_on(&library, &b);
+    let after = library.tracks().unwrap().remove(0);
+    assert_eq!((after.id, after.added), (before.id, before.added));
+    assert_eq!(after.tags.title, "b");
+
+    // The whole folder, under a new name and after the old one was taken out.
+    let elsewhere = place.0.join("elsewhere");
+    std::fs::rename(&music, &elsewhere).unwrap();
+    library.remove_folder(&music).unwrap();
+    library.add_folder(&elsewhere).unwrap();
+    assert_eq!(scan(&library, &elsewhere).moved, 1);
+    assert_worked_on(&library, &elsewhere.join("sub").join("b.wav"));
+}
+
+#[test]
+fn a_copy_takes_nothing_away_and_a_guess_is_not_made() {
+    let place = Place::new("copied");
+    let library = place.library();
+    let music = place.music();
+    library.add_folder(&music).unwrap();
+    // Two stems of one song: as long as each other, and from the same moment.
+    let (bass, drums) = (place.wav("bass.wav", 1), place.wav("drums.wav", 1));
+    let when = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    let date = |path: &Path| {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(when).unwrap();
+    };
+    date(&bass);
+    date(&drums);
+    scan(&library, &music);
+    work_on(&library, &bass);
+
+    let copy = music.join("sub/bass.wav");
+    std::fs::copy(&bass, &copy).unwrap();
+    date(&copy);
+    assert_eq!(scan(&library, &music).moved, 0);
+    assert_worked_on(&library, &bass);
+    std::fs::remove_file(&copy).unwrap();
+    scan(&library, &music);
+
+    // Both renamed at once: nobody can tell which is which.
+    std::fs::rename(&bass, music.join("1.wav")).unwrap();
+    std::fs::rename(&drums, music.join("2.wav")).unwrap();
+    assert_eq!(scan(&library, &music).moved, 0);
+    // With their names they can be told apart.
+    std::fs::rename(music.join("1.wav"), &bass).unwrap();
+    std::fs::rename(music.join("2.wav"), &drums).unwrap();
+    scan(&library, &music);
+    std::fs::create_dir(music.join("stems")).unwrap();
+    let there = music.join("stems").join("bass.wav");
+    std::fs::rename(&bass, &there).unwrap();
+    std::fs::rename(&drums, music.join("stems/drums.wav")).unwrap();
+    assert_eq!(scan(&library, &music).moved, 2);
+    assert_worked_on(&library, &there);
 }

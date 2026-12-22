@@ -29,6 +29,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - History: every track that was heard for 30 seconds, and when. What was played tonight has a tick in the
   list.
 - Right-click a track to load, rate or sort it into crates.
+- Files that were moved or renamed are recognised and keep their hot cues, analysis, rating, crates and
+  history.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

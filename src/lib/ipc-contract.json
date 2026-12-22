@@ -338,6 +338,7 @@
   },
   "scan": {
     "gone": 1,
+    "moved": 2,
     "read": 120,
     "unread": 0
   },

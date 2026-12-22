@@ -168,6 +168,8 @@ export interface ScanResult {
   read: number;
   /** Tracks that are not there any more. */
   gone: number;
+  /** Known tracks that are in another place now, so crates and history have changed. */
+  moved: number;
   /** Places that could not be looked into. */
   unread: number;
 }

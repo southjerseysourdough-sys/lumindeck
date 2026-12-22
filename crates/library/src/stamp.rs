@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 /// Tells whether a file is still the one that was analysed: its size and when it last changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Stamp {
     pub(crate) size: i64,
     pub(crate) modified_ns: i64,

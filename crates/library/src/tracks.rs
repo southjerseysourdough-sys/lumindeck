@@ -33,6 +33,8 @@ pub struct Scan {
     pub read: usize,
     /// Tracks that are not there any more.
     pub gone: usize,
+    /// Of those read, the ones that are known from another place.
+    pub moved: usize,
     /// Places that could not be looked into.
     pub unread: usize,
 }
@@ -163,6 +165,17 @@ impl Library {
             .iter()
             .filter(|(path, stamp)| known.get(*path) != Some(&Some(*stamp)))
             .collect();
+        let new: Vec<_> = todo
+            .iter()
+            .filter(|(path, _)| !known.contains_key(*path))
+            .map(|(path, stamp)| (*path, *stamp))
+            .collect();
+        scan.moved = self.recognise(&new)?;
+        let known = if scan.moved > 0 {
+            self.known(source.root())?
+        } else {
+            known
+        };
         report(0, todo.len());
         for batch in todo.chunks(BATCH) {
             // Read before the library is held, so that nobody waits for the files.

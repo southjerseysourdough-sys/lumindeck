@@ -264,13 +264,26 @@ pub struct ScanDto {
     pub read: usize,
     /// Tracks that are not there any more.
     pub gone: usize,
+    /// Known tracks that are in another place now, so crates and history have changed.
+    pub moved: usize,
     /// Places that could not be looked into.
     pub unread: usize,
 }
 
 impl From<Scan> for ScanDto {
-    fn from(Scan { read, gone, unread }: Scan) -> Self {
-        Self { read, gone, unread }
+    fn from(scan: Scan) -> Self {
+        let Scan {
+            read,
+            gone,
+            moved,
+            unread,
+        } = scan;
+        Self {
+            read,
+            gone,
+            moved,
+            unread,
+        }
     }
 }
 
@@ -455,7 +468,7 @@ mod tests {
                 at: 1_700_000_000,
             },
             "scanProgress": ScanProgress { done: 50, total: 120 },
-            "scan": ScanDto { read: 120, gone: 1, unread: 0 },
+            "scan": ScanDto { read: 120, gone: 1, moved: 2, unread: 0 },
             "hotCue": HotCueDto { seconds: 1.5, end: Some(3.5) },
             "loadedTrack": track.clone(),
             "outputDevices": [OutputDevice {

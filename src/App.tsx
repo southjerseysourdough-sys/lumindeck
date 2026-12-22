@@ -43,6 +43,7 @@ export function App() {
   const [plattersOpen, setPlattersOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
   const browsing = useLibraryStore((s) => s.open);
+  const moves = useLibraryStore((s) => s.moves);
   const engineUp = appInfo?.output.info != null;
   usePerformanceKeys();
 
@@ -53,11 +54,11 @@ export function App() {
   useEffect(() => startPitchFollow(), []);
   useEffect(() => startMotorSync(), []);
   useEffect(() => startLibrary(), []);
-  useEffect(() => void loadCrates(), []);
+  useEffect(() => startHistory(), []);
   useEffect(() => {
+    void loadCrates();
     void loadHistory();
-    return startHistory();
-  }, []);
+  }, [moves]);
   useEffect(() => startMixReference(), []);
 
   useEffect(() => {

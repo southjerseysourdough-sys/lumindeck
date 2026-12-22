@@ -30,6 +30,8 @@ interface LibraryState {
   folders: LibraryFolder[];
   /** Set while the folders are looked through. */
   scanning: ScanProgress | null;
+  /** Goes up when tracks were found in another place, which crates and history then know them by. */
+  moves: number;
   /** Set while there are tracks to analyse. */
   analysing: ScanProgress | null;
   /** The DJ wants no analysis now. */
@@ -66,6 +68,7 @@ export const useLibraryStore = create<LibraryState>()(
       folders: [],
       scanning: null,
       analysing: null,
+      moves: 0,
       paused: false,
       search: '',
       filters: NO_FILTERS,
@@ -197,7 +200,7 @@ export async function scanLibrary(): Promise<void> {
   try {
     do {
       scanAgain = false;
-      await engine.scanLibrary((scanning) => {
+      const { moved } = await engine.scanLibrary((scanning) => {
         // The last report can arrive after the answer.
         if (!useLibraryStore.getState().scanning) return;
         useLibraryStore.setState({ scanning });
@@ -207,6 +210,7 @@ export async function scanLibrary(): Promise<void> {
           void refreshLibrary();
         }
       });
+      if (moved > 0) useLibraryStore.setState((s) => ({ moves: s.moves + 1 }));
     } while (scanNeeded());
   } catch (error) {
     toast.error('Could not look through the folders', {

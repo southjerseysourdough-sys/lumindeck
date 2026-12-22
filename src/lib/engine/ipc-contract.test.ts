@@ -98,7 +98,7 @@ describe('IPC contract', () => {
       },
     } satisfies AnalysisProgress);
     expect(contract.scanProgress).toEqual({ done: 50, total: 120 } satisfies ScanProgress);
-    expect(contract.scan).toEqual({ read: 120, gone: 1, unread: 0 } satisfies ScanResult);
+    expect(contract.scan).toEqual({ read: 120, gone: 1, moved: 2, unread: 0 } satisfies ScanResult);
   });
 
   it('agrees on tempo, beats and key', () => {

@@ -120,6 +120,9 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `L`      | Library in place of the mixer and turntables. In its list, up, down and Enter browse and load.                                 |
 | `Esc`    | Release everything: grabbed record, held cuts, pointer lock.                                                                   |
 
+**In the track list:** `Alt+0` to `Alt+5` rate the selected track, `Alt+P` puts it in Prepare or takes it
+out. In a crate `Alt+↑` and `Alt+↓` move it and `Delete` takes it out. Every other key plays on.
+
 **How cuts work.** The crossfader has a resting position you set with the mouse or `Z X C`. In
 rest open, holding a cut key moves the fader to the far end, silencing the focused deck; release
 goes back to rest. In rest closed, the fader rests silenced and holding a cut key opens the

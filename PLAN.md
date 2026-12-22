@@ -742,7 +742,11 @@ cues, so they are there again when a folder comes back.
 - The menu is Radix's context menu from the `radix-ui` package that is already here.
 - Only one track can be selected at a time, so crates are filled one by one.
 
-Next: moved files and artwork.
+**Moved files built (2026-12-22).** A new file with the size and the exact time of a known one that is gone
+is that file (`crates/library/src/moved.rs`). If several agree, the name decides; if that does not either,
+they count as new. A file on a drive that is not plugged in was copied, not moved.
+
+Next: artwork.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 
