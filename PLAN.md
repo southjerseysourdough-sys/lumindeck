@@ -673,7 +673,8 @@ mode per deck, the stroke and the motor times. The engine command `Motor{start,b
 `AppState` keeps the times so a new audio output starts with them. MixCN's jog source was not needed:
 it tracks an angle, and grab-and-pull has none.
 
-Next: the listening pass that ends the phase.
+**Complete as v0.4.0 (2026-12-22).** Open for the owner: the listening and feel pass (scratching, nudging,
+brake, spinback, loops, sync) with real tracks. The tunables are listed in HANDOFF.md.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

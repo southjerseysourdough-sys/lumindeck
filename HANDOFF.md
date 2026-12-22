@@ -6,8 +6,8 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 3 is in `main`, tagged v0.3.0. The owner's listening checks and a
-test with real tracks are open. Windows is the sole target.
+**Phase:** Phase 4 is released as v0.4.0; phase 5 (library) is next on `phase-5-library`. The owner's
+listening checks and a test with real tracks are open. Windows is the sole target.
 
 **Built this session**
 
@@ -79,9 +79,7 @@ provides an inert stub for every Vitest run.
    (`stores/platter.ts`) and `BEND` (`pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. Cue, hot
-   cues, saved loops, snap, roll, beat jump, sync, reverse, brake, spinback, CDJ mode and the platter
-   settings are built. What is left is the listening pass with Josh, then v0.4.0. See PLAN.md and docs/performance-ui.md.
+3. **Next session starts here:** phase 5 (library) on `phase-5-library`. See PLAN.md.
 
 ## Session log
 
