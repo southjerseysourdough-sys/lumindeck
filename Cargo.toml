@@ -17,6 +17,8 @@ audio_thread_priority = { version = "0.35.1", default-features = false }
 symphonia = { version = "0.6.1", default-features = false }
 rubato = "5.1.1"
 rtrb = "0.4.1"
+rustfft = "6.4.1"
+stratum-dsp = { version = "2.2.0", default-features = false }
 assert_no_alloc = "1.1.2"
 thiserror = "2.0.21"
 serde = { version = "1.0.230", features = ["derive"] }

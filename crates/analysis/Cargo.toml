@@ -7,6 +7,12 @@ publish.workspace = true
 
 [dependencies]
 lumindeck-dsp = { path = "../dsp" }
+rustfft.workspace = true
+stratum-dsp.workspace = true
+
+[dev-dependencies]
+hound.workspace = true
+lumindeck-fixtures = { path = "../../tools/fixtures" }
 
 [lints]
 workspace = true

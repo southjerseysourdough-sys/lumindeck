@@ -1814,7 +1814,11 @@ dependencies = [
 name = "lumindeck-analysis"
 version = "0.1.0"
 dependencies = [
+ "hound",
  "lumindeck-dsp",
+ "lumindeck-fixtures",
+ "rustfft",
+ "stratum-dsp",
 ]
 
 [[package]]
@@ -3060,6 +3064,17 @@ name = "static_vcruntime"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
+
+[[package]]
+name = "stratum-dsp"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3897af9ac19a515766f631ee5ee11d20f276408e4c2ee436838accefe5c43cd"
+dependencies = [
+ "log",
+ "rustfft",
+ "serde",
+]
 
 [[package]]
 name = "strength_reduce"

@@ -89,6 +89,84 @@ pub fn click_track(bpm: f64, seconds: f64, sample_rate: u32) -> Vec<f32> {
     out
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    /// Kick on every beat, hats between them.
+    House,
+    /// Broken beat: the kick is on beat one and just before beat four.
+    DrumAndBass,
+    /// Swung hats and a syncopated kick.
+    HipHop,
+}
+
+/// Mono drums, bass and chords in bars of four, with a break without kick every 32 bars. Beat one
+/// of the first bar is at `start` seconds; chord and bass change on every bar.
+pub fn groove(style: Style, bpm: f64, start: f64, seconds: f64, sample_rate: u32) -> Vec<f32> {
+    let rate = f64::from(sample_rate);
+    let mut out = vec![0.0f32; (seconds * rate) as usize];
+    let mut add = |at: f64, length: f64, sound: &mut dyn FnMut(f64) -> f64| {
+        let from = (at * rate).round() as usize;
+        for (i, slot) in out
+            .iter_mut()
+            .skip(from)
+            .take((length * rate) as usize)
+            .enumerate()
+        {
+            *slot += sound(i as f64 / rate) as f32;
+        }
+    };
+    let mut seed = 77u64;
+    let mut noise = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed as f64 / u64::MAX as f64 * 2.0 - 1.0
+    };
+    let (kicks, hats): (&[f64], &[f64]) = match style {
+        Style::House => (&[0.0, 1.0, 2.0, 3.0], &[0.5, 1.5, 2.5, 3.5]),
+        Style::DrumAndBass => (&[0.0, 2.5], &[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5]),
+        Style::HipHop => (
+            &[0.0, 0.75, 2.5],
+            &[0.0, 0.58, 1.0, 1.58, 2.0, 2.58, 3.0, 3.58],
+        ),
+    };
+    let beat = 60.0 / bpm;
+    let bars = ((seconds - start) / (4.0 * beat)).ceil() as usize;
+    for bar in 0..bars {
+        let at = |beats: f64| start + (bar as f64 * 4.0 + beats) * beat;
+        if !(24..28).contains(&(bar % 32)) {
+            for &kick in kicks {
+                add(at(kick), 0.25, &mut |t| {
+                    let sweep = 50.0 * t + 4.0 * (1.0 - (-t * 40.0).exp());
+                    0.7 * (-t * 12.0).exp() * (TAU * sweep).sin()
+                });
+            }
+        }
+        for snare in [1.0, 3.0] {
+            add(at(snare), 0.15, &mut |t| {
+                0.35 * (-t * 25.0).exp() * (noise() + (TAU * 190.0 * t).sin())
+            });
+        }
+        for &hat in hats {
+            add(at(hat), 0.05, &mut |t| 0.12 * (-t * 70.0).exp() * noise());
+        }
+        let root = [55.0, 55.0, 65.4, 49.0][bar % 4];
+        for eighth in [0.5, 1.5, 2.5, 3.5] {
+            add(at(eighth), 0.4 * beat, &mut |t| {
+                0.25 * (TAU * root * t).sin() * (1.0 - (-t * 200.0).exp()) * (-t * 4.0).exp()
+            });
+        }
+        add(at(0.0), 4.0 * beat, &mut |t| {
+            let chord: f64 = [4.0, 4.8, 6.0]
+                .iter()
+                .map(|m| (TAU * root * m * t).sin())
+                .sum();
+            0.05 * (-t * 0.7).exp() * chord
+        });
+    }
+    out
+}
+
 /// MIDI note number to frequency (A4 = 69 = 440 Hz).
 pub fn midi_to_hz(note: i32) -> f64 {
     440.0 * 2f64.powf(f64::from(note - 69) / 12.0)
