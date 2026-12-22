@@ -2,6 +2,7 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
   AnalysisProgress,
   AppInfo,
+  Crate,
   EngineEvent,
   HotCue,
   LibraryContents,
@@ -10,6 +11,7 @@ import type {
   OutputChange,
   OutputConfig,
   OutputDevice,
+  Play,
   ScanProgress,
   ScanResult,
   TrackFacts,
@@ -32,6 +34,17 @@ export const engine = {
     return invoke<ScanResult>('scan_library', { channel });
   },
   rateTrack: (path: string, stars: number) => invoke<null>('rate_track', { path, stars }),
+  crates: () => invoke<Crate[]>('crates'),
+  addCrate: (name: string) => invoke<number>('add_crate', { name }),
+  renameCrate: (id: number, name: string) => invoke<null>('rename_crate', { id, name }),
+  removeCrate: (id: number) => invoke<null>('remove_crate', { id }),
+  /** Puts exactly these tracks into a crate, in this order. */
+  fillCrate: (id: number, paths: string[]) => invoke<null>('fill_crate', { id, paths }),
+  /** The latest plays, the last one first. */
+  plays: () => invoke<Play[]>('plays'),
+  addPlay: (path: string, title: string, artist: string | null) =>
+    invoke<Play>('add_play', { path, title, artist }),
+  removePlay: (id: number) => invoke<null>('remove_play', { id }),
   /** Pauses the analysis of the library or carries on with it, and tells how far it is. */
   pauseAnalysis: (paused: boolean) => invoke<AnalysisProgress>('pause_analysis', { paused }),
   /** Raw bytes; see `WaveformBins.append`. */

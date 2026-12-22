@@ -23,6 +23,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   counts, with its pitch and key shift. "Fits A" next to the search leaves only those tracks.
 - Filters for BPM, key, genre, artist, date added and rating.
 - Rate tracks with one to five stars, with a click or with Alt and 0 to 5. The files are not changed.
+- Crates: your own lists, in your own order. Drag tracks onto a crate, or right-click a track. Within a
+  crate, drag or Alt+up and Alt+down put it in order and Delete takes a track out, with an undo.
+- Prepare: a list for what to play next (Alt+P). A track leaves it once it has been played.
+- History: every track that was heard for 30 seconds, and when. What was played tonight has a tick in the
+  list.
+- Right-click a track to load, rate or sort it into crates.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

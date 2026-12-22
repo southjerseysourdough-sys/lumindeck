@@ -37,6 +37,13 @@
     },
     "version": "0.1.0"
   },
+  "crate": {
+    "id": 2,
+    "name": "Friday",
+    "paths": [
+      "C:/music/track.flac"
+    ]
+  },
   "engineEvent": {
     "decks": [
       {
@@ -322,6 +329,13 @@
       "name": "Speakers"
     }
   ],
+  "play": {
+    "artist": "artist",
+    "at": 1700000000,
+    "id": 7,
+    "path": "C:/music/track.flac",
+    "title": "track"
+  },
   "scan": {
     "gone": 1,
     "read": 120,

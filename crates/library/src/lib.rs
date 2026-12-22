@@ -1,7 +1,9 @@
 //! What Lumindeck remembers about tracks, in one SQLite file. No Tauri dependency.
 
 mod analysis;
+mod crates;
 mod cues;
+mod plays;
 mod ratings;
 mod schema;
 mod source;
@@ -12,12 +14,14 @@ mod watch;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::Connection;
 
 pub use analysis::Saved;
+pub use crates::{Crate, PREPARE};
 pub use cues::{HOT_CUES, HotCue};
+pub use plays::Play;
 pub use ratings::MAX_STARS;
 pub use source::{Found, Listing, LocalFolder, TrackSource};
 pub use stamp::Stamp;
@@ -98,4 +102,11 @@ impl Library {
 /// How a file is named in the tables.
 fn key(path: &Path) -> Result<&str, LibraryError> {
     path.to_str().ok_or_else(|| LibraryError::Name(path.into()))
+}
+
+/// Seconds since 1970.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }

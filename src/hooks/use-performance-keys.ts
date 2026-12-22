@@ -63,7 +63,7 @@ function playPause(otherDeck: boolean) {
 function belongsElsewhere(target: EventTarget | null): boolean {
   return (
     isTextEntry(target) ||
-    (target instanceof Element && target.closest('dialog, [role="dialog"]') !== null)
+    (target instanceof Element && target.closest('dialog, [role="dialog"], [role="menu"]') !== null)
   );
 }
 
@@ -71,7 +71,7 @@ function belongsElsewhere(target: EventTarget | null): boolean {
  * Global performance keys from docs/performance-ui.md. Keys are matched by physical position,
  * auto-repeat is ignored, and everything held is released when the window loses focus. Space is
  * reserved for play/pause, so it never activates a focused button (Enter still does). Keys typed
- * in a dialog belong to the dialog.
+ * in a dialog or menu belong to that.
  */
 export function usePerformanceKeys(): void {
   useEffect(() => {

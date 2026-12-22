@@ -51,6 +51,27 @@ const STEPS: &[&str] = &[
         path  TEXT PRIMARY KEY NOT NULL,
         stars INTEGER NOT NULL
     ) STRICT, WITHOUT ROWID;",
+    // 6: crates. Number 0 is for the tracks to play next. A number is never used again, so nothing
+    // that still means a deleted crate ends up in a new one.
+    "CREATE TABLE crates (
+        id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL
+    ) STRICT;
+    INSERT INTO crates (id, name) VALUES (0, '');
+    CREATE TABLE crate_tracks (
+        crate INTEGER NOT NULL,
+        place INTEGER NOT NULL,
+        path  TEXT NOT NULL,
+        PRIMARY KEY (crate, path)
+    ) STRICT, WITHOUT ROWID;",
+    // 7: what has been played.
+    "CREATE TABLE plays (
+        id     INTEGER PRIMARY KEY,
+        path   TEXT NOT NULL,
+        title  TEXT NOT NULL,
+        artist TEXT,
+        at     INTEGER NOT NULL
+    ) STRICT;",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

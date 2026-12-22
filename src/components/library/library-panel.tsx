@@ -1,16 +1,27 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Folder, FolderPlus, ListFilter, Pause, Play, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { LibraryTrack, ScanProgress } from '@/lib/engine/types';
 import { countFilters, filterTracks } from '@/lib/library/filter';
-import { viewTracks } from '@/lib/library/view';
+import { asRows, inOrder, viewTracks } from '@/lib/library/view';
 import { pauseAnalysis, pickFolder, useLibraryStore } from '@/stores/library';
+import { useCratesStore } from '@/stores/crates';
+import { useHistoryStore } from '@/stores/history';
 import { useMixReference } from '@/stores/mix-reference';
 import { FilterRow } from './filter-row';
 import { FitsDeck } from './fits-deck';
 import { FoldersDialog } from './folders-dialog';
 import { handleListKey } from './list-keys';
+import { Sources } from './sources';
 import { TrackList } from './track-list';
 
 const count = new Intl.NumberFormat();
@@ -107,6 +118,10 @@ function Empty() {
   );
 }
 
+function Hint({ children }: { children: ReactNode }) {
+  return <p className="p-6 text-center text-sm text-fg-muted">{children}</p>;
+}
+
 function NoMatch({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 p-6 text-center text-sm text-fg-muted">
@@ -129,7 +144,10 @@ export function LibraryPanel() {
   const folders = useLibraryStore((s) => s.folders.length);
   const search = useLibraryStore((s) => s.search);
   const setSearch = useLibraryStore((s) => s.setSearch);
-  const sort = useLibraryStore((s) => s.sort);
+  const source = useLibraryStore((s) => s.source);
+  const sort = useLibraryStore((s) => (s.source === 'all' ? s.sort : s.listSort));
+  const plays = useHistoryStore((s) => s.plays);
+  const paths = useCratesStore((s) => s.crates.find(({ id }) => id === source)?.paths);
   const filters = useLibraryStore((s) => s.filters);
   const clearFilters = useLibraryStore((s) => s.clearFilters);
   const filtersOpen = useLibraryStore((s) => s.filtersOpen);
@@ -139,13 +157,18 @@ export function LibraryPanel() {
   const [foldersOpen, setFoldersOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const listed = useMemo(() => {
+    if (source === 'history') return asRows(all ?? NONE, plays);
+    return paths ? inOrder(all ?? NONE, paths) : (all ?? NONE);
+  }, [all, source, plays, paths]);
+  const away = paths && all ? paths.length - listed.length : 0;
   // Typing stays smooth with a large library; the list follows a moment later.
   const wanted = useDeferredValue(search);
   const wantedFilters = useDeferredValue(filters);
   const wantedReference = useDeferredValue(reference);
   const tracks = useMemo(
-    () => viewTracks(filterTracks(all ?? NONE, wantedFilters, wantedReference), wanted, sort),
-    [all, wantedFilters, wantedReference, wanted, sort],
+    () => viewTracks(filterTracks(listed, wantedFilters, wantedReference), wanted, sort),
+    [listed, wantedFilters, wantedReference, wanted, sort],
   );
 
   const focusList = useCallback(() => {
@@ -200,11 +223,17 @@ export function LibraryPanel() {
           />
         </label>
         <span className="text-xs whitespace-nowrap text-fg-muted tabular-nums" aria-live="polite">
-          {all && all.length > 0 && (
+          {listed.length > 0 && (
             <>
-              {tracks.length < all.length && `${count.format(tracks.length)} of `}
-              {count.format(all.length)} {all.length === 1 ? 'track' : 'tracks'}
+              {tracks.length < listed.length && `${count.format(tracks.length)} of `}
+              {count.format(listed.length)} {listed.length === 1 ? 'track' : 'tracks'}
             </>
+          )}
+          {away > 0 && (
+            <span title="Their folder was removed, or its drive is not connected. They keep their place.">
+              {listed.length > 0 && ', '}
+              {count.format(away)} not here now
+            </span>
           )}
         </span>
         <div className="flex-1" />
@@ -230,18 +259,29 @@ export function LibraryPanel() {
           Folders
         </Button>
       </div>
-      {filtersOpen && <FilterRow tracks={all ?? NONE} onDone={focusList} />}
+      {filtersOpen && <FilterRow tracks={listed} onDone={focusList} />}
       {all && folders === 0 ? (
         <Empty />
       ) : (
-        <TrackList tracks={tracks} reference={wantedReference}>
-          {all && all.length > 0 && tracks.length === 0 && (
-            <NoMatch
-              filtered={filtersOn > 0 || filters.fitsKey || filters.fitsTempo}
-              onClear={clearFilters}
-            />
-          )}
-        </TrackList>
+        <div className="flex min-h-0 flex-1 gap-3">
+          <Sources onDone={focusList} />
+          <TrackList tracks={tracks} reference={wantedReference}>
+            {paths?.length === 0 && (
+              <Hint>Nothing in here yet. Drag tracks from the list onto its name on the left.</Hint>
+            )}
+            {source === 'history' && plays.length === 0 && (
+              <Hint>
+                Nothing played yet. Tracks show up here once they were heard for 30 seconds.
+              </Hint>
+            )}
+            {listed.length > 0 && tracks.length === 0 && (
+              <NoMatch
+                filtered={filtersOn > 0 || filters.fitsKey || filters.fitsTempo}
+                onClear={clearFilters}
+              />
+            )}
+          </TrackList>
+        </div>
       )}
       <FoldersDialog open={foldersOpen} onOpenChange={setFoldersOpen} />
     </section>

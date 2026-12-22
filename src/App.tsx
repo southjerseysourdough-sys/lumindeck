@@ -21,6 +21,8 @@ import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
+import { loadCrates } from '@/stores/crates';
+import { loadHistory, startHistory } from '@/stores/history';
 import { startLibrary, useLibraryStore } from '@/stores/library';
 import { startMixReference } from '@/stores/mix-reference';
 import { startPitchFollow } from '@/stores/pitch';
@@ -51,6 +53,11 @@ export function App() {
   useEffect(() => startPitchFollow(), []);
   useEffect(() => startMotorSync(), []);
   useEffect(() => startLibrary(), []);
+  useEffect(() => void loadCrates(), []);
+  useEffect(() => {
+    void loadHistory();
+    return startHistory();
+  }, []);
   useEffect(() => startMixReference(), []);
 
   useEffect(() => {

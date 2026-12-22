@@ -3,6 +3,7 @@ import contract from '../ipc-contract.json';
 import type {
   AnalysisProgress,
   AppInfo,
+  Crate,
   EngineEvent,
   HotCue,
   LibraryContents,
@@ -14,6 +15,7 @@ import type {
   OutputDevice,
   OutputInfo,
   OutputState,
+  Play,
   ScanProgress,
   ScanResult,
   TrackFacts,
@@ -44,6 +46,24 @@ function keysOf(value: object): string[] {
 describe('IPC contract', () => {
   it('agrees on hot cues', () => {
     expect(contract.hotCue).toEqual({ seconds: 1.5, end: 3.5 } satisfies HotCue);
+  });
+
+  it('agrees on plays', () => {
+    expect(contract.play).toEqual({
+      id: 7,
+      path: 'C:/music/track.flac',
+      title: 'track',
+      artist: 'artist',
+      at: 1_700_000_000,
+    } satisfies Play);
+  });
+
+  it('agrees on crates', () => {
+    expect(contract.crate).toEqual({
+      id: 2,
+      name: 'Friday',
+      paths: ['C:/music/track.flac'],
+    } satisfies Crate);
   });
 
   it('agrees on the library', () => {

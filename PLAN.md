@@ -730,7 +730,19 @@ have no analysis yet, the newest first, and starts again after every scan.
 - 5,000 tracks and 1,500 artists with both decks playing and the pitch moving all the time: no dropout,
   median frame 10 ms, worst 20 ms (development build on this PC).
 
-Next: rating, crates, history and the prepare queue, artwork and moved files.
+**Rating, crates, prepare and history built (2026-12-22).** Schema steps 5 to 7. All go by path, like hot
+cues, so they are there again when a folder comes back.
+
+- The page is the only one that changes a crate and saves it whole (`fill_crate`), so its order is always
+  the one on the screen. A track that is not in the library now keeps its place; the list says how many.
+- Prepare is crate number 0, so it needed nothing of its own but its name.
+- A track counts as played after 30 s with its fader up and the crossfader not against it, or half of a
+  shorter one. Listening in the headphones does not count. The rule is `lib/library/played.ts`.
+- Clicking a column in a crate sorts it; the third click goes back to the crate's own order.
+- The menu is Radix's context menu from the `radix-ui` package that is already here.
+- Only one track can be selected at a time, so crates are filled one by one.
+
+Next: moved files and artwork.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 

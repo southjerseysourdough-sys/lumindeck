@@ -11,8 +11,8 @@ use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::ipc::{
-    AnalysisDto, AppInfo, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto, OutputChange,
-    ScanDto, ScanProgress, TrackFactsDto,
+    AnalysisDto, AppInfo, CrateDto, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto,
+    OutputChange, PlayDto, ScanDto, ScanProgress, TrackFactsDto,
 };
 use crate::state::AppState;
 
@@ -124,6 +124,68 @@ pub fn rate_track(state: State<'_, AppState>, path: PathBuf, stars: u8) -> CmdRe
     }
     let library = state.open_library_or_why()?;
     library.rate(&path, stars).map_err(|e| e.to_string())
+}
+
+/// The crates with what is in them.
+#[tauri::command(async)]
+pub fn crates(state: State<'_, AppState>) -> CmdResult<Vec<CrateDto>> {
+    let library = state.open_library_or_why()?;
+    let crates = library.crates().map_err(|e| e.to_string())?;
+    Ok(crates.into_iter().map(Into::into).collect())
+}
+
+/// Makes a crate and gives its number.
+#[tauri::command(async)]
+pub fn add_crate(state: State<'_, AppState>, name: String) -> CmdResult<i64> {
+    let library = state.open_library_or_why()?;
+    library.add_crate(&name).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn rename_crate(state: State<'_, AppState>, id: i64, name: String) -> CmdResult<()> {
+    let library = state.open_library_or_why()?;
+    library.rename_crate(id, &name).map_err(|e| e.to_string())
+}
+
+/// Deletes a crate, not the tracks in it.
+#[tauri::command(async)]
+pub fn remove_crate(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    let library = state.open_library_or_why()?;
+    library.remove_crate(id).map_err(|e| e.to_string())
+}
+
+/// Puts exactly these tracks into a crate, in this order.
+#[tauri::command(async)]
+pub fn fill_crate(state: State<'_, AppState>, id: i64, paths: Vec<String>) -> CmdResult<()> {
+    let library = state.open_library_or_why()?;
+    library.fill_crate(id, &paths).map_err(|e| e.to_string())
+}
+
+/// The latest tracks that were played, the last one first.
+#[tauri::command(async)]
+pub fn plays(state: State<'_, AppState>) -> CmdResult<Vec<PlayDto>> {
+    let library = state.open_library_or_why()?;
+    let plays = library.plays().map_err(|e| e.to_string())?;
+    Ok(plays.into_iter().map(Into::into).collect())
+}
+
+/// Notes that a track is being played now.
+#[tauri::command(async)]
+pub fn add_play(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    title: String,
+    artist: Option<String>,
+) -> CmdResult<PlayDto> {
+    let library = state.open_library_or_why()?;
+    let play = library.add_play(&path, &title, artist.as_deref());
+    play.map(Into::into).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn remove_play(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    let library = state.open_library_or_why()?;
+    library.remove_play(id).map_err(|e| e.to_string())
 }
 
 /// Pauses the analysis of the library or carries on with it, and tells how far it is.

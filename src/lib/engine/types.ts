@@ -138,6 +138,26 @@ export interface LibraryContents {
   tracks: LibraryTrack[];
 }
 
+/** A list of tracks in the DJ's own order. */
+export interface Crate {
+  /** 0 is for the tracks to play next, which has no name. */
+  id: number;
+  name: string;
+  /** Also of tracks that are not in the library now. */
+  paths: string[];
+}
+
+/** A track that was played. */
+export interface Play {
+  id: number;
+  path: string;
+  /** As they were then. */
+  title: string;
+  artist: string | null;
+  /** Seconds since 1970. */
+  at: number;
+}
+
 export interface ScanProgress {
   done: number;
   total: number;

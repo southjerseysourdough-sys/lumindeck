@@ -1,6 +1,6 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { LibraryTrack } from '@/lib/engine/types';
 import { keyFit, tempoFits, type KeyFit, type MixReference } from '@/lib/library/harmony';
@@ -8,35 +8,48 @@ import type { SortBy } from '@/lib/library/view';
 import { formatKey } from '@/lib/performance/key';
 import { formatLength } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { playedTonight, useHistoryStore } from '@/stores/history';
 import { loadOnFreeDeck, useLibraryStore } from '@/stores/library';
-import { startTrackDrag } from '@/stores/track-drag';
+import { startTrackDrag, useTrackDragStore } from '@/stores/track-drag';
 import { useTracksStore } from '@/stores/tracks';
 import { useNotationStore } from '@/stores/waveforms';
 import { handleListKey } from './list-keys';
 import { Stars } from './stars';
+import { TrackMenu } from './track-menu';
 
 const ROW_PX = 32;
+// Narrow lists do without the album, and then without the genre.
 const GRID =
-  'grid grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_4.375rem_minmax(0,1.2fr)_minmax(0,2fr)_6rem] gap-x-3 px-3';
+  'grid @max-[1000px]:grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_4.375rem_minmax(0,1.2fr)_7rem] @max-[880px]:grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_4.375rem_7rem] grid-cols-[2.75rem_minmax(0,3fr)_minmax(0,2fr)_4rem_3.5rem_3.5rem_4.375rem_minmax(0,1.2fr)_minmax(0,2fr)_7rem] gap-x-3 px-3';
 
-const COLUMNS: { by: SortBy; title: string; right?: boolean }[] = [
+const GENRE = '@max-[880px]:hidden';
+const ALBUM = '@max-[1000px]:hidden';
+
+const COLUMNS: { by: SortBy; title: string; right?: boolean; className?: string }[] = [
   { by: 'title', title: 'Title' },
   { by: 'artist', title: 'Artist' },
   { by: 'bpm', title: 'BPM', right: true },
   { by: 'key', title: 'Key' },
   { by: 'seconds', title: 'Time', right: true },
   { by: 'stars', title: 'Rating' },
-  { by: 'genre', title: 'Genre' },
-  { by: 'album', title: 'Album' },
+  { by: 'genre', title: 'Genre', className: GENRE },
+  { by: 'album', title: 'Album', className: ALBUM },
   { by: 'added', title: 'Added', right: true },
 ];
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'short' });
+const moment = new Intl.DateTimeFormat(undefined, {
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+});
 const rowId = (id: number) => `track-${String(id)}`;
 
 function Header() {
-  const sort = useLibraryStore((s) => s.sort);
+  const sort = useLibraryStore((s) => (s.source === 'all' ? s.sort : s.listSort));
   const sortBy = useLibraryStore((s) => s.sortBy);
+  const inHistory = useLibraryStore((s) => s.source === 'history');
   return (
     <div
       role="row"
@@ -49,13 +62,14 @@ function Header() {
       <span role="columnheader">
         <span className="sr-only">Deck</span>
       </span>
-      {COLUMNS.map(({ by, title, right }) => {
-        const on = sort.by === by;
-        const Arrow = sort.descending ? ChevronDown : ChevronUp;
+      {COLUMNS.map(({ by, title, right, className }) => {
+        const on = sort?.by === by;
+        const Arrow = sort?.descending ? ChevronDown : ChevronUp;
         return (
           <span
             key={by}
             role="columnheader"
+            className={className}
             aria-sort={!on ? 'none' : sort.descending ? 'descending' : 'ascending'}
           >
             <button
@@ -69,7 +83,7 @@ function Header() {
                 on ? 'text-fg' : 'text-fg-muted',
               )}
             >
-              {title}
+              {by === 'added' && inHistory ? 'Played' : title}
               {on && <Arrow className="size-3 text-lumen" aria-hidden />}
             </button>
           </span>
@@ -109,6 +123,10 @@ interface RowProps {
   selected: boolean;
   onA: boolean;
   onB: boolean;
+  /** Tonight, that is. */
+  played: boolean;
+  /** A dragged track would land next to this one. */
+  drop: 'before' | 'after' | null;
   /** The deck the next two are about. */
   deck: number;
   inKey: KeyFit | null;
@@ -132,11 +150,14 @@ const Row = memo(function Row({
   selected,
   onA,
   onB,
+  played,
+  drop,
   deck,
   inKey,
   inReach,
 }: RowProps) {
   const select = useLibraryStore((s) => s.select);
+  const inHistory = useLibraryStore((s) => s.source === 'history');
   const notation = useNotationStore((s) => s.notation);
   const cell = 'truncate';
   return (
@@ -145,11 +166,15 @@ const Row = memo(function Row({
       id={rowId(track.id)}
       aria-rowindex={index + 2}
       aria-selected={selected}
+      data-track-path={track.path}
       title={track.path}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         select(track.id);
         startTrackDrag(track, event.clientX, event.clientY);
+      }}
+      onContextMenu={() => {
+        select(track.id);
       }}
       onDoubleClick={() => {
         loadOnFreeDeck(track.path);
@@ -159,6 +184,8 @@ const Row = memo(function Row({
         GRID,
         'group/row absolute inset-x-0 top-0 cursor-default items-center text-sm text-fg-muted select-none',
         selected ? 'bg-surface-3' : 'hover:bg-surface-2',
+        drop === 'before' && 'shadow-[inset_0_2px_var(--lumen)]',
+        drop === 'after' && 'shadow-[inset_0_-2px_var(--lumen)]',
       )}
     >
       <span role="gridcell" className="flex gap-1 text-xs font-bold">
@@ -173,8 +200,15 @@ const Row = memo(function Row({
           </span>
         )}
       </span>
-      <span role="gridcell" className={cn(cell, 'text-fg')}>
+      <span role="gridcell" className={cn(cell, !played && 'text-fg')}>
         {track.title}
+        {played && (
+          <Check
+            role="img"
+            aria-label="Played tonight"
+            className="ml-1.5 inline size-3.5 text-ok"
+          />
+        )}
       </span>
       <span role="gridcell" className={cell}>
         {track.artist}
@@ -215,14 +249,14 @@ const Row = memo(function Row({
       <span role="gridcell">
         <Stars path={track.path} stars={track.stars} />
       </span>
-      <span role="gridcell" className={cell}>
+      <span role="gridcell" className={cn(cell, GENRE)}>
         {track.genre}
       </span>
-      <span role="gridcell" className={cell}>
+      <span role="gridcell" className={cn(cell, ALBUM)}>
         {track.album}
       </span>
       <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
-        {date.format(track.added * 1000)}
+        {(inHistory ? moment : date).format(track.added * 1000)}
       </span>
     </div>
   );
@@ -243,7 +277,12 @@ export function TrackList({
   /** Shown below the rows. */
   children?: ReactNode;
 }) {
+  const grid = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const source = useLibraryStore((s) => s.source);
+  const plays = useHistoryStore((s) => s.plays);
+  const tonight = useMemo(() => playedTonight(plays), [plays]);
+  const drop = useTrackDragStore((s) => s.row);
   const selected = useLibraryStore((s) => s.selected);
   const onDecks = useTracksStore(
     useShallow((s) => [0, 1].map((deck) => s.decks[deck]?.track?.info.path)),
@@ -262,6 +301,7 @@ export function TrackList({
 
   return (
     <div
+      ref={grid}
       role="grid"
       tabIndex={0}
       data-keeps-focus
@@ -276,31 +316,40 @@ export function TrackList({
         // Up and down would move the channel fader as well.
         event.stopPropagation();
       }}
-      className="flex min-h-0 flex-1 flex-col rounded-md border border-line outline-none focus-visible:border-lumen/60"
+      className="@container flex min-h-0 min-w-0 flex-1 flex-col rounded-md border border-line outline-none focus-visible:border-lumen/60"
     >
       <Header />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <div role="rowgroup" className="relative" style={{ height: rows.getTotalSize() }}>
-          {rows.getVirtualItems().map(({ index, start }) => {
-            const track = tracks[index];
-            return (
-              track && (
-                <Row
-                  key={track.id}
-                  track={track}
-                  index={index}
-                  top={start}
-                  selected={index === at}
-                  onA={onDecks[0] === track.path}
-                  onB={onDecks[1] === track.path}
-                  {...fits(track, reference, onDecks[reference?.deck ?? 0] === track.path)}
-                />
-              )
-            );
-          })}
+      <TrackMenu
+        track={tracks[at]}
+        onClose={() => {
+          grid.current?.focus();
+        }}
+      >
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+          <div role="rowgroup" className="relative" style={{ height: rows.getTotalSize() }}>
+            {rows.getVirtualItems().map(({ index, start }) => {
+              const track = tracks[index];
+              return (
+                track && (
+                  <Row
+                    key={track.id}
+                    track={track}
+                    index={index}
+                    top={start}
+                    selected={index === at}
+                    onA={onDecks[0] === track.path}
+                    onB={onDecks[1] === track.path}
+                    played={source !== 'history' && tonight.has(track.path)}
+                    drop={drop?.path !== track.path ? null : drop.after ? 'after' : 'before'}
+                    {...fits(track, reference, onDecks[reference?.deck ?? 0] === track.path)}
+                  />
+                )
+              );
+            })}
+          </div>
+          {children}
         </div>
-        {children}
-      </div>
+      </TrackMenu>
     </div>
   );
 }

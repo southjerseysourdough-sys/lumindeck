@@ -10,6 +10,7 @@ import type {
   LibraryTrack,
   ScanProgress,
 } from '@/lib/engine/types';
+import { useCratesStore } from '@/stores/crates';
 import { useEngineStore } from '@/stores/engine';
 import {
   addFolder,
@@ -23,7 +24,9 @@ import { useTracksStore } from '@/stores/tracks';
 import { useFactsStore } from '@/stores/waveforms';
 import { LibraryPanel } from './library-panel';
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn(), warning: vi.fn() }),
+}));
 const { heard } = vi.hoisted(() => ({
   heard: new Map<string, (event: { payload: unknown }) => void>(),
 }));
@@ -39,6 +42,9 @@ vi.mock('@/lib/engine/client', () => ({
     library: vi.fn(),
     scanLibrary: vi.fn(() => Promise.resolve({ read: 0, gone: 0, unread: 0 })),
     addLibraryFolder: vi.fn(() => Promise.resolve(null)),
+    fillCrate: vi.fn(() => Promise.resolve(null)),
+    addCrate: vi.fn(() => Promise.resolve(5)),
+    renameCrate: vi.fn(() => Promise.resolve(null)),
     rateTrack: vi.fn(() => Promise.resolve(null)),
     removeLibraryFolder: vi.fn(() => Promise.resolve(null)),
     pauseAnalysis: vi.fn((paused: boolean) =>
@@ -370,4 +376,91 @@ it('rates with a click or the keys, and an older answer does not undo that', asy
     expect(toast.error).toHaveBeenCalled();
     expect(useLibraryStore.getState().tracks?.[1]?.stars).toBe(0);
   });
+});
+
+const inMusic = (...titles: string[]) => titles.map((title) => `C:/music/${title}.mp3`);
+
+it('shows a crate in its own order, which the keys, a drag and the menu change', async () => {
+  useCratesStore.setState({
+    crates: [
+      { id: 0, name: '', paths: [] },
+      { id: 3, name: 'Friday', paths: inMusic('Red', 'Gone', 'Blue', 'Green') },
+    ],
+  });
+  const friday = () => useCratesStore.getState().crates[1]?.paths;
+  render(<LibraryPanel />);
+  fireEvent.click(screen.getByRole('button', { name: /Friday/ }));
+  await waitFor(() => {
+    expect(shown()).toEqual(['Red', 'Blue', 'Green']);
+  });
+  expect(screen.getByText(/1 not here now/)).toBeDefined();
+  const grid = screen.getByRole('grid');
+  expect(document.activeElement).toBe(grid);
+
+  const title = screen.getByRole('button', { name: 'Title' });
+  const order = async (...titles: string[]) => {
+    await waitFor(() => {
+      expect(shown()).toEqual(titles);
+    });
+  };
+  fireEvent.click(title);
+  await order('Blue', 'Green', 'Red');
+  fireEvent.click(title);
+  await order('Red', 'Green', 'Blue');
+  fireEvent.click(title);
+  await order('Red', 'Blue', 'Green');
+
+  fireEvent.keyDown(grid, { key: 'ArrowDown' });
+  fireEvent.keyDown(grid, { key: 'ArrowDown', code: 'ArrowDown', altKey: true });
+  await order('Blue', 'Red', 'Green');
+  expect(friday()).toEqual(inMusic('Gone', 'Blue', 'Red', 'Green'));
+
+  // Dragged to the top.
+  const row = (name: RegExp) => screen.getByRole('row', { name });
+  document.elementFromPoint = () => row(/Blue/);
+  fireEvent.pointerDown(row(/Green/), { button: 0, clientX: 10, clientY: 90 });
+  act(() => {
+    const at = { bubbles: true, clientX: 10, clientY: 0, buttons: 1 };
+    document.dispatchEvent(new MouseEvent('pointermove', at));
+    document.dispatchEvent(new MouseEvent('pointerup', at));
+  });
+  await order('Green', 'Blue', 'Red');
+
+  fireEvent.keyDown(grid, { key: 'Delete' });
+  await order('Blue', 'Red');
+  expect(selected()).toBe('Blue');
+  fireEvent.keyDown(grid, { key: 'p', code: 'KeyP', altKey: true });
+  expect(useCratesStore.getState().crates[0]?.paths).toEqual(inMusic('Blue'));
+
+  fireEvent.contextMenu(row(/Red/));
+  expect(useLibraryStore.getState().selected).toBe(2);
+  fireEvent.click(await screen.findByRole('menuitem', { name: /Remove from Friday/ }));
+  await order('Blue');
+});
+
+it('makes a crate that is named at once, and drops tracks on it', async () => {
+  useCratesStore.setState({ crates: [{ id: 0, name: '', paths: [] }] });
+  render(<LibraryPanel />);
+  fireEvent.click(screen.getByRole('button', { name: 'New crate' }));
+  const field = await screen.findByRole('textbox', { name: 'Name of the crate' });
+  fireEvent.change(field, { target: { value: 'Late' } });
+  fireEvent.blur(field);
+  const crate = screen.getByRole('button', { name: 'Late' });
+  expect(screen.getByText(/Nothing in here yet/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'All tracks' }));
+  document.elementFromPoint = () => crate;
+  await waitFor(() => {
+    expect(shown()).toHaveLength(3);
+  });
+  fireEvent.pointerDown(screen.getByRole('row', { name: /Red/ }), {
+    button: 0,
+    clientX: 90,
+    clientY: 90,
+  });
+  act(() => {
+    const at = { bubbles: true, clientX: 10, clientY: 10, buttons: 1 };
+    document.dispatchEvent(new MouseEvent('pointermove', at));
+    document.dispatchEvent(new MouseEvent('pointerup', at));
+  });
+  expect(useCratesStore.getState().crates[1]?.paths).toEqual(inMusic('Red'));
 });

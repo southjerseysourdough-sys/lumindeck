@@ -7,7 +7,7 @@ use lumindeck_analysis::{Facts, Key};
 use lumindeck_engine::{
     DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
 };
-use lumindeck_library::{HotCue, Scan, Track};
+use lumindeck_library::{Crate, HotCue, Play, Scan, Track};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
@@ -139,6 +139,53 @@ pub struct LibraryTrackDto {
     pub unreadable: bool,
     /// 1 to 5, or 0 without a rating.
     pub stars: u8,
+}
+
+/// A list of tracks. Number 0 holds the ones to play next and has no name.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrateDto {
+    pub id: i64,
+    pub name: String,
+    pub paths: Vec<String>,
+}
+
+impl From<Crate> for CrateDto {
+    fn from(Crate { id, name, paths }: Crate) -> Self {
+        Self { id, name, paths }
+    }
+}
+
+/// A track that was played.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayDto {
+    pub id: i64,
+    pub path: String,
+    /// As they were then.
+    pub title: String,
+    pub artist: Option<String>,
+    /// Seconds since 1970.
+    pub at: i64,
+}
+
+impl From<Play> for PlayDto {
+    fn from(play: Play) -> Self {
+        let Play {
+            id,
+            path,
+            title,
+            artist,
+            at,
+        } = play;
+        Self {
+            id,
+            path,
+            title,
+            artist,
+            at,
+        }
+    }
 }
 
 /// How far the analysis of the library is.
@@ -398,6 +445,14 @@ mod tests {
                     key: Some(KeyDto { tonic: 9, minor: true }),
                     unreadable: false,
                 }),
+            },
+            "crate": CrateDto { id: 2, name: "Friday".into(), paths: vec!["C:/music/track.flac".into()] },
+            "play": PlayDto {
+                id: 7,
+                path: "C:/music/track.flac".into(),
+                title: "track".into(),
+                artist: Some("artist".into()),
+                at: 1_700_000_000,
             },
             "scanProgress": ScanProgress { done: 50, total: 120 },
             "scan": ScanDto { read: 120, gone: 1, unread: 0 },

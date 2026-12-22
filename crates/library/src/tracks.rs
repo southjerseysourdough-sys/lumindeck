@@ -2,12 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use lumindeck_analysis::{Key, VERSION};
 use rusqlite::{OptionalExtension, params};
 
-use crate::{Library, LibraryError, Stamp, Tags, TrackSource, key};
+use crate::{Library, LibraryError, Stamp, Tags, TrackSource, key, now};
 
 /// Tracks stored at a time. Each batch is one write to the disk.
 const BATCH: usize = 50;
@@ -227,9 +226,7 @@ impl Library {
 
     /// `false` if the folder has left the library, in which case nothing is stored.
     fn store(&self, root: &Path, read: &[(&str, Stamp, Tags)]) -> Result<bool, LibraryError> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
+        let now = now();
         let mut connection = self.connection()?;
         let transaction = connection.transaction()?;
         let folder = transaction

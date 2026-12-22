@@ -11,7 +11,7 @@ import type {
   ScanProgress,
 } from '@/lib/engine/types';
 import { NO_FILTERS, type Filters } from '@/lib/library/filter';
-import type { Sort, SortBy } from '@/lib/library/view';
+import type { Sort, SortBy, Source } from '@/lib/library/view';
 import { isPlaying, useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
@@ -39,13 +39,21 @@ interface LibraryState {
   /** The row of filters is shown. Filters that are on count either way. */
   filtersOpen: boolean;
   sort: Sort;
+  /** The list on show. */
+  source: Source;
+  /** How that is sorted if it is not the whole library. `null` leaves it in its own order. */
+  listSort: Sort | null;
   selected: number | null;
   toggle: () => void;
+  show: (source: Source) => void;
   setSearch: (search: string) => void;
   setFilters: (filters: Partial<Filters>) => void;
   clearFilters: () => void;
   toggleFilters: () => void;
-  /** Sorts by a column; the same one again turns the order round. */
+  /**
+   * Sorts by a column; the same one again turns the order round. In a list that has an order of its
+   * own, a third time goes back to that.
+   */
   sortBy: (by: SortBy) => void;
   select: (id: number | null) => void;
 }
@@ -63,9 +71,14 @@ export const useLibraryStore = create<LibraryState>()(
       filters: NO_FILTERS,
       filtersOpen: false,
       sort: { by: 'artist', descending: false },
+      source: 'all',
+      listSort: null,
       selected: null,
       toggle: () => {
         set((s) => ({ open: !s.open }));
+      },
+      show: (source) => {
+        set({ source, listSort: null, selected: null });
       },
       setSearch: (search) => {
         set({ search });
@@ -80,13 +93,15 @@ export const useLibraryStore = create<LibraryState>()(
         set((s) => ({ filtersOpen: !s.filtersOpen }));
       },
       sortBy: (by) => {
-        // The newest and the best first is what anyone looking at those wants.
-        set(({ sort }) => ({
-          sort: {
-            by,
-            descending: sort.by === by ? !sort.descending : by === 'added' || by === 'stars',
-          },
-        }));
+        set(({ source, sort, listSort }) => {
+          const now = source === 'all' ? sort : listSort;
+          // The newest and the best first is what anyone looking at those wants.
+          const first = by === 'added' || by === 'stars';
+          const again = now?.by === by;
+          const next = { by, descending: again ? !now.descending : first };
+          if (source === 'all') return { sort: next };
+          return { listSort: again && now.descending !== first ? null : next };
+        });
       },
       select: (selected) => {
         set({ selected });
