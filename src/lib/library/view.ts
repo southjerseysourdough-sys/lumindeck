@@ -1,5 +1,5 @@
 import type { LibraryTrack, TrackKey } from '@/lib/engine/types';
-import { formatKey } from '@/lib/performance/key';
+import { wheelNumber } from './harmony';
 
 export type SortBy = 'title' | 'artist' | 'album' | 'genre' | 'bpm' | 'key' | 'seconds' | 'added';
 
@@ -9,7 +9,7 @@ export interface Sort {
 }
 
 /** Without case and accents, so that "beyonce" finds "Beyoncé". */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{Mark}/gu, '')
@@ -29,10 +29,10 @@ function searchText(track: LibraryTrack): string {
 
 /** Place on the wheel: 1A, 1B, 2A and so on. */
 export function wheelPlace(key: TrackKey): number {
-  return parseInt(formatKey(key, 'camelot')) * 2 + (key.minor ? 0 : 1);
+  return wheelNumber(key) * 2 + (key.minor ? 0 : 1);
 }
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+export const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function value(track: LibraryTrack, by: SortBy): string | number | null {
   if (by === 'key') return track.key && wheelPlace(track.key);

@@ -17,6 +17,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - BPM, key, beats and waveform of the whole library are worked out in the background, the newest tracks
   first, without getting in the way of the decks. The library shows how far it is and can pause it. A file
   that cannot be read is marked.
+- Mixing hints: BPM and key light up in the deck's colour on every track that goes with what is playing. A
+  key goes with the same one, one step round the wheel, and the minor or major with the same notes; a tempo
+  if the pitch fader reaches it at 8%, also at half or double time. The deck that has played the longest
+  counts, with its pitch and key shift. "Fits A" next to the search leaves only those tracks.
+- Filters for BPM, key, genre, artist and date added.
 - Decks show the title and artist from the tags.
 
 ## [0.4.0] - 2026-12-22

@@ -40,7 +40,6 @@ export const useEngineStore = create<EngineState>()((set) => ({
   },
 }));
 
-/** Latest snapshot for a deck, read outside React (render loops). */
 /** Where a deck is in its track as heard now, not when the engine last reported it. */
 export function heardSeconds(snapshot: DeckSnapshot): number {
   const position = engineClock.ready
@@ -49,6 +48,13 @@ export function heardSeconds(snapshot: DeckSnapshot): number {
   return Math.max(0, position / Math.max(snapshot.sampleRate, 1));
 }
 
+/** Latest snapshot for a deck, read outside React (render loops). */
 export function deckSnapshot(deck: number): DeckSnapshot | undefined {
   return useEngineStore.getState().decks[deck];
+}
+
+/** Whether a deck plays for good, not just while its cue is held. */
+export function isPlaying(deck: number): boolean {
+  const snapshot = deckSnapshot(deck);
+  return snapshot !== undefined && snapshot.playing && !snapshot.previewing;
 }

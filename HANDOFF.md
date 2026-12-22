@@ -59,6 +59,8 @@ Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 - Testing Library needs an explicit `cleanup()` in `afterEach` (Vitest globals are off).
 - The engine stats reset clears dropout diagnostics and peak load. The callback total keeps
   counting from app startup.
+- To try the app without touching the owner's library, run `tauri dev` with
+  `--config '{"identifier":"com.lumindae.lumindeck.check"}'`. It then keeps its own data folders.
 - To regenerate the IPC contract, run `UPDATE_IPC_CONTRACT=1 cargo test -p lumindeck` in bash.
 
 **Test note:** jsdom lacks `ResizeObserver`, which Radix Slider needs. `src/test/setup.ts`
@@ -80,8 +82,8 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 5 (library) on `phase-5-library`. Folders,
-   list, search, sort, loading, folder watching and background analysis are built; next are harmonic hints
-   and filters. See PLAN.md.
+   list, search, sort, loading, folder watching, background analysis, mixing hints and filters are built; next
+   are rating, crates, history and the prepare queue. See PLAN.md.
 
 ## Session log
 
@@ -108,3 +110,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                                        |
 | 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.                      |
 | 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching, background analysis. |
+| 2026-12-22 | Claude Code | Phase 5: mixing hints and library filters.                                                                    |

@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import type { LibraryTrack } from '@/lib/engine/types';
+import { keyFit, tempoFits, type KeyFit, type MixReference } from '@/lib/library/harmony';
 import type { SortBy } from '@/lib/library/view';
 import { formatKey } from '@/lib/performance/key';
 import { formatLength } from '@/lib/format';
@@ -76,6 +77,29 @@ function Header() {
   );
 }
 
+const KEY_HINTS = {
+  same: 'Same key as deck',
+  next: 'One step round the wheel from deck',
+  relative: 'Same notes as deck',
+};
+
+/** A tempo or key in the list. It is lit in the deck's colour if the track goes with that deck. */
+function Fact({ text, deck, hint }: { text: string; deck: number; hint: string | null }) {
+  if (hint === null) return <span className="px-1">{text}</span>;
+  const letter = deck === 0 ? 'A' : 'B';
+  const full = `${hint} ${letter}`;
+  return (
+    <span
+      data-deck-color={letter}
+      title={full}
+      className="rounded-sm bg-[color-mix(in_oklab,var(--strip-accent)_18%,transparent)] px-1 py-0.5 font-semibold text-[var(--strip-accent)]"
+    >
+      {text}
+      <span className="sr-only">, {full}</span>
+    </span>
+  );
+}
+
 interface RowProps {
   track: LibraryTrack;
   index: number;
@@ -83,9 +107,33 @@ interface RowProps {
   selected: boolean;
   onA: boolean;
   onB: boolean;
+  /** The deck the next two are about. */
+  deck: number;
+  inKey: KeyFit | null;
+  inReach: boolean;
 }
 
-function Row({ track, index, top, selected, onA, onB }: RowProps) {
+/** How a track goes with a deck. It goes with itself as well, which helps nobody. */
+function fits(track: LibraryTrack, reference: MixReference | null, loaded: boolean) {
+  const { key, bpm } = reference && !loaded ? reference : { key: null, bpm: null };
+  return {
+    deck: reference?.deck ?? 0,
+    inKey: track.key && key && keyFit(track.key, key),
+    inReach: track.bpm !== null && bpm !== null && tempoFits(track.bpm, bpm),
+  };
+}
+
+const Row = memo(function Row({
+  track,
+  index,
+  top,
+  selected,
+  onA,
+  onB,
+  deck,
+  inKey,
+  inReach,
+}: RowProps) {
   const select = useLibraryStore((s) => s.select);
   const notation = useNotationStore((s) => s.notation);
   const cell = 'truncate';
@@ -131,21 +179,33 @@ function Row({ track, index, top, selected, onA, onB }: RowProps) {
       </span>
       <span
         role="gridcell"
-        className={cn(cell, 'text-right tabular-nums')}
+        className={cn(cell, '-mx-1 text-right tabular-nums')}
         title={track.unreadable ? 'This file could not be read, so it may not play' : undefined}
       >
         {track.unreadable ? (
           <TriangleAlert
             role="img"
             aria-label="This file could not be read, so it may not play"
-            className="ml-auto size-3.5 text-warn"
+            className="mr-1 ml-auto size-3.5 text-warn"
           />
         ) : (
-          track.bpm?.toFixed(1)
+          track.bpm !== null && (
+            <Fact
+              text={track.bpm.toFixed(1)}
+              deck={deck}
+              hint={inReach ? 'Can match the tempo of deck' : null}
+            />
+          )
         )}
       </span>
-      <span role="gridcell" className={cell}>
-        {track.key && formatKey(track.key, notation)}
+      <span role="gridcell" className={cn(cell, '-mx-1')}>
+        {track.key && (
+          <Fact
+            text={formatKey(track.key, notation)}
+            deck={deck}
+            hint={inKey && KEY_HINTS[inKey]}
+          />
+        )}
       </span>
       <span role="gridcell" className={cn(cell, 'text-right tabular-nums')}>
         {track.seconds !== null && formatLength(track.seconds)}
@@ -161,13 +221,23 @@ function Row({ track, index, top, selected, onA, onB }: RowProps) {
       </span>
     </div>
   );
-}
+});
 
 /**
  * The tracks as a table. Only the rows in view exist, so it stays fast with any number of them.
  * While it has the focus, up, down and Enter are its own; every other key plays on.
  */
-export function TrackList({ tracks }: { tracks: readonly LibraryTrack[] }) {
+export function TrackList({
+  tracks,
+  reference,
+  children,
+}: {
+  tracks: readonly LibraryTrack[];
+  /** What the hints are about; `null` if there is nothing to go with. */
+  reference: MixReference | null;
+  /** Shown below the rows. */
+  children?: ReactNode;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const selected = useLibraryStore((s) => s.selected);
   const onDecks = useTracksStore(
@@ -218,11 +288,13 @@ export function TrackList({ tracks }: { tracks: readonly LibraryTrack[] }) {
                   selected={index === at}
                   onA={onDecks[0] === track.path}
                   onB={onDecks[1] === track.path}
+                  {...fits(track, reference, onDecks[reference?.deck ?? 0] === track.path)}
                 />
               )
             );
           })}
         </div>
+        {children}
       </div>
     </div>
   );

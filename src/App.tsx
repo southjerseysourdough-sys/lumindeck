@@ -22,6 +22,7 @@ import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
 import { startLibrary, useLibraryStore } from '@/stores/library';
+import { startMixReference } from '@/stores/mix-reference';
 import { startPitchFollow } from '@/stores/pitch';
 import { startMotorSync } from '@/stores/platter';
 
@@ -50,6 +51,7 @@ export function App() {
   useEffect(() => startPitchFollow(), []);
   useEffect(() => startMotorSync(), []);
   useEffect(() => startLibrary(), []);
+  useEffect(() => startMixReference(), []);
 
   useEffect(() => {
     let cancelled = false;

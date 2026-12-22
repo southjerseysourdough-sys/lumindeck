@@ -717,8 +717,20 @@ have no analysis yet, the newest first, and starts again after every scan.
   afterwards. That is near an hour for 5,000 tracks. The library file grows by about 0.3 MB for each five
   minutes. Real music, exclusive output and slow computers are not measured.
 
-Next: harmonic hints and filters, rating, crates,
-history and the prepare queue, artwork and moved files.
+**Mixing hints and filters built (2026-12-22).** `lib/library/harmony.ts` says what goes together,
+`lib/library/filter.ts` what stays in the list, `stores/mix-reference.ts` which deck it is about.
+
+- The deck that has been playing the longest counts, as it does for sync, so starting the next track does not
+  turn the hints round. With none playing it is the deck the keys act on.
+- Tempo and key are the ones the deck shows. Without key lock a pitch change moves the key too, which neither
+  the deck nor the hints take into account.
+- A track without a tempo or key does not pass a filter for it. Filters are not kept for the next start, so
+  nobody finds half the music missing; only whether the row is open is.
+- Genre and artist are the system's own lists: quick with thousands of names, and no new dependency.
+- 5,000 tracks and 1,500 artists with both decks playing and the pitch moving all the time: no dropout,
+  median frame 10 ms, worst 20 ms (development build on this PC).
+
+Next: rating, crates, history and the prepare queue, artwork and moved files.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 

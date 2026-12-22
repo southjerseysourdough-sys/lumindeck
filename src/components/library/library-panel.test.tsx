@@ -268,3 +268,77 @@ it('shows what the analysis finds as it goes, and can pause it', async () => {
   expect(screen.queryByRole('status')).toBeNull();
   stop();
 });
+
+it('lights what goes with the deck that is loaded, and can show only that', async () => {
+  const minor = (tonic: number) => ({ tonic, minor: true });
+  useLibraryStore.setState({
+    tracks: tracks.map((t, i) => ({
+      ...t,
+      bpm: [124, 126, 90][i] ?? null,
+      key: [minor(9), minor(4), minor(6)][i] ?? null,
+    })),
+  });
+  render(<LibraryPanel />);
+  expect(screen.queryByRole('group', { name: /go with/ })).toBeNull();
+  act(() => {
+    useTracksStore.setState({
+      decks: { 0: { pending: false, track: { info: { path: 'C:/music/Blue.mp3' } } as never } },
+    });
+    useFactsStore.setState({
+      decks: { 0: { tempo: { bpm: 124, beats: [], firstBar: 0 }, key: minor(9), loudness: null } },
+    });
+  });
+  const hints = (row: RegExp) =>
+    [...screen.getByRole('row', { name: row }).querySelectorAll('[data-deck-color][title]')].map(
+      (hint) => hint.getAttribute('title'),
+    );
+  expect(hints(/Red/)).toEqual([
+    'Can match the tempo of deck A',
+    'One step round the wheel from deck A',
+  ]);
+  expect(hints(/Green/)).toEqual([]);
+  expect(hints(/Blue/)).toEqual([]);
+
+  const key = screen.getByRole('button', { name: 'Key 8A' });
+  fireEvent.click(key);
+  expect(key.getAttribute('aria-pressed')).toBe('true');
+  await waitFor(() => {
+    expect(shown()).toEqual(['Blue', 'Red']);
+  });
+});
+
+it('filters by what is picked, says so while the row is closed, and clears', async () => {
+  useLibraryStore.setState({
+    tracks: tracks.map((t, i) => ({ ...t, bpm: [124, 126, null][i] ?? null })),
+  });
+  render(<LibraryPanel />);
+  const button = screen.getByRole('button', { name: 'Filters' });
+  fireEvent.click(button);
+  const lowest = screen.getByRole('spinbutton', { name: 'Lowest BPM' });
+  lowest.focus();
+  fireEvent.change(lowest, { target: { value: '125' } });
+  await waitFor(() => {
+    expect(shown()).toEqual(['Red']);
+  });
+  fireEvent.keyDown(lowest, { key: 'Enter' });
+  expect(document.activeElement).toBe(screen.getByRole('grid'));
+
+  const artist = screen.getByRole('combobox', { name: 'Artist' });
+  expect([...artist.children].map((o) => o.textContent)).toEqual([
+    'Any artist',
+    'Abe (1)',
+    'Nina (1)',
+    'Zed (1)',
+  ]);
+  artist.focus();
+  fireEvent.change(artist, { target: { value: 'Nina' } });
+  expect(document.activeElement).toBe(screen.getByRole('grid'));
+  await screen.findByText(/No track matches/);
+  fireEvent.click(button);
+  expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull();
+  expect(button.textContent).toBe('Filters 2');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await waitFor(() => {
+    expect(shown()).toHaveLength(3);
+  });
+});

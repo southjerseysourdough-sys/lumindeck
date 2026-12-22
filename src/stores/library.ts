@@ -10,8 +10,9 @@ import type {
   LibraryTrack,
   ScanProgress,
 } from '@/lib/engine/types';
+import { NO_FILTERS, type Filters } from '@/lib/library/filter';
 import type { Sort, SortBy } from '@/lib/library/view';
-import { deckSnapshot, useEngineStore } from '@/stores/engine';
+import { isPlaying, useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { useFactsStore } from '@/stores/waveforms';
@@ -34,10 +35,16 @@ interface LibraryState {
   /** The DJ wants no analysis now. */
   paused: boolean;
   search: string;
+  filters: Filters;
+  /** The row of filters is shown. Filters that are on count either way. */
+  filtersOpen: boolean;
   sort: Sort;
   selected: number | null;
   toggle: () => void;
   setSearch: (search: string) => void;
+  setFilters: (filters: Partial<Filters>) => void;
+  clearFilters: () => void;
+  toggleFilters: () => void;
   /** Sorts by a column; the same one again turns the order round. */
   sortBy: (by: SortBy) => void;
   select: (id: number | null) => void;
@@ -53,6 +60,8 @@ export const useLibraryStore = create<LibraryState>()(
       analysing: null,
       paused: false,
       search: '',
+      filters: NO_FILTERS,
+      filtersOpen: false,
       sort: { by: 'artist', descending: false },
       selected: null,
       toggle: () => {
@@ -60,6 +69,15 @@ export const useLibraryStore = create<LibraryState>()(
       },
       setSearch: (search) => {
         set({ search });
+      },
+      setFilters: (filters) => {
+        set((s) => ({ filters: { ...s.filters, ...filters } }));
+      },
+      clearFilters: () => {
+        set({ filters: NO_FILTERS });
+      },
+      toggleFilters: () => {
+        set((s) => ({ filtersOpen: !s.filtersOpen }));
       },
       sortBy: (by) => {
         // The newest first is what anyone looking at dates wants.
@@ -71,7 +89,11 @@ export const useLibraryStore = create<LibraryState>()(
         set({ selected });
       },
     }),
-    { name: 'library', partialize: ({ sort, paused }) => ({ sort, paused }) },
+    {
+      name: 'library',
+      // Not the filters: a start with half the music missing would puzzle anyone.
+      partialize: ({ sort, paused, filtersOpen }) => ({ sort, paused, filtersOpen }),
+    },
   ),
 );
 
@@ -183,11 +205,6 @@ export async function removeFolder(path: string): Promise<void> {
     toast.error('Could not remove the folder', { description: errorMessage(error) });
   }
   await refreshLibrary();
-}
-
-function isPlaying(deck: number): boolean {
-  const snapshot = deckSnapshot(deck);
-  return snapshot !== undefined && snapshot.playing && !snapshot.previewing;
 }
 
 const letter = (deck: number) => (deck === 0 ? 'A' : 'B');

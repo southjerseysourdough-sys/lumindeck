@@ -1,14 +1,20 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Folder, FolderPlus, Pause, Play, Search } from 'lucide-react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Folder, FolderPlus, ListFilter, Pause, Play, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { ScanProgress } from '@/lib/engine/types';
+import { cn } from '@/lib/utils';
+import type { LibraryTrack, ScanProgress } from '@/lib/engine/types';
+import { countFilters, filterTracks } from '@/lib/library/filter';
 import { viewTracks } from '@/lib/library/view';
 import { pauseAnalysis, pickFolder, useLibraryStore } from '@/stores/library';
+import { useMixReference } from '@/stores/mix-reference';
+import { FilterRow } from './filter-row';
+import { FitsDeck } from './fits-deck';
 import { FoldersDialog } from './folders-dialog';
 import { handleListKey } from './list-keys';
 import { TrackList } from './track-list';
 
 const count = new Intl.NumberFormat();
+const NONE: readonly LibraryTrack[] = [];
 
 /** What the library is busy with. Reading comes first, because it finds what to analyse. */
 function Status() {
@@ -23,7 +29,10 @@ function AnalysisStatus() {
   const { done, total } = analysing;
   const label = paused ? 'Analyse the rest' : 'Pause the analysis';
   return (
-    <span className="flex items-center gap-2 text-xs text-fg-muted" role="status">
+    <span
+      className="flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted"
+      role="status"
+    >
       {paused ? (
         <span className="tabular-nums">
           Analysis paused, {count.format(total - done)} {total - done === 1 ? 'track' : 'tracks'}{' '}
@@ -34,7 +43,7 @@ function AnalysisStatus() {
           Finding BPM and key
           <progress
             aria-label="Finding BPM and key"
-            className="h-1.5 w-28 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
+            className="h-1.5 w-28 min-w-6 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
             max={total}
             value={done}
           />
@@ -60,11 +69,14 @@ function AnalysisStatus() {
 
 function ScanStatus({ done, total }: ScanProgress) {
   return (
-    <span className="flex items-center gap-2 text-xs text-fg-muted" role="status">
+    <span
+      className="flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-fg-muted"
+      role="status"
+    >
       Reading tracks
       <progress
         aria-label="Reading tracks"
-        className="h-1.5 w-28 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
+        className="h-1.5 w-28 min-w-6 appearance-none overflow-hidden rounded-full bg-surface-3 [&::-webkit-progress-bar]:bg-surface-3 [&::-webkit-progress-value]:bg-lumen"
         max={total}
         value={done}
       />
@@ -95,6 +107,22 @@ function Empty() {
   );
 }
 
+function NoMatch({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 p-6 text-center text-sm text-fg-muted">
+      <span>
+        No track matches.
+        {filtered && ' Filters for BPM and key leave out tracks that do not have one yet.'}
+      </span>
+      {filtered && (
+        <Button variant="outline" onClick={onClear}>
+          Clear filters
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Finding a track and putting it on a deck. */
 export function LibraryPanel() {
   const all = useLibraryStore((s) => s.tracks);
@@ -102,14 +130,27 @@ export function LibraryPanel() {
   const search = useLibraryStore((s) => s.search);
   const setSearch = useLibraryStore((s) => s.setSearch);
   const sort = useLibraryStore((s) => s.sort);
+  const filters = useLibraryStore((s) => s.filters);
+  const clearFilters = useLibraryStore((s) => s.clearFilters);
+  const filtersOpen = useLibraryStore((s) => s.filtersOpen);
+  const toggleFilters = useLibraryStore((s) => s.toggleFilters);
+  const reference = useMixReference();
+  const filtersOn = countFilters(filters);
   const [foldersOpen, setFoldersOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // Typing stays smooth with a large library; the list follows a moment later.
   const wanted = useDeferredValue(search);
-  const tracks = useMemo(() => viewTracks(all ?? [], wanted, sort), [all, wanted, sort]);
+  const wantedFilters = useDeferredValue(filters);
+  const wantedReference = useDeferredValue(reference);
+  const tracks = useMemo(
+    () => viewTracks(filterTracks(all ?? NONE, wantedFilters, wantedReference), wanted, sort),
+    [all, wantedFilters, wantedReference, wanted, sort],
+  );
 
-  const focusList = () => panel.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
+  const focusList = useCallback(() => {
+    panel.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
+  }, []);
   useEffect(() => {
     focusList();
     const onKeyDown = (event: KeyboardEvent) => {
@@ -122,7 +163,7 @@ export function LibraryPanel() {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [focusList]);
 
   return (
     <section
@@ -131,7 +172,7 @@ export function LibraryPanel() {
       className="flex min-h-64 flex-1 basis-0 flex-col gap-3 rounded-lg border border-line bg-surface-1 p-3"
     >
       <div className="flex items-center gap-3">
-        <label className="flex h-9 w-80 items-center gap-2 rounded-md border border-line bg-bg px-3 focus-within:border-lumen/60">
+        <label className="flex h-9 w-80 min-w-40 items-center gap-2 rounded-md border border-line bg-bg px-3 focus-within:border-lumen/60">
           <Search className="size-4 shrink-0 text-fg-muted" aria-hidden />
           <input
             ref={field}
@@ -158,7 +199,7 @@ export function LibraryPanel() {
             className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
           />
         </label>
-        <span className="text-xs text-fg-muted tabular-nums" aria-live="polite">
+        <span className="text-xs whitespace-nowrap text-fg-muted tabular-nums" aria-live="polite">
           {all && all.length > 0 && (
             <>
               {tracks.length < all.length && `${count.format(tracks.length)} of `}
@@ -168,6 +209,16 @@ export function LibraryPanel() {
         </span>
         <div className="flex-1" />
         <Status />
+        <FitsDeck reference={reference} />
+        <Button
+          variant="outline"
+          className={cn('h-9', filtersOn > 0 && 'border-lumen/60 text-lumen-bright')}
+          aria-expanded={filtersOpen}
+          onClick={toggleFilters}
+        >
+          <ListFilter />
+          Filters {filtersOn > 0 && <span className="tabular-nums">{filtersOn}</span>}
+        </Button>
         <Button
           variant="outline"
           className="h-9"
@@ -179,7 +230,19 @@ export function LibraryPanel() {
           Folders
         </Button>
       </div>
-      {all && folders === 0 ? <Empty /> : <TrackList tracks={tracks} />}
+      {filtersOpen && <FilterRow tracks={all ?? NONE} onDone={focusList} />}
+      {all && folders === 0 ? (
+        <Empty />
+      ) : (
+        <TrackList tracks={tracks} reference={wantedReference}>
+          {all && all.length > 0 && tracks.length === 0 && (
+            <NoMatch
+              filtered={filtersOn > 0 || filters.fitsKey || filters.fitsTempo}
+              onClear={clearFilters}
+            />
+          )}
+        </TrackList>
+      )}
       <FoldersDialog open={foldersOpen} onOpenChange={setFoldersOpen} />
     </section>
   );
