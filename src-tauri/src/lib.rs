@@ -6,7 +6,7 @@ mod ipc;
 mod settings;
 mod state;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 pub fn run() {
     let result = tauri::Builder::default()
@@ -17,6 +17,11 @@ pub fn run() {
             let local = app.path().app_local_data_dir().ok();
             let state = app.state::<state::AppState>();
             state.open_library(local.map(|folder| folder.join("library.db")));
+            let handle = app.handle().clone();
+            state.watch_library(move || {
+                // Without a page there is nobody to tell: it looks for itself when it starts.
+                let _ = handle.emit("library-changed", ());
+            });
             let settings = app.path().app_config_dir().ok();
             state.start(settings.map(|folder| folder.join("settings.json")))?;
             // The window title comes from the product name, the one place the name is set.

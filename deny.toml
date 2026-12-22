@@ -23,6 +23,12 @@ allow = [
   "Unicode-3.0",
 ]
 
+# Public domain dedication, for the folder watcher only. Approved by the owner on 2026-12-22
+# (PLAN.md section 3.3).
+[[licenses.exceptions]]
+crate = "notify"
+allow = ["CC0-1.0"]
+
 [licenses.private]
 # Lumindeck's own crates are unpublished and have no license yet (decision deferred).
 ignore = true

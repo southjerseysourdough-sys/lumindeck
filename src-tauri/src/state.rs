@@ -12,7 +12,7 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
-use lumindeck_library::{HOT_CUES, HotCue, Library, LocalFolder, Scan};
+use lumindeck_library::{FolderWatch, HOT_CUES, HotCue, Library, LocalFolder, Scan};
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
@@ -223,6 +223,8 @@ pub struct AppState {
     motor: Mutex<Option<(f64, f64)>>,
     /// Set once at startup; the reason if it could not be opened.
     library: OnceLock<Result<Arc<Library>, String>>,
+    /// Tells when the folders change. Without it they are only looked through at the start.
+    watch: OnceLock<FolderWatch>,
 }
 
 const POISONED: &str = "The audio state is unavailable; restart the app";
@@ -247,6 +249,42 @@ impl AppState {
             self.library_error()
                 .unwrap_or_else(|| "The library is not open".into())
         })
+    }
+
+    /// Calls `changed` whenever something happens in the DJ's folders.
+    pub fn watch_library(&self, changed: impl Fn() + Send + 'static) {
+        match FolderWatch::start(changed) {
+            Ok(watch) => {
+                let _ = self.watch.set(watch);
+                self.watch_folders();
+            }
+            Err(e) => eprintln!("Library: {e}"),
+        }
+    }
+
+    /// Watches the folders the library has now.
+    fn watch_folders(&self) {
+        let (Some(watch), Some(library)) = (self.watch.get(), self.library()) else {
+            return;
+        };
+        match library.folders() {
+            Ok(folders) => watch.set_folders(folders.into_iter().map(Into::into).collect()),
+            Err(e) => eprintln!("Library: {e}"),
+        }
+    }
+
+    pub fn add_folder(&self, folder: &Path) -> Result<(), String> {
+        let library = self.open_library_or_why()?;
+        library.add_folder(folder).map_err(|e| e.to_string())?;
+        self.watch_folders();
+        Ok(())
+    }
+
+    pub fn remove_folder(&self, folder: &Path) -> Result<(), String> {
+        let library = self.open_library_or_why()?;
+        library.remove_folder(folder).map_err(|e| e.to_string())?;
+        self.watch_folders();
+        Ok(())
     }
 
     pub fn library_contents(&self) -> Result<LibraryDto, String> {

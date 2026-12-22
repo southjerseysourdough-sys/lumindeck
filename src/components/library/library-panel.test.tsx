@@ -11,6 +11,13 @@ import { useFactsStore } from '@/stores/waveforms';
 import { LibraryPanel } from './library-panel';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
+const { heard } = vi.hoisted(() => ({ heard: { changed: () => undefined as unknown } }));
+vi.mock('@tauri-apps/api/event', () => ({
+  listen: vi.fn((_: string, handler: () => unknown) => {
+    heard.changed = handler;
+    return Promise.resolve(() => undefined);
+  }),
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@/lib/engine/client', () => ({
   engine: {
@@ -183,5 +190,11 @@ it('invites to add a folder, and learns what a deck finds out', async () => {
   });
   expect(useLibraryStore.getState().tracks?.[1]).toMatchObject({ bpm: 124, key });
   expect(useLibraryStore.getState().tracks?.[0]).toBe(tracks[0]);
+
+  vi.mocked(engine.library).mockResolvedValue({ folders, tracks: tracks.slice(1) });
+  heard.changed();
+  await waitFor(() => {
+    expect(useLibraryStore.getState().tracks).toHaveLength(2);
+  });
   stop();
 });

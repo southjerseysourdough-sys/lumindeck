@@ -7,6 +7,7 @@ mod source;
 mod stamp;
 mod tags;
 mod tracks;
+mod watch;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -20,6 +21,7 @@ pub use source::{Found, Listing, LocalFolder, TrackSource};
 pub use stamp::Stamp;
 pub use tags::Tags;
 pub use tracks::{Scan, Track};
+pub use watch::FolderWatch;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -41,6 +43,8 @@ pub enum LibraryError {
     Known(PathBuf),
     #[error("the library could not be used: {0}")]
     Database(#[from] rusqlite::Error),
+    #[error("the folders cannot be watched: {0}")]
+    Watch(String),
     #[error("the library is unavailable; restart the app")]
     Poisoned,
 }

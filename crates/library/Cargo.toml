@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 lumindeck-analysis = { path = "../analysis" }
 lofty.workspace = true
+notify.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
 walkdir.workspace = true

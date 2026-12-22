@@ -1,3 +1,4 @@
+import { listen } from '@tauri-apps/api/event';
 import { open as pick } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -101,7 +102,10 @@ export async function scanLibrary(): Promise<void> {
       });
     } while (scanNeeded());
   } catch (error) {
-    toast.error('Could not look through the folders', { description: errorMessage(error) });
+    toast.error('Could not look through the folders', {
+      id: 'library-scan',
+      description: errorMessage(error),
+    });
   } finally {
     useLibraryStore.setState({ scanning: null });
   }
@@ -190,10 +194,22 @@ function learn(): void {
   if (next.some((track, i) => track !== tracks[i])) useLibraryStore.setState({ tracks: next });
 }
 
-/** Reads the library, then looks for changes in the folders. Returns a stop function. */
+/**
+ * Reads the library and looks for changes in the folders, now and whenever the app hears of some.
+ * Returns a stop function.
+ */
 export function startLibrary(): () => void {
   void refreshLibrary().then(() => {
     if (useLibraryStore.getState().folders.length > 0) return scanLibrary();
   });
-  return useFactsStore.subscribe(learn);
+  const stopListening = listen('library-changed', () => {
+    void scanLibrary();
+  });
+  const stopLearning = useFactsStore.subscribe(learn);
+  return () => {
+    stopLearning();
+    void stopListening.then((stop) => {
+      stop();
+    });
+  };
 }

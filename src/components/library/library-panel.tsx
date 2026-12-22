@@ -33,8 +33,8 @@ function Empty() {
     <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-md border border-dashed border-line-strong p-8 text-center">
       <p className="text-base font-semibold text-fg">Add your music</p>
       <p className="max-w-md text-sm text-fg-muted">
-        Choose a folder. Its tracks show up here with their tags, and new ones are found each time
-        you start the app.
+        Choose a folder. Its tracks show up here with their tags, and so does whatever you add to it
+        later.
       </p>
       <Button
         onClick={() => {

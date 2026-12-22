@@ -56,7 +56,7 @@ impl TrackSource for LocalFolder {
             match entry {
                 Ok(entry) => {
                     let path = entry.path();
-                    if !entry.file_type().is_file() || !is_one_of(path.extension(), EXTENSIONS) {
+                    if !entry.file_type().is_file() || !is_track(path) {
                         continue;
                     }
                     match Stamp::of(path) {
@@ -76,6 +76,11 @@ impl TrackSource for LocalFolder {
     fn tags(&self, path: &Path) -> Tags {
         Tags::read(path)
     }
+}
+
+/// Whether a folder would take this file.
+pub(crate) fn is_track(path: &Path) -> bool {
+    is_one_of(path.extension(), EXTENSIONS)
 }
 
 fn is_one_of(name: Option<&OsStr>, names: &[&str]) -> bool {

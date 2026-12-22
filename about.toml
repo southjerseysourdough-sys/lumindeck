@@ -14,3 +14,7 @@ accepted = [
 ignore-build-dependencies = false
 ignore-dev-dependencies = true
 private = { ignore = true }
+
+# Approved for this crate only, see deny.toml.
+[notify]
+accepted = ["CC0-1.0"]

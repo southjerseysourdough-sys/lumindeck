@@ -6,7 +6,7 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 4 is released as v0.4.0; phase 5 (library) is next on `phase-5-library`. The owner's
+**Phase:** Phase 4 is released as v0.4.0; phase 5 (library) is under way on `phase-5-library`. The owner's
 listening checks and a test with real tracks are open. Windows is the sole target.
 
 **Built this session**
@@ -67,8 +67,8 @@ provides an inert stub for every Vitest run.
 **Blocked on the owner (do not work around these)**
 
 1. Old Rust 1.94 MSI is ahead of rustup's 1.100.1 on PATH. Uninstall it with admin rights.
-2. License approvals: CC0-1.0 (`notify`, phase 5) and React Bits (Commons Clause, phase 8).
-   Unicode-3.0 was approved on 2026-12-20.
+2. License approval: React Bits (Commons Clause, phase 8). Unicode-3.0 was approved on 2026-12-20 and
+   CC0-1.0 for `notify` only on 2026-12-22. Keep `notify` at 8: 9 brings in `xxhash-rust` (BSL-1.0).
 
 ## Next steps
 
@@ -80,7 +80,7 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 5 (library) on `phase-5-library`. Folders,
-   list, search, sort and loading are built; next is analysing the library in the background. See PLAN.md.
+   list, search, sort, loading and folder watching are built; next is analysing the library in the background. See PLAN.md.
 
 ## Session log
 
@@ -106,4 +106,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |
 | 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                     |
 | 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.   |
-| 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading.                    |
+| 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching.   |

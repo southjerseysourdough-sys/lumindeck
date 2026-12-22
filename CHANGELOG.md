@@ -8,8 +8,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Library (L, or the button in the top bar). Add your music folders and every track in them is listed
-  with its tags, and with BPM and key once it has been analysed. New, changed and deleted files are
-  found each time the app starts, or on request. Your files are never changed.
+  with its tags, and with BPM and key once it has been analysed. New, changed and deleted files show
+  up by themselves within a few seconds, and so does a drive that is plugged in. Your files are never changed.
 - Search by title, artist, album or genre (Ctrl+F), whatever the case and accents, and sort by any
   column. Up, down and Enter browse and load while every other key keeps playing the decks.
 - Load a track with Enter or a double-click: it goes to the deck the keys act on, or to the other one if

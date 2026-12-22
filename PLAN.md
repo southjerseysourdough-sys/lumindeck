@@ -199,46 +199,45 @@ Versions are the latest at time of check and will be pinned in Cargo.toml / pack
 
 ### 3.1 Rust
 
-| Crate                        | Version           | License                                | Updated | Use                                                    | Phase |
-| ---------------------------- | ----------------- | -------------------------------------- | ------- | ------------------------------------------------------ | ----- |
-| tauri / tauri-build          | 2.13.1 / 2.8.1    | MIT OR Apache-2.0                      | 2026-12 | App shell                                              | 1     |
-| tauri-plugin-dialog          | 2.9.0             | MIT OR Apache-2.0                      | 2026-11 | File and folder pickers                                | 1     |
-| tauri-plugin-log             | 2.10.2            | MIT OR Apache-2.0                      | 2026-11 | Non real time logging                                  | 1     |
-| tauri-plugin-updater         | 2.14.1            | MIT OR Apache-2.0                      | 2026-10 | Updater (disabled until signing key)                   | 9     |
-| specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                    | 2026-12 | **Not used** (Tauri 2 support is RC only, see 2.3)     | -     |
-| cpal                         | 0.18.2            | Apache-2.0                             | 2026-08 | Audio output, devices                                  | 1     |
-| wasapi                       | 0.28.0            | MIT                                    | 2026-11 | Exclusive-mode output, device list                     | 2     |
-| audio_thread_priority        | 0.35.1            | MPL-2.0                                | 2026-04 | Real-time priority for the exclusive audio thread      | 2     |
-| asio-sys (via cpal)          | 0.4.0             | Apache-2.0                             | 2026-08 | Optional ASIO feature                                  | 2     |
-| symphonia                    | 0.6.1             | MPL-2.0                                | 2026-08 | Decode MP3, WAV, AIFF, FLAC, AAC/M4A, OGG              | 1     |
-| rubato                       | 5.1.1             | MIT OR Apache-2.0                      | 2026-12 | Resampling                                             | 1     |
-| rtrb                         | 0.4.1             | MIT OR Apache-2.0                      | 2026-10 | Lock free SPSC queues                                  | 1     |
-| assert_no_alloc              | 1.1.2             | BSD-1-Clause                           | 2021-08 | Debug/test allocation guard on audio thread (dev only) | 1     |
-| atomic_float                 | 1.1.0             | MIT (chosen from MIT/Apache/Unlicense) | 2024-08 | Atomic meters/params                                   | 1     |
-| thiserror / anyhow           | 2.0.21 / 1.0.105  | MIT OR Apache-2.0                      | 2026    | Errors (anyhow outside engine only)                    | 1     |
-| serde / serde_json           | 1.0.230 / 1.0.157 | MIT OR Apache-2.0                      | 2026-12 | Serialization                                          | 1     |
-| tracing / tracing-subscriber | 0.1.45 / 0.3.24   | MIT                                    | 2026-12 | Logging (never on audio thread)                        | 1     |
-| crossbeam-channel            | 0.5.17            | MIT OR Apache-2.0                      | 2026-09 | Non real time thread messaging                         | 1     |
-| hound                        | 3.5.1             | Apache-2.0                             | 2023-09 | WAV write (fixtures, recording)                        | 1     |
-| Signalsmith Stretch / Linear | 1.3.1 / vendored  | MIT (C++ headers)                      | 2025-09 | Key lock time stretch, bound by `crates/stretch`       | 2     |
-| cc                           | 1.15.0            | MIT OR Apache-2.0                      | 2026    | Builds the C++ stretcher (build only)                  | 2     |
-| biquad                       | 0.6.0             | MIT OR Apache-2.0                      | 2026-03 | Filter coefficients                                    | 2     |
-| rustfft                      | 6.4.1             | MIT OR Apache-2.0                      | 2025-09 | FFT for analysis                                       | 3     |
-| stratum-dsp                  | 2.2.0             | MIT OR Apache-2.0                      | 2026-12 | BPM, key and beats                                     | 3     |
-| ebur128                      | 0.1.11            | MIT                                    | 2026-10 | Loudness (LUFS)                                        | 3     |
-| rusqlite (bundled)           | 0.44.0            | MIT                                    | 2026-12 | Library, analysis cache                                | 3     |
-| lofty                        | 0.26.0            | MIT OR Apache-2.0                      | 2026-12 | Tags and artwork                                       | 5     |
-| notify                       | 9.0.1             | **CC0-1.0**                            | 2026-12 | Folder watching                                        | 5     |
-| notify-debouncer-full        | 0.8.0             | MIT OR Apache-2.0                      | 2026-11 | Debounced watch events                                 | 5     |
-| walkdir                      | 3.1.1             | MIT (chosen from Unlicense/MIT)        | 2026-12 | Folder scan                                            | 5     |
-| rayon                        | 1.12.0            | MIT OR Apache-2.0                      | 2026-04 | Parallel analysis                                      | 5     |
-| uuid                         | 1.29.3            | MIT OR Apache-2.0                      | 2026-11 | Track/crate IDs                                        | 5     |
-| directories                  | 6.0.0             | MIT OR Apache-2.0                      | 2025-01 | App data paths                                         | 5     |
-| image                        | 0.25.10           | MIT OR Apache-2.0                      | 2026-03 | Artwork thumbnails                                     | 5     |
-| flacenc                      | 0.5.1             | Apache-2.0                             | 2025-12 | FLAC recording export                                  | 6     |
-| midir                        | 0.11.2            | MIT                                    | 2026-11 | MIDI controllers                                       | 7     |
-| cargo-about (tool)           | 0.9.3             | MIT OR Apache-2.0                      | 2026-10 | THIRD_PARTY_LICENSES.md                                | 1     |
-| cargo-deny (tool, CI)        | 0.22.3            | MIT OR Apache-2.0                      | 2026    | License, advisory and source checks                    | 1     |
+| Crate                        | Version           | License                                 | Updated | Use                                                                    | Phase |
+| ---------------------------- | ----------------- | --------------------------------------- | ------- | ---------------------------------------------------------------------- | ----- |
+| tauri / tauri-build          | 2.13.1 / 2.8.1    | MIT OR Apache-2.0                       | 2026-12 | App shell                                                              | 1     |
+| tauri-plugin-dialog          | 2.9.0             | MIT OR Apache-2.0                       | 2026-11 | File and folder pickers                                                | 1     |
+| tauri-plugin-log             | 2.10.2            | MIT OR Apache-2.0                       | 2026-11 | Non real time logging                                                  | 1     |
+| tauri-plugin-updater         | 2.14.1            | MIT OR Apache-2.0                       | 2026-10 | Updater (disabled until signing key)                                   | 9     |
+| specta / tauri-specta        | 1.0.5 / 1.0.2     | MIT                                     | 2026-12 | **Not used** (Tauri 2 support is RC only, see 2.3)                     | -     |
+| cpal                         | 0.18.2            | Apache-2.0                              | 2026-08 | Audio output, devices                                                  | 1     |
+| wasapi                       | 0.28.0            | MIT                                     | 2026-11 | Exclusive-mode output, device list                                     | 2     |
+| audio_thread_priority        | 0.35.1            | MPL-2.0                                 | 2026-04 | Real-time priority for the exclusive audio thread                      | 2     |
+| asio-sys (via cpal)          | 0.4.0             | Apache-2.0                              | 2026-08 | Optional ASIO feature                                                  | 2     |
+| symphonia                    | 0.6.1             | MPL-2.0                                 | 2026-08 | Decode MP3, WAV, AIFF, FLAC, AAC/M4A, OGG                              | 1     |
+| rubato                       | 5.1.1             | MIT OR Apache-2.0                       | 2026-12 | Resampling                                                             | 1     |
+| rtrb                         | 0.4.1             | MIT OR Apache-2.0                       | 2026-10 | Lock free SPSC queues                                                  | 1     |
+| assert_no_alloc              | 1.1.2             | BSD-1-Clause                            | 2021-08 | Debug/test allocation guard on audio thread (dev only)                 | 1     |
+| atomic_float                 | 1.1.0             | MIT (chosen from MIT/Apache/Unlicense)  | 2024-08 | Atomic meters/params                                                   | 1     |
+| thiserror / anyhow           | 2.0.21 / 1.0.105  | MIT OR Apache-2.0                       | 2026    | Errors (anyhow outside engine only)                                    | 1     |
+| serde / serde_json           | 1.0.230 / 1.0.157 | MIT OR Apache-2.0                       | 2026-12 | Serialization                                                          | 1     |
+| tracing / tracing-subscriber | 0.1.45 / 0.3.24   | MIT                                     | 2026-12 | Logging (never on audio thread)                                        | 1     |
+| crossbeam-channel            | 0.5.17            | MIT OR Apache-2.0                       | 2026-09 | Non real time thread messaging                                         | 1     |
+| hound                        | 3.5.1             | Apache-2.0                              | 2023-09 | WAV write (fixtures, recording)                                        | 1     |
+| Signalsmith Stretch / Linear | 1.3.1 / vendored  | MIT (C++ headers)                       | 2025-09 | Key lock time stretch, bound by `crates/stretch`                       | 2     |
+| cc                           | 1.15.0            | MIT OR Apache-2.0                       | 2026    | Builds the C++ stretcher (build only)                                  | 2     |
+| biquad                       | 0.6.0             | MIT OR Apache-2.0                       | 2026-03 | Filter coefficients                                                    | 2     |
+| rustfft                      | 6.4.1             | MIT OR Apache-2.0                       | 2025-09 | FFT for analysis                                                       | 3     |
+| stratum-dsp                  | 2.2.0             | MIT OR Apache-2.0                       | 2026-12 | BPM, key and beats                                                     | 3     |
+| ebur128                      | 0.1.11            | MIT                                     | 2026-10 | Loudness (LUFS)                                                        | 3     |
+| rusqlite (bundled)           | 0.44.0            | MIT                                     | 2026-12 | Library, analysis cache                                                | 3     |
+| lofty                        | 0.26.0            | MIT OR Apache-2.0                       | 2026-12 | Tags and artwork                                                       | 5     |
+| notify                       | 8.2.2             | **CC0-1.0** (approved, this crate only) | 2026-12 | Folder watching. Not 9: it needs `xxhash-rust` (BSL-1.0, not approved) | 5     |
+| walkdir                      | 3.1.1             | MIT (chosen from Unlicense/MIT)         | 2026-12 | Folder scan                                                            | 5     |
+| rayon                        | 1.12.0            | MIT OR Apache-2.0                       | 2026-04 | Parallel analysis                                                      | 5     |
+| uuid                         | 1.29.3            | MIT OR Apache-2.0                       | 2026-11 | Track/crate IDs                                                        | 5     |
+| directories                  | 6.0.0             | MIT OR Apache-2.0                       | 2025-01 | App data paths                                                         | 5     |
+| image                        | 0.25.10           | MIT OR Apache-2.0                       | 2026-03 | Artwork thumbnails                                                     | 5     |
+| flacenc                      | 0.5.1             | Apache-2.0                              | 2025-12 | FLAC recording export                                                  | 6     |
+| midir                        | 0.11.2            | MIT                                     | 2026-11 | MIDI controllers                                                       | 7     |
+| cargo-about (tool)           | 0.9.3             | MIT OR Apache-2.0                       | 2026-10 | THIRD_PARTY_LICENSES.md                                                | 1     |
+| cargo-deny (tool, CI)        | 0.22.3            | MIT OR Apache-2.0                       | 2026    | License, advisory and source checks                                    | 1     |
 
 **Added in phase 1:** tauri, tauri-build, tauri-plugin-dialog, cpal, symphonia, rubato, rtrb,
 assert_no_alloc (dev and `alloc-guard` feature only), thiserror, serde, serde_json, hound.
@@ -327,7 +326,7 @@ libraries has a turntable, tonearm or DJ fader. Findings:
 | **React Bits**                                                               | MIT + Commons Clause (forbids selling the components themselves, or a product whose value derives substantially from them) | **Probably yes** for splash/idle effects inside a DJ app, since we are not selling the components. But Commons Clause is not on the allowed list, so it needs your OK. Until then, use none. Decide before phase 8.                                                                                                                               |
 | **VengeanceUI**                                                              | MIT, verified on GitHub 2026-12-22                                                                                         | **Yes.** Candidate for phase 8. Nothing used so far.                                                                                                                                                                                                                                                                                              |
 | **Steinberg ASIO SDK**                                                       | Dual: Steinberg proprietary license agreement (free, accept online) or GPLv3 (since 2025)                                  | **Yes, under the proprietary license only.** We never take it under GPLv3. The SDK is not committed or redistributed in source; the developer downloads it, accepts Steinberg's terms, and sets `CPAL_ASIO_DIR`. Shipping an ASIO build requires the Steinberg agreement and their logo/trademark guidelines. Default builds do not include ASIO. |
-| **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. Needs your OK. Fallback: polling rescan with walkdir.                                                                                                                                                                                                                                              |
+| **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. **Approved by the owner on 2026-12-22 for this crate only**, as an exception in deny.toml and about.toml. Version 8, because 9 needs `xxhash-rust` (BSL-1.0).                                                                                                                                      |
 | Transitive licenses                                                          | `Unicode-3.0` (ICU and unicode-ident), `BSL-1.0`, `CDLA-Permissive-2.0`, `0BSD`                                            | Unicode-3.0 is approved for the phase 1 dependency tree. Each other license requires owner approval before use.                                                                                                                                                                                                                                   |
 | Tracktion Engine                                                             | GPLv3 (or paid commercial)                                                                                                 | **No.** Built on JUCE. See 2.6.                                                                                                                                                                                                                                                                                                                   |
 | JUCE                                                                         | AGPLv3 (or paid commercial)                                                                                                | **No.**                                                                                                                                                                                                                                                                                                                                           |
@@ -698,8 +697,14 @@ a file that comes back is the same track; an unplugged drive hides nothing.
 - Dragging uses pointer events: on Windows the webview's own drag and drop is taken by files from Explorer.
 - `mp4` files are left out of folders (nearly always films) but can still be loaded by hand.
 
+**Folder watching built (2026-12-22).** `FolderWatch` (`watch.rs`) runs `notify` on a thread of its own and
+says only that something changed; the page then asks for the usual scan. It waits for a second of quiet, so
+a file is not read while it is being copied, and never longer than 15 s. Every 5 s it looks whether a
+folder has come or gone, because nothing reports a drive being plugged in. Measured on this PC: one new
+file shows after 1.2 s, 1,500 after 1.5 s, with a deck playing and no dropout. Network drives are not tested.
+
 Next: analysis of the whole library in the background, then harmonic hints and filters, rating, crates,
-history and the prepare queue, artwork, moved files, and live watching if `notify` is approved.
+history and the prepare queue, artwork and moved files.
 
 ### Phase 6: Effects and recording (`phase-6-fx`, v0.6.0)
 
@@ -739,7 +744,7 @@ notes, updater configured but disabled until a signing key exists, README.
 | R6  | BPM/key accuracy on real music below expectations        | Fixture gates plus a manual test set of the user's own tracks (never committed); stratum-dsp vs own implementation chosen by measured accuracy.                                                                                |
 | R7  | AAC/M4A patents (not a code license issue)               | Symphonia's code license is fine (MPL-2.0). Whether selling an app with a built-in AAC decoder needs a patent license should be checked before commercial release; fallback is the OS decoders (Media Foundation, Core Audio). |
 | R9  | Clock drift if cue goes to a second device               | Out of scope for phase 2; documented; rubato-based drift correction if added.                                                                                                                                                  |
-| R10 | Transitive licenses outside the allowlist                | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 (notify) is pending.                                                                                                                                 |
+| R10 | Transitive licenses outside the allowlist                | cargo-deny enforces the allowlist in CI. Unicode-3.0 is approved. CC0-1.0 is approved for `notify` only.                                                                                                                       |
 
 ---
 
@@ -747,7 +752,7 @@ notes, updater configured but disabled until a signing key exists, README.
 
 1. Uninstall the old Rust 1.94 MSI (admin) so rustup's 1.100.1 is used. See section 1.
 2. Review phase 2 for merge and tag after the mixer and device features are complete and CI is green.
-3. OK to allow CC0-1.0 for `notify` in phase 5?
+3. Answered 2026-12-22: CC0-1.0 is fine for `notify`.
 4. React Bits (MIT + Commons Clause): allow for splash and idle effects, or skip it?
 5. Note: the parent folder is itself a git repository and sees `Lumindeck/` as untracked.
    Lumindeck now has its own repo; you may want to add `Lumindeck/` to that parent repo's

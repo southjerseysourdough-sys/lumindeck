@@ -107,15 +107,13 @@ pub fn add_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResul
     if !path.is_dir() {
         return Err("That folder does not exist".into());
     }
-    let library = state.open_library_or_why()?;
-    library.add_folder(&path).map_err(|e| e.to_string())
+    state.add_folder(&path)
 }
 
 /// Takes a folder and its tracks out of the library. No file is touched.
 #[tauri::command(async)]
 pub fn remove_library_folder(state: State<'_, AppState>, path: PathBuf) -> CmdResult<()> {
-    let library = state.open_library_or_why()?;
-    library.remove_folder(&path).map_err(|e| e.to_string())
+    state.remove_folder(&path)
 }
 
 /// Looks through all folders for new, changed and deleted tracks. Waits for a scan that is running.
