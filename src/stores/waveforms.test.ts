@@ -2,9 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { LoadedTrack } from '@/lib/engine/types';
 import { useTracksStore } from '@/stores/tracks';
-import { deckWaveform, startWaveformSync } from './waveforms';
+import { deckWaveform, startWaveformSync, useFactsStore } from './waveforms';
 
-vi.mock('@/lib/engine/client', () => ({ engine: { waveform: vi.fn() }, errorMessage: String }));
+vi.mock('@/lib/engine/client', () => ({
+  engine: { waveform: vi.fn(), trackFacts: vi.fn() },
+  errorMessage: String,
+}));
 
 const put = (trackId: number | null) => {
   const track = trackId === null ? null : ({ deck: 0, trackId } as LoadedTrack);
@@ -15,12 +18,13 @@ const reply = (...bytes: number[]) => Promise.resolve(Uint8Array.from(bytes).buf
 let stop: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.mocked(engine.trackFacts).mockResolvedValue({ tempo: null, key: null });
   stop = startWaveformSync();
 });
 afterEach(() => {
   stop();
   vi.useRealTimers();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   useTracksStore.setState({ decks: {} });
 });
 
@@ -49,4 +53,25 @@ it('a new track replaces the old waveform at once and a late reply does not touc
   expect(deckWaveform(0)).toMatchObject({ trackId: 6, bins: { count: 1 } });
   put(null);
   expect(deckWaveform(0)).toBeUndefined();
+});
+
+it('shows the facts once they are known and forgets them on eject', async () => {
+  const facts = { tempo: { bpm: 126, beats: [0.5, 1], firstBar: 0 }, key: null };
+  vi.mocked(engine.waveform).mockReturnValue(reply(1, 1, 1, 1));
+  vi.mocked(engine.trackFacts).mockResolvedValueOnce(null).mockResolvedValueOnce(facts);
+  put(5);
+  expect(useFactsStore.getState().decks[0]).toBeNull();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(useFactsStore.getState().decks[0]).toEqual(facts);
+  expect(engine.trackFacts).toHaveBeenCalledTimes(2);
+  put(null);
+  expect(useFactsStore.getState().decks[0]).toBeUndefined();
+});
+
+it('stops waiting when the analysis fails', async () => {
+  vi.mocked(engine.waveform).mockReturnValue(reply(1, 1, 1, 1));
+  vi.mocked(engine.trackFacts).mockRejectedValue('broken');
+  put(5);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(useFactsStore.getState().decks[0]).toEqual({ tempo: null, key: null });
 });

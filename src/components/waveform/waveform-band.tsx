@@ -2,9 +2,9 @@ import { ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { predictPosition } from '@/lib/engine/clock';
-import { bandColors, ScrollingTiles, type BandColors } from '@/lib/waveform/draw';
+import { bandColors, drawGrid, ScrollingTiles, type BandColors } from '@/lib/waveform/draw';
 import { deckSnapshot, engineClock } from '@/stores/engine';
-import { deckWaveform, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
+import { deckWaveform, useFactsStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
 
 /**
  * One deck's sound sliding past a fixed playhead. The width shows time as it will be heard, so the
@@ -39,8 +39,9 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     }
 
     // Nothing moved: leave the picture alone.
-    const pose = [width, height, shown?.trackId, shown?.bins.count, centreSeconds, secondsPerPixel];
-    const key = pose.join(' ');
+    const tempo = shown && useFactsStore.getState().decks[deck]?.tempo;
+    const place = [width, height, centreSeconds, secondsPerPixel];
+    const key = [shown?.trackId, shown?.bins.count, tempo != null, ...place].join(' ');
     if (key === drawn.current) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -55,6 +56,7 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     colors.current ??= bandColors(deck);
     const view = { width, height, centreSeconds, secondsPerPixel };
     tiles.current.draw(ctx, shown.bins, view, colors.current, shown.trackId);
+    if (tempo) drawGrid(ctx, tempo, view, dpr);
   });
 
   return (

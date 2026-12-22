@@ -40,7 +40,7 @@ function LiveKeyControls({
       </button>
       <div className="gear-key-shift">
         <span className="gear-legend" aria-hidden>
-          Key
+          Shift
         </span>
         <button
           type="button"

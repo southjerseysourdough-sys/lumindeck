@@ -1,3 +1,4 @@
+import type { TrackTempo } from '@/lib/engine/types';
 import { BINS_PER_SECOND, type WaveformBins } from './bins';
 
 /** Colours for lows, mids and highs. */
@@ -40,6 +41,52 @@ export function drawColumns(
   });
 }
 
+/** Index of the first beat at or after `seconds`. */
+export function firstBeatFrom(beats: readonly number[], seconds: number): number {
+  let low = 0;
+  let high = beats.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((beats[middle] ?? 0) < seconds) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Beats as faint lines, the first of each bar bright with a tab at the top and bottom. */
+export function drawGrid(
+  ctx: CanvasRenderingContext2D,
+  tempo: TrackTempo,
+  view: ScrollView,
+  dpr: number,
+): void {
+  const { width, height, centreSeconds, secondsPerPixel } = view;
+  const left = centreSeconds - (width / 2) * secondsPerPixel;
+  const right = left + width * secondsPerPixel;
+  const line = Math.max(1, Math.round(dpr));
+  const tab = 3 * line;
+  for (let n = firstBeatFrom(tempo.beats, left); n < tempo.beats.length; n += 1) {
+    const beat = tempo.beats[n] ?? 0;
+    if (beat > right) break;
+    const x = (beat - left) / secondsPerPixel - line / 2;
+    const bar = (n - tempo.firstBar) % 4 === 0;
+    ctx.fillStyle = bar ? '#ffffffb8' : '#ffffff4d';
+    ctx.fillRect(x, 0, line, height);
+    if (bar) {
+      ctx.fillRect(x - tab, 0, tab * 2 + line, tab);
+      ctx.fillRect(x - tab, height - tab, tab * 2 + line, tab);
+    }
+  }
+}
+
+/** A stretch of track around the playhead. */
+export interface ScrollView {
+  width: number;
+  height: number;
+  centreSeconds: number;
+  secondsPerPixel: number;
+}
+
 const TILE_WIDTH = 512;
 /** Each tile repeats the first column of the next, or a faint seam would show between pixels. */
 const TILE_COLUMNS = TILE_WIDTH + 1;
@@ -63,7 +110,7 @@ export class ScrollingTiles {
   draw(
     ctx: CanvasRenderingContext2D,
     bins: WaveformBins,
-    view: { width: number; height: number; centreSeconds: number; secondsPerPixel: number },
+    view: ScrollView,
     colors: BandColors,
     trackId: number,
   ): void {

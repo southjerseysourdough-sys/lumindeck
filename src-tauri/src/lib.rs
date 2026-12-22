@@ -30,6 +30,7 @@ pub fn run() {
             commands::load_track_cmd,
             commands::unload_track,
             commands::waveform,
+            commands::track_facts,
             commands::play,
             commands::pause,
             commands::seek,

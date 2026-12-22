@@ -14,7 +14,8 @@ which branches from it and is local only. Windows is the sole target.
 
 - Phase 2: real-gear look, EQ with kills, filter, limiter, exclusive output, bend, key lock and
   shift, headphone cue, a check of every audio format.
-- Phase 3, first slice: `crates/analysis`, coloured overview and scrolling waveforms with zoom.
+- Phase 3: `crates/analysis`, coloured overview and scrolling waveforms with zoom, BPM, beat grid,
+  bars and key.
 
 Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 
@@ -72,8 +73,9 @@ provides an inert stub for every Vitest run.
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
 2. Phase 2: check CI on `c3021e3` (run 51136664316). When green, ask to merge and tag v0.2.0. A fix
    goes on `phase-2-mixer` first and is then merged into `phase-3-analysis`.
-3. **Next session starts here:** phase 3, BPM and beat grid. Try `stratum-dsp` against the click
-   fixtures (within 0.1 BPM) before writing our own. Then key, loudness and the SQLite cache.
+3. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
+   been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
+4. **Next session starts here:** phase 3, loudness, then the SQLite cache with a progress indicator.
 
 ## Session log
 
@@ -94,4 +96,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |
 | 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |
 | 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |
-| 2026-12-22 | Claude Code | Started phase 3: waveform analysis, coloured overview and scrolling waveforms.             |
+| 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |

@@ -1,6 +1,9 @@
 import { toast } from 'sonner';
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
+import type { TrackFacts } from '@/lib/engine/types';
+import type { KeyNotation } from '@/lib/performance/key';
 import { WaveformBins } from '@/lib/waveform/bins';
 import { useTracksStore } from '@/stores/tracks';
 
@@ -19,27 +22,64 @@ export function deckWaveform(deck: number): DeckWaveform | undefined {
   return waveforms.get(deck);
 }
 
+interface FactsState {
+  /** `null` while the track is being analysed; missing without a track. */
+  decks: Record<number, TrackFacts | null | undefined>;
+}
+
+/** Tempo, beats and key of the loaded tracks. */
+export const useFactsStore = create<FactsState>()(() => ({ decks: {} }));
+
+function setFacts(deck: number, facts: TrackFacts | null | undefined): void {
+  useFactsStore.setState((s) => ({ decks: { ...s.decks, [deck]: facts } }));
+}
+
+interface NotationState {
+  notation: KeyNotation;
+  toggle: () => void;
+}
+
+export const useNotationStore = create<NotationState>()(
+  persist(
+    (set) => ({
+      notation: 'camelot',
+      toggle: () => {
+        set((s) => ({ notation: s.notation === 'camelot' ? 'standard' : 'camelot' }));
+      },
+    }),
+    { name: 'key-notation' },
+  ),
+);
+
 async function follow(deck: number, waveform: DeckWaveform): Promise<void> {
   // The track can leave the deck during any wait; its replacement brings its own waveform.
-  const gone = () => waveforms.get(deck) !== waveform;
+  const gone = (): boolean => waveforms.get(deck) !== waveform;
   const { trackId, bins } = waveform;
-  while (!gone()) {
-    let reply: ArrayBuffer;
-    try {
-      reply = await engine.waveform(deck, trackId, bins.count);
-    } catch (error) {
-      if (!gone()) {
-        toast.error('Could not draw the waveform', { description: errorMessage(error) });
-      }
-      return;
+  const pause = () => new Promise((next) => setTimeout(next, POLL_MS));
+  try {
+    for (;;) {
+      const reply = await engine.waveform(deck, trackId, bins.count);
+      if (gone()) return;
+      bins.append(new Uint8Array(reply));
+      if (bins.complete) break;
+      await pause();
+      if (gone()) return;
     }
-    bins.append(new Uint8Array(reply));
-    if (bins.complete) return;
-    await new Promise((next) => setTimeout(next, POLL_MS));
+    let facts = await engine.trackFacts(deck, trackId);
+    while (!facts) {
+      await pause();
+      if (gone()) return;
+      facts = await engine.trackFacts(deck, trackId);
+    }
+    if (!gone()) setFacts(deck, facts);
+  } catch (error) {
+    if (gone()) return;
+    setFacts(deck, { tempo: null, key: null });
+    toast.error('Could not analyse the track', { description: errorMessage(error) });
   }
 }
 
-/** Fetches the waveform of every track that lands on a deck. Returns a stop function. */
+/** Fetches the waveform, tempo and key of every track that lands on a deck. Returns a stop function. */
 export function startWaveformSync(): () => void {
   const update = () => {
     for (const [key, entry] of Object.entries(useTracksStore.getState().decks)) {
@@ -48,10 +88,12 @@ export function startWaveformSync(): () => void {
       if (trackId === waveforms.get(deck)?.trackId) continue;
       if (trackId === undefined) {
         waveforms.delete(deck);
+        setFacts(deck, undefined);
         continue;
       }
       const waveform = { trackId, bins: new WaveformBins() };
       waveforms.set(deck, waveform);
+      setFacts(deck, null);
       void follow(deck, waveform);
     }
   };
@@ -60,6 +102,7 @@ export function startWaveformSync(): () => void {
   return () => {
     stop();
     waveforms.clear();
+    useFactsStore.setState({ decks: {} });
   };
 }
 

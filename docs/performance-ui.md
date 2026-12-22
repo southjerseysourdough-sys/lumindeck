@@ -23,8 +23,8 @@ for mixing, and with a laptop trackpad.
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │ Top bar: name · engine health · output · focus deck · fader mode · ? for shortcuts    │
 ├──────────────────────────────────────────────────────────────────────────────────────┤
-│ Deck A scrolling waveform (beat grid, centre playhead)                     phase 3    │
-│ Deck B scrolling waveform                                                  phase 3    │
+│ Deck A scrolling waveform (beat grid, centre playhead)                                │
+│ Deck B scrolling waveform                                                             │
 ├────────────────────────────┬──────────────────────────┬──────────────────────────────┤
 │ DECK A                     │  MIXER                   │                     DECK B   │
 │ title · artist · BPM · key │  trim      trim          │ title · artist · BPM · key   │
@@ -83,6 +83,7 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 | Drag a fader, crossfader or pitch  | Adjust (Radix Slider).                                      |
 | Click overview waveform            | Seek (existing position bar behaviour).                     |
 | Wheel over the scrolling waveforms | Zoom both decks, 2 to 32 seconds across.                    |
+| Click a deck's key                 | Switch both decks between Camelot and note names.           |
 
 CDJ mode (phase 4, per deck): the platter face nudges instead of grabbing, for mixers who never
 scratch.

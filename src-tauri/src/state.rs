@@ -14,7 +14,7 @@ use lumindeck_engine::{
 };
 use tauri::ipc::Channel;
 
-use crate::analysis::{self, Waveform};
+use crate::analysis::{self, TrackAnalysis};
 use crate::commands::VISIBLE_DECKS;
 use crate::ipc::{EngineEvent, LoadedTrackDto, OutputState};
 use crate::settings::Settings;
@@ -71,16 +71,16 @@ struct Output {
 struct DeckTrack {
     buffer: Arc<TrackBuffer>,
     info: TrackInfo,
-    waveform: Arc<Waveform>,
+    analysis: Arc<TrackAnalysis>,
 }
 
 impl DeckTrack {
     fn new(buffer: Arc<TrackBuffer>, info: TrackInfo) -> Result<Self, String> {
-        let waveform = analysis::start(&buffer)?;
+        let analysis = analysis::start(&buffer)?;
         Ok(Self {
             buffer,
             info,
-            waveform,
+            analysis,
         })
     }
 
@@ -322,17 +322,14 @@ impl AppState {
         self.set_track(deck, None)
     }
 
-    /// See [`crate::commands::waveform`].
-    pub fn waveform(&self, deck: usize, track_id: u64, from: usize) -> Result<Vec<u8>, String> {
+    pub fn analysis(&self, deck: usize, track_id: u64) -> Result<Arc<TrackAnalysis>, String> {
         let tracks = self.tracks.lock().map_err(|_| POISONED)?;
-        let waveform = tracks
+        tracks
             .get(deck)
             .and_then(Option::as_ref)
             .filter(|track| track.buffer.id() == track_id)
-            .map(|track| Arc::clone(&track.waveform))
-            .ok_or("That track is no longer on the deck")?;
-        drop(tracks);
-        waveform.bytes(from)
+            .map(|track| Arc::clone(&track.analysis))
+            .ok_or_else(|| "That track is no longer on the deck".into())
     }
 
     /// Keeps the control-side reference in step with commands accepted by the engine.

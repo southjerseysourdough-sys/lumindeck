@@ -13,6 +13,7 @@ import { useTracksStore } from '@/stores/tracks';
 import { KeyControls } from './key-controls';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
+import { TrackFacts } from './track-facts';
 import { Turntable } from './turntable';
 
 const DECK_LETTERS = ['A', 'B', 'C', 'D'];
@@ -160,6 +161,7 @@ export function DeckPanel({ deck }: { deck: number }) {
       </header>
 
       <TimeReadout deck={deck} />
+      <TrackFacts deck={deck} letter={letter} />
       <PositionBar
         deck={deck}
         disabled={!hasTrack}

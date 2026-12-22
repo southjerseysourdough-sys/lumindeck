@@ -9,7 +9,7 @@ use lumindeck_engine::{
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
-use crate::ipc::{AppInfo, EngineEvent, LoadedTrackDto, OutputChange};
+use crate::ipc::{AppInfo, EngineEvent, LoadedTrackDto, OutputChange, TrackFactsDto};
 use crate::state::AppState;
 
 type CmdResult<T> = Result<T, String>;
@@ -93,7 +93,20 @@ pub fn waveform(
     from: usize,
 ) -> CmdResult<Response> {
     check_deck(deck)?;
-    state.waveform(deck, track_id, from).map(Response::new)
+    let bytes = state.analysis(deck, track_id)?.bytes(from)?;
+    Ok(Response::new(bytes))
+}
+
+/// Tempo, beat grid and key of the track on a deck, or `None` while they are being worked out.
+#[tauri::command(async)]
+pub fn track_facts(
+    state: State<'_, AppState>,
+    deck: usize,
+    track_id: u64,
+) -> CmdResult<Option<TrackFactsDto>> {
+    check_deck(deck)?;
+    let analysis = state.analysis(deck, track_id)?;
+    Ok(analysis.facts().map(Into::into))
 }
 
 #[tauri::command]

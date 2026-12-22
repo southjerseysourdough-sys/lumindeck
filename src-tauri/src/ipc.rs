@@ -1,6 +1,7 @@
 //! Types that cross the IPC boundary. Their JSON shape is pinned by `src/lib/ipc-contract.json`,
 //! which the TypeScript side type-checks against `src/lib/engine/types.ts`.
 
+use lumindeck_analysis::Facts;
 use lumindeck_engine::{
     DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
 };
@@ -50,6 +51,48 @@ pub struct LoadedTrackDto {
     pub sample_rate: u32,
 }
 
+/// What the analysis found out. `null` where a track has no clear answer.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackFactsDto {
+    pub tempo: Option<TempoDto>,
+    pub key: Option<KeyDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TempoDto {
+    pub bpm: f64,
+    /// Time of every beat in seconds.
+    pub beats: Vec<f64>,
+    /// Index of the first beat that starts a bar; every fourth one after it does too.
+    pub first_bar: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyDto {
+    /// 0 is C, 11 is B.
+    pub tonic: u8,
+    pub minor: bool,
+}
+
+impl From<&Facts> for TrackFactsDto {
+    fn from(facts: &Facts) -> Self {
+        Self {
+            tempo: facts.tempo.as_ref().map(|tempo| TempoDto {
+                bpm: tempo.bpm,
+                beats: tempo.beats.clone(),
+                first_bar: tempo.first_bar,
+            }),
+            key: facts.key.map(|key| KeyDto {
+                tonic: key.tonic,
+                minor: key.minor,
+            }),
+        }
+    }
+}
+
 /// Sent about 60 times a second on the engine channel.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +118,17 @@ mod tests {
     }
 
     fn sample() -> serde_json::Value {
+        let facts = TrackFactsDto {
+            tempo: Some(TempoDto {
+                bpm: 126.5,
+                beats: vec![0.25, 0.75],
+                first_bar: 1,
+            }),
+            key: Some(KeyDto {
+                tonic: 9,
+                minor: true,
+            }),
+        };
         let deck = DeckSnapshot {
             track_id: 3,
             playing: true,
@@ -144,6 +198,7 @@ mod tests {
                 output: output.clone(),
                 deck_count: 2,
             },
+            "trackFacts": facts,
             "loadedTrack": track.clone(),
             "outputDevices": [OutputDevice {
                 id: "{0.0.0.00000000}.{1}".into(),

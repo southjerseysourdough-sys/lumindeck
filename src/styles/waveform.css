@@ -58,3 +58,51 @@
   width: 15px;
   height: 15px;
 }
+
+/* Tempo and key on a deck. */
+.deck-facts {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deck-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.deck-fact-label {
+  color: var(--fg-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.deck-fact output,
+.deck-fact button {
+  color: var(--strip-accent);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+}
+
+.deck-fact button {
+  min-width: 36px;
+  border-radius: 4px;
+  text-align: right;
+}
+
+.deck-fact button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.deck-fact-wait {
+  color: var(--fg-subtle);
+  font-size: 12px;
+}

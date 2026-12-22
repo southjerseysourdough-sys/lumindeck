@@ -70,6 +70,26 @@ export interface LoadedTrack {
   sampleRate: number;
 }
 
+export interface TrackTempo {
+  bpm: number;
+  /** Time of every beat in seconds. */
+  beats: number[];
+  /** Index of the first beat that starts a bar; every fourth one after it does too. */
+  firstBar: number;
+}
+
+export interface TrackKey {
+  /** 0 is C, 11 is B. */
+  tonic: number;
+  minor: boolean;
+}
+
+/** What the analysis found out. `null` where a track has no clear answer. */
+export interface TrackFacts {
+  tempo: TrackTempo | null;
+  key: TrackKey | null;
+}
+
 export interface DeckSnapshot {
   trackId: number;
   playing: boolean;

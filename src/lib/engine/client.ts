@@ -7,6 +7,7 @@ import type {
   OutputChange,
   OutputConfig,
   OutputDevice,
+  TrackFacts,
 } from './types';
 
 /** Typed wrappers for the Rust commands in `src-tauri/src/commands.rs`. */
@@ -19,6 +20,9 @@ export const engine = {
   /** Raw bytes; see `WaveformBins.append`. */
   waveform: (deck: number, trackId: number, from: number) =>
     invoke<ArrayBuffer>('waveform', { deck, trackId, from }),
+  /** `null` while tempo and key are being worked out. */
+  trackFacts: (deck: number, trackId: number) =>
+    invoke<TrackFacts | null>('track_facts', { deck, trackId }),
   play: (deck: number) => invoke<null>('play', { deck }),
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),

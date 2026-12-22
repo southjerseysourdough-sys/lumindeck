@@ -263,5 +263,19 @@
       "isDefault": true,
       "name": "Speakers"
     }
-  ]
+  ],
+  "trackFacts": {
+    "key": {
+      "minor": true,
+      "tonic": 9
+    },
+    "tempo": {
+      "beats": [
+        0.25,
+        0.75
+      ],
+      "bpm": 126.5,
+      "firstBar": 1
+    }
+  }
 }

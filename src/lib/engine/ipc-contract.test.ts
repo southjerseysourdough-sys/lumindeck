@@ -11,6 +11,7 @@ import type {
   OutputDevice,
   OutputInfo,
   OutputState,
+  TrackFacts,
 } from './types';
 
 // Compile-time check: the JSON generated from the Rust types must satisfy the TS types, and the
@@ -27,6 +28,7 @@ const change = contract.outputChange satisfies Omit<OutputChange, 'output'> & {
   output: WideOutput;
 };
 const loadedTrack = contract.loadedTrack satisfies LoadedTrack;
+const facts = contract.trackFacts satisfies TrackFacts;
 const { mixer, ...event } = contract.engineEvent;
 const engineEvent = event satisfies Omit<EngineEvent, 'mixer'>;
 
@@ -35,6 +37,13 @@ function keysOf(value: object): string[] {
 }
 
 describe('IPC contract', () => {
+  it('agrees on tempo, beats and key', () => {
+    expect(facts).toEqual({
+      tempo: { bpm: 126.5, beats: [0.25, 0.75], firstBar: 1 },
+      key: { tonic: 9, minor: true },
+    } satisfies TrackFacts);
+  });
+
   it('agrees on mixer control names, routing and initial state', () => {
     expect(mixer).toEqual({
       crossfader: 0,
