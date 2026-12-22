@@ -44,10 +44,17 @@ export interface Span {
 
 /**
  * A loop of some beats around now. It starts on the nearest beat, or for a shorter loop on the
- * nearest multiple of its length, so a press that is a little early or late is still in time.
+ * nearest multiple of its length, so a press that is a little early or late is still in time. Without
+ * `snap` it starts right now.
  */
-export function loopFrom(beats: readonly number[], seconds: number, length: number): Span | null {
+export function loopFrom(
+  beats: readonly number[],
+  seconds: number,
+  length: number,
+  snap = true,
+): Span | null {
   if (beats.length < 2) return null;
+  if (!snap) return { start: seconds, end: secondsAt(beats, beatAt(beats, seconds) + length) };
   const step = Math.min(length, 1);
   let first = Math.round(beatAt(beats, seconds) / step) * step;
   while (secondsAt(beats, first) < 0) first += step;

@@ -36,6 +36,14 @@ impl BeatGrid {
         (frames.len() >= 2 && ordered && finite).then(|| Self(frames.into()))
     }
 
+    /// Where a beat number is; the reverse of [`beat`](Self::beat).
+    pub fn frame(&self, at: f64) -> f64 {
+        let last = self.0.len().saturating_sub(2);
+        let n = (at.floor().max(0.0) as usize).min(last);
+        let get = |i: usize| self.0.get(i).copied().unwrap_or(0.0);
+        get(n) + (at - n as f64) * (get(n + 1) - get(n))
+    }
+
     /// Goes on evenly past both ends.
     pub fn beat(&self, position: f64) -> Beat {
         let beats = &self.0;
@@ -159,6 +167,7 @@ mod tests {
         ] {
             let beat = g.beat(position);
             assert!((beat.at - at).abs() < 1e-9 && (beat.length - 500.0).abs() < 1e-9);
+            assert!((g.frame(at) - position).abs() < 1e-9);
         }
         let cut = BeatGrid::new(vec![0.0, 480.0, 980.0, 1_480.0]).unwrap();
         assert_eq!(

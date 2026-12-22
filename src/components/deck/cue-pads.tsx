@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react';
 import { formatTime } from '@/lib/format';
 import { useEngineStore } from '@/stores/engine';
 import { clearHotCue, pressCue, pressHotCue, releaseCue, useCuesStore } from '@/stores/cues';
@@ -9,9 +10,11 @@ interface CuePadsProps {
 }
 
 function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
-  const seconds = useCuesStore((s) => s.decks[deck]?.cues[slot] ?? null);
+  const cue = useCuesStore((s) => s.decks[deck]?.cues[slot] ?? null);
   const ready = useCuesStore((s) => s.decks[deck] !== undefined);
   const number = String(slot + 1);
+  const what = cue?.end == null ? 'hot cue' : 'loop';
+  const at = cue ? formatTime(cue.seconds) : '';
   const clear = () => {
     clearHotCue(deck, slot);
   };
@@ -29,18 +32,17 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
       type="button"
       className="gear-pad"
       style={{ '--cue': `var(--cue-${number})` } as React.CSSProperties}
-      data-set={seconds !== null || undefined}
+      data-set={cue !== null || undefined}
+      data-loop={what === 'loop' || undefined}
       disabled={!ready}
       aria-label={
-        seconds === null
-          ? `Deck ${letter}: set hot cue ${number}`
-          : `Deck ${letter}: hot cue ${number} at ${formatTime(seconds)}`
+        cue ? `Deck ${letter}: ${what} ${number} at ${at}` : `Deck ${letter}: set hot cue ${number}`
       }
       aria-keyshortcuts={number}
       title={
-        seconds === null
-          ? `Set hot cue ${number} here (${number})`
-          : `Hot cue ${number} at ${formatTime(seconds)} (${number}). Ctrl+${number} or right-click clears it.`
+        cue
+          ? `${what === 'loop' ? 'Loop' : 'Hot cue'} ${number} at ${at} (${number}). Ctrl+${number} or right-click clears it.`
+          : `Set hot cue ${number} here, or save the loop that is on (${number})`
       }
       {...hold}
       onKeyDown={(event) => {
@@ -53,6 +55,7 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
       }}
     >
       {number}
+      {what === 'loop' && <Repeat aria-hidden />}
     </button>
   );
 }

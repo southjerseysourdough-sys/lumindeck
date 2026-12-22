@@ -21,6 +21,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   starts right on the beat. The deck that was playing first leads; when it stops, the other takes over
   at the tempo it has. A nudge or a scratch keeps the offset it left. Moving the pitch fader of a
   synced deck ends sync.
+- Saved loops: pressing an empty hot cue while a loop is on saves the loop there. Pressing it later goes
+  back into the loop.
+- Snap (P, or the switch in the top bar), on by default. New cues and loops land on the nearest beat,
+  and jumping to a hot cue on a playing deck keeps the beat. Off, everything happens exactly where and
+  when it is pressed. The setting is remembered.
 
 ### Fixed
 

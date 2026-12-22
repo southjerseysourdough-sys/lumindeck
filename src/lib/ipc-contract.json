@@ -153,6 +153,10 @@
       "worstGapMs": 10.4
     }
   },
+  "hotCue": {
+    "end": 3.5,
+    "seconds": 1.5
+  },
   "loadedTrack": {
     "deck": 0,
     "info": {

@@ -243,6 +243,19 @@
   color: #0c0b0a;
 }
 
+.gear-pad[data-loop] {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  line-height: 1;
+}
+
+.gear-pad[data-loop] svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+
 .gear-pad-cue {
   --cue: var(--strip-accent);
 }

@@ -2,6 +2,7 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
   AppInfo,
   EngineEvent,
+  HotCue,
   LoadedTrack,
   MixerControl,
   OutputChange,
@@ -27,9 +28,10 @@ export const engine = {
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
   /** The cue button goes down; `cueEnd` when it comes up. */
-  cue: (deck: number) => invoke<null>('cue', { deck }),
+  cue: (deck: number, snap: boolean) => invoke<null>('cue', { deck, snap }),
   /** Jumps to a hot cue; `cueEnd` when it is let go. */
-  hotCue: (deck: number, seconds: number) => invoke<null>('hot_cue', { deck, seconds }),
+  hotCue: (deck: number, cue: HotCue, snap: boolean) =>
+    invoke<null>('hot_cue', { deck, cue, snap }),
   cueEnd: (deck: number) => invoke<null>('cue_end', { deck }),
   /** Repeats a stretch of track. A roll ends with `endRoll`, where the track would be by then. */
   setLoop: (deck: number, start: number, end: number, roll: boolean) =>
@@ -42,9 +44,9 @@ export const engine = {
   /** Moves the playhead without losing the beat. */
   beatJump: (deck: number, seconds: number) => invoke<null>('beat_jump', { deck, seconds }),
   hotCues: (deck: number, trackId: number) =>
-    invoke<(number | null)[]>('hot_cues', { deck, trackId }),
-  saveHotCue: (deck: number, trackId: number, slot: number, seconds: number | null) =>
-    invoke<null>('save_hot_cue', { deck, trackId, slot, seconds }),
+    invoke<(HotCue | null)[]>('hot_cues', { deck, trackId }),
+  saveHotCue: (deck: number, trackId: number, slot: number, cue: HotCue | null) =>
+    invoke<null>('save_hot_cue', { deck, trackId, slot, cue }),
   setPitch: (deck: number, ratio: number) => invoke<null>('set_pitch', { deck, ratio }),
   bend: (deck: number, ratio: number) => invoke<null>('bend', { deck, ratio }),
   setKeyLock: (deck: number, on: boolean) => invoke<null>('set_key_lock', { deck, on }),

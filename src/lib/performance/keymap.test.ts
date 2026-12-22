@@ -27,11 +27,12 @@ describe('resolveKey', () => {
   });
 
   it('ignores keys that have no action yet', () => {
-    expect(resolveKey('KeyP', false)).toBeNull();
+    expect(resolveKey('KeyL', false)).toBeNull();
     expect(resolveKey('Digit9', false)).toBeNull();
   });
 
   it('puts loops on the row above the live keys and jumps on the arrows', () => {
+    expect(resolveKey('KeyP', false)).toEqual({ type: 'snap' });
     expect(resolveKey('KeyS', true)).toEqual({ type: 'sync', otherDeck: true });
     expect(resolveKey('KeyQ', false)).toEqual({ type: 'loop', otherDeck: false });
     expect(resolveKey('KeyW', true)).toEqual({ type: 'loopSize', direction: -1, otherDeck: true });

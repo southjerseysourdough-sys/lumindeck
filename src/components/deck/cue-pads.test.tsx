@@ -21,7 +21,7 @@ beforeEach(() => {
   useEngineStore.setState({
     decks: [{ trackId: 5, position: 0, sampleRate: 48_000 } as DeckSnapshot],
   });
-  const cues = [65, null, null, null, null, null, null, null];
+  const cues = [{ seconds: 65, end: null }, null, null, null, null, null, null, null];
   useCuesStore.setState({ decks: { 0: { trackId: 5, cues } }, held: [] });
 });
 afterEach(() => {
@@ -35,7 +35,7 @@ it('holds a cue for as long as the pad is down, and clears with the right button
   render(<CuePads deck={0} letter="A" />);
   const pad = screen.getByRole('button', { name: /hot cue 1 at/ });
   fireEvent.pointerDown(pad, { button: 0, pointerId: 1 });
-  expect(engine.hotCue).toHaveBeenCalledWith(0, 65);
+  expect(engine.hotCue).toHaveBeenCalledWith(0, { seconds: 65, end: null }, true);
   fireEvent.lostPointerCapture(pad, { pointerId: 1 });
   expect(engine.cueEnd).toHaveBeenCalledWith(0);
 

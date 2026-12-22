@@ -12,7 +12,7 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
-use lumindeck_library::{HOT_CUES, Library};
+use lumindeck_library::{HOT_CUES, HotCue, Library};
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
@@ -392,7 +392,11 @@ impl AppState {
     }
 
     /// The saved hot cues of the track on a deck. None without a library.
-    pub fn hot_cues(&self, deck: usize, track_id: u64) -> Result<[Option<f64>; HOT_CUES], String> {
+    pub fn hot_cues(
+        &self,
+        deck: usize,
+        track_id: u64,
+    ) -> Result<[Option<HotCue>; HOT_CUES], String> {
         let path = self.with_track(deck, track_id, |track| track.info.path.clone())?;
         match self.library() {
             Some(library) => library.hot_cues(&path).map_err(|e| e.to_string()),
@@ -405,12 +409,12 @@ impl AppState {
         deck: usize,
         track_id: u64,
         slot: usize,
-        seconds: Option<f64>,
+        cue: Option<HotCue>,
     ) -> Result<(), String> {
         let path = self.with_track(deck, track_id, |track| track.info.path.clone())?;
         self.library()
             .ok_or("The library is not open")?
-            .set_hot_cue(&path, slot, seconds)
+            .set_hot_cue(&path, slot, cue)
             .map_err(|e| e.to_string())
     }
 

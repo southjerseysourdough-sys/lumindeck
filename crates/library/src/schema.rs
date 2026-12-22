@@ -26,6 +26,8 @@ const STEPS: &[&str] = &[
         seconds REAL NOT NULL,
         PRIMARY KEY (path, slot)
     ) STRICT, WITHOUT ROWID;",
+    // 3: a hot cue can be a loop, which has an end.
+    "ALTER TABLE hot_cues ADD COLUMN end_seconds REAL;",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

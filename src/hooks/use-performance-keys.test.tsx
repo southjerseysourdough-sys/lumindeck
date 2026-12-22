@@ -231,15 +231,16 @@ describe('usePerformanceKeys', () => {
   });
 
   it('holds cues, jumps to hot cues and keeps a previewed deck going with play', () => {
-    const cues = [1.5, null, null, null, null, null, null, 9];
+    const at = (seconds: number) => ({ seconds, end: null });
+    const cues = [at(1.5), null, null, null, null, null, null, at(9)];
     useCuesStore.setState({ decks: { 0: { trackId: 1, cues }, 1: { trackId: 2, cues } } });
     const { unmount } = renderHook(() => {
       usePerformanceKeys();
     });
     key('keydown', 'KeyA');
-    expect(engine.cue).toHaveBeenCalledWith(0);
+    expect(engine.cue).toHaveBeenCalledWith(0, true);
     key('keydown', 'Digit8', { shiftKey: true });
-    expect(engine.hotCue).toHaveBeenCalledWith(1, 9);
+    expect(engine.hotCue).toHaveBeenCalledWith(1, at(9), true);
     // Shift can come up first; the key still belongs to the deck it was pressed for.
     key('keyup', 'Digit8');
     expect(engine.cueEnd).toHaveBeenLastCalledWith(1);

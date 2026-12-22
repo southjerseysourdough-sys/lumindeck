@@ -1,6 +1,10 @@
+import type { HotCue } from '@/lib/engine/types';
+
 /** A cue to mark on a waveform. */
 export interface CueMark {
   seconds: number;
+  /** End of a saved loop. */
+  end?: number;
   color: string;
   /** Written on the flag of a hot cue. The cue point has none and points up from below. */
   number?: string;
@@ -8,15 +12,21 @@ export interface CueMark {
 
 /** Collects what to mark: the hot cues in their colours, then the cue point. */
 export function cueMarks(
-  hotCues: readonly (number | null)[] | undefined,
+  hotCues: readonly (HotCue | null)[] | undefined,
   cueSeconds: number,
   colors: readonly string[],
   cueColor: string,
 ): CueMark[] {
   const marks: CueMark[] = [{ seconds: cueSeconds, color: cueColor }];
-  hotCues?.forEach((seconds, slot) => {
-    if (seconds === null) return;
-    marks.push({ seconds, color: colors[slot] ?? cueColor, number: String(slot + 1) });
+  hotCues?.forEach((cue, slot) => {
+    if (!cue) return;
+    const mark: CueMark = {
+      seconds: cue.seconds,
+      color: colors[slot] ?? cueColor,
+      number: String(slot + 1),
+    };
+    if (cue.end !== null) mark.end = cue.end;
+    marks.push(mark);
   });
   return marks;
 }
@@ -39,8 +49,15 @@ export function drawCues(
   const { width, height, leftSeconds, secondsPerPixel } = view;
   const line = Math.max(1, Math.round(1.5 * dpr));
   const size = Math.round((flags ? 13 : 5) * dpr);
-  for (const { seconds, color, number } of marks) {
+  for (const { seconds, end, color, number } of marks) {
     const x = Math.round((seconds - leftSeconds) / secondsPerPixel);
+    if (end !== undefined) {
+      // A bar along the top, so that it does not look like the loop that is on.
+      const from = Math.max(x, 0);
+      const to = Math.min(Math.round((end - leftSeconds) / secondsPerPixel), width);
+      ctx.fillStyle = color;
+      if (to > from) ctx.fillRect(from, 0, to - from, Math.round(3 * dpr));
+    }
     if (x < -size || x > width + size) continue;
     ctx.fillStyle = color;
     if (number === undefined) {

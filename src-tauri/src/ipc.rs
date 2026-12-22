@@ -5,7 +5,8 @@ use lumindeck_analysis::Facts;
 use lumindeck_engine::{
     DeckSnapshot, EngineStats, MixerSnapshot, OutputConfig, OutputInfo, TrackInfo,
 };
-use serde::Serialize;
+use lumindeck_library::HotCue;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,6 +110,31 @@ pub struct EngineEvent {
     pub mixer: MixerSnapshot,
     /// Included about four times a second.
     pub stats: Option<EngineStats>,
+}
+
+/// A hot cue in seconds; one with an end is a saved loop.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct HotCueDto {
+    pub seconds: f64,
+    pub end: Option<f64>,
+}
+
+impl HotCueDto {
+    pub fn checked(self) -> Result<HotCue, String> {
+        let Self { seconds, end } = self;
+        let ends = end.is_none_or(|end| end.is_finite() && end > seconds);
+        if seconds.is_finite() && seconds >= 0.0 && ends {
+            Ok(HotCue { seconds, end })
+        } else {
+            Err("Invalid hot cue".into())
+        }
+    }
+}
+
+impl From<HotCue> for HotCueDto {
+    fn from(HotCue { seconds, end }: HotCue) -> Self {
+        Self { seconds, end }
+    }
 }
 
 #[cfg(test)]
@@ -215,6 +241,7 @@ mod tests {
                 library_error: None,
             },
             "trackFacts": facts,
+            "hotCue": HotCueDto { seconds: 1.5, end: Some(3.5) },
             "loadedTrack": track.clone(),
             "outputDevices": [OutputDevice {
                 id: "{0.0.0.00000000}.{1}".into(),

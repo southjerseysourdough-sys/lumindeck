@@ -184,6 +184,8 @@ fn a_hand_may_move_it_off_the_beat_and_a_cue_brings_it_back() {
     rig.send(EngineCommand::HotCue {
         deck: 1,
         frame: 1_234_567.0,
+        end: None,
+        snap: false,
     });
     rig.run(0.2);
     rig.assert_in_time();
@@ -257,4 +259,94 @@ fn the_lead_passes_on_and_the_fader_takes_over() {
     rig.run(0.1);
     assert!(!rig.deck(0).sync && (rig.deck(0).pitch - 1.1).abs() < 1e-9);
     assert!(rig.deck(1).sync && !rig.deck(1).following);
+}
+
+#[test]
+fn a_snapped_hot_cue_keeps_the_beat_and_a_plain_one_is_exact() {
+    let mut rig = Rig::new([SLOW, FAST]);
+    let beat = SLOW.1 * RATE;
+    let cue = (SLOW.0 + 20.0 * SLOW.1) * RATE;
+    let phase = |position: f64| ((position / RATE - SLOW.0) / SLOW.1).rem_euclid(1.0);
+    rig.play(0);
+    for (wait, snap) in [(1.1, true), (0.8, true), (0.33, false)] {
+        rig.run(wait);
+        let before = rig.deck(0).position;
+        rig.send(EngineCommand::HotCue {
+            deck: 0,
+            frame: cue,
+            end: None,
+            snap,
+        });
+        let out = rig.run(0.1);
+        let ran = rig.deck(0).position - cue;
+        if snap {
+            let expected = phase(before + 0.1 * RATE);
+            assert!((phase(rig.deck(0).position) - expected).abs() < 1e-6);
+            assert!((ran - 0.1 * RATE).abs() <= beat / 2.0);
+            // No gap either.
+            assert!(out.chunks(480).all(|c| c.iter().any(|s| s.abs() > 0.05)));
+        } else {
+            assert!((ran - 0.1 * RATE).abs() < 0.01 * RATE, "{ran}");
+        }
+    }
+}
+
+#[test]
+fn a_saved_loop_starts_looping_and_a_stopped_deck_plays_it_while_held() {
+    let mut rig = Rig::new([SLOW, FAST]);
+    let start = (SLOW.0 + 8.0 * SLOW.1) * RATE;
+    let end = start + 2.0 * SLOW.1 * RATE;
+    let press = EngineCommand::HotCue {
+        deck: 0,
+        frame: start,
+        end: Some(end),
+        snap: true,
+    };
+    rig.send(press);
+    rig.run(1.5);
+    let deck = rig.deck(0);
+    assert!(deck.looping && deck.previewing && (start..end).contains(&deck.position));
+    assert!(
+        (deck.position - start - 0.5 * RATE).abs() < 1.0,
+        "exact from rest"
+    );
+    rig.send(EngineCommand::CueEnd { deck: 0 });
+    rig.run(0.1);
+    assert_eq!(rig.deck(0).position, start);
+    assert!(!rig.deck(0).playing);
+
+    rig.send(EngineCommand::ExitLoop { deck: 0 });
+    rig.send(EngineCommand::Seek {
+        deck: 0,
+        frame: 0.0,
+    });
+    rig.play(0);
+    rig.run(0.77);
+    rig.send(EngineCommand::HotCue {
+        deck: 0,
+        frame: start,
+        end: Some(end),
+        snap: true,
+    });
+    rig.run(3.0);
+    let deck = rig.deck(0);
+    assert!(deck.looping && !deck.previewing && (start..end).contains(&deck.position));
+    assert_eq!((deck.loop_start, deck.loop_end), (start, end));
+}
+
+#[test]
+fn the_cue_button_can_put_the_cue_on_the_beat() {
+    let mut rig = Rig::new([SLOW, FAST]);
+    let beat = (SLOW.0 + 5.0 * SLOW.1) * RATE;
+    for (snap, wanted) in [(true, beat), (false, beat + 700.0)] {
+        rig.send(EngineCommand::Seek {
+            deck: 0,
+            frame: beat + 700.0,
+        });
+        rig.send(EngineCommand::Cue { deck: 0, snap });
+        rig.run(0.02);
+        assert!((rig.deck(0).cue - wanted).abs() < 1e-6);
+        // The record goes there too, so the next press plays from it.
+        assert!((rig.deck(0).position - wanted).abs() < 1e-6);
+    }
 }

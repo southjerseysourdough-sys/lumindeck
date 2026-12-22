@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
+import { useSnapStore } from '@/stores/snap';
 import { EngineStatus } from './engine-status';
 
 interface TopBarProps {
@@ -15,6 +16,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings }: TopBarProps
   const engineUp = useEngineStore((s) => s.appInfo?.output.info != null);
   const deckCount = useEngineStore((s) => s.appInfo?.deckCount ?? 0);
   const focusDeck = usePerformanceStore((s) => s.focusDeck);
+  const { snap, toggle: toggleSnap } = useSnapStore();
   const faderMode = usePerformanceStore((s) => s.faderMode);
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4">
@@ -41,6 +43,19 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings }: TopBarProps
           >
             Fader&nbsp;<span className="font-semibold text-fg">rest {faderMode}</span>
           </span>
+          <button
+            type="button"
+            aria-pressed={snap}
+            aria-keyshortcuts="P"
+            onClick={toggleSnap}
+            className="flex h-7 items-center rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
+            title="Snap (P). On: new cues and loops land on the beat, and hot cues keep it. Off: everything is exact."
+          >
+            Snap&nbsp;
+            <span className={cn('font-semibold', snap ? 'text-fg' : 'text-fg-subtle')}>
+              {snap ? 'beat' : 'off'}
+            </span>
+          </button>
         </div>
       )}
       <EngineStatus onOpenSettings={onOpenSettings} />

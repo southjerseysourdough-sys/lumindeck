@@ -90,9 +90,24 @@ fn render_and_commands_never_allocate() {
         EngineCommand::HotCue {
             deck: 0,
             frame: 9_000.0,
+            end: None,
+            snap: false,
         },
-        EngineCommand::Cue { deck: 0 },
+        EngineCommand::Cue {
+            deck: 0,
+            snap: false,
+        },
         EngineCommand::CueEnd { deck: 0 },
+        EngineCommand::HotCue {
+            deck: 0,
+            frame: 9_000.0,
+            end: Some(20_000.0),
+            snap: true,
+        },
+        EngineCommand::Cue {
+            deck: 0,
+            snap: true,
+        },
         EngineCommand::Sync { deck: 0, on: true },
         EngineCommand::Sync { deck: 1, on: true },
         EngineCommand::SetLoop {

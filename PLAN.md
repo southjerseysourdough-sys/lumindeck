@@ -643,8 +643,16 @@ out with less than 1 % of speed, larger ones are fixed with a cross-faded jump.
 - Beats are matched, bars are not: a deck can start on beat 3 of the leader's bar.
 - With key lock on, the first 30 ms after an aligning jump play without it, as after any jump.
 
-Next: quantised hot cues and saved loops, then brake, spinback and reverse, CDJ mode and the scratch
-settings.
+**Snap and saved loops built (2026-12-22).** The page snaps what it places (hot cues, loops); the engine
+snaps what depends on the exact playhead (the cue button, and jumps that keep the beat, `Deck::in_time`).
+A saved loop is a hot cue with an end (`end_seconds`, schema step 3).
+
+- A snapped jump from a playing deck lands up to half a beat beside the cue, so the beat goes on. A
+  stopped deck always starts exactly on the cue.
+- Snap is one switch for both decks.
+- A saved loop stays on after its pad is let go on a stopped deck, so play starts looping.
+
+Next: brake, spinback and reverse, then CDJ mode and the scratch settings.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

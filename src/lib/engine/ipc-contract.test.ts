@@ -3,6 +3,7 @@ import contract from '../ipc-contract.json';
 import type {
   AppInfo,
   EngineEvent,
+  HotCue,
   LoadedTrack,
   MixerControl,
   MixerSnapshot,
@@ -37,6 +38,10 @@ function keysOf(value: object): string[] {
 }
 
 describe('IPC contract', () => {
+  it('agrees on hot cues', () => {
+    expect(contract.hotCue).toEqual({ seconds: 1.5, end: 3.5 } satisfies HotCue);
+  });
+
   it('agrees on tempo, beats and key', () => {
     expect(facts).toEqual({
       tempo: { bpm: 126.5, beats: [0.25, 0.75], firstBar: 1 },

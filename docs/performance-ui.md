@@ -83,7 +83,7 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 | Drag a fader, crossfader or pitch  | Adjust (Radix Slider).                                      |
 | Click overview waveform            | Seek (existing position bar behaviour).                     |
 | Wheel over the scrolling waveforms | Zoom both decks, 2 to 32 seconds across.                    |
-| Hold a cue pad                     | Same as its key. Right-click clears a hot cue.              |
+| Hold a cue pad                     | Same as its key. Right-click clears it.                     |
 | Click a deck's trim                | Set the channel trim so the track matches others.           |
 | Click a deck's key                 | Switch both decks between Camelot and note names.           |
 
@@ -112,7 +112,7 @@ other deck.** One map to learn, both decks in reach of the left hand.
 | `V`      | Spinback. `B`: brake.                                                                                                          |
 | `Q`      | Loop on/off, 4 beats unless changed. `W`, `E`: halve / double. `R`: back into the last loop, or out of it.                     |
 | `T`      | Roll: loops while held, then carries on where the track would be.                                                              |
-| `1`–`4`  | Hot cues 1–4 (Ctrl+key clears).                                                                                                |
+| `1`–`4`  | Hot cues 1–4 (Ctrl+key clears). An empty one saves the loop that is on, or the place.                                          |
 | `` ` ``  | Swap focus to the other deck.                                                                                                  |
 | `Esc`    | Release everything: grabbed record, held cuts, pointer lock.                                                                   |
 
@@ -127,7 +127,8 @@ but never click.
 | Key           | Action                                                                      |
 | ------------- | --------------------------------------------------------------------------- |
 | `5`–`8`       | Hot cues 5–8                                                                |
-| `I`, `O`      | Loop in / loop out, on the nearest beat                                     |
+| `I`, `O`      | Loop in / loop out                                                          |
+| `P`           | Snap on/off: cues, loops and hot cue jumps stay on the beat                 |
 | `←` / `→`     | Jump back / ahead by the loop length                                        |
 | `↑` / `↓`     | Channel fader up / down (Shift: other deck)                                 |
 | `[` / `]`     | Pitch bend down / up while held (4 percent)                                 |

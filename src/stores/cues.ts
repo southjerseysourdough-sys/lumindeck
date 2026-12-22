@@ -1,11 +1,16 @@
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { engine, errorMessage } from '@/lib/engine/client';
+import type { HotCue } from '@/lib/engine/types';
+import { snapToBeat } from '@/lib/performance/beats';
+import { deckBeats } from '@/stores/beats';
 import { deckSnapshot, heardSeconds } from '@/stores/engine';
+import { showLoopLength, useLoopsStore } from '@/stores/loops';
+import { snapping } from '@/stores/snap';
 import { useTracksStore } from '@/stores/tracks';
 
-/** Seconds of each hot cue; `null` where there is none. */
-export type HotCues = readonly (number | null)[];
+/** The eight hot cues; `null` where there is none. */
+export type HotCues = readonly (HotCue | null)[];
 
 interface DeckCues {
   trackId: number;
@@ -39,22 +44,35 @@ function hold(code: string, deck: number): void {
 export function pressCue(deck: number, code: string): void {
   if (!deckSnapshot(deck)?.trackId) return;
   hold(code, deck);
-  engine.cue(deck).catch(report);
+  engine.cue(deck, snapping()).catch(report);
 }
 
-/** A hot cue goes down: jumps to it, or puts it where the track is now if it was empty. */
+/**
+ * A hot cue goes down: jumps to it, or fills it if it was empty, with the loop that is on or with the
+ * place where the track is now.
+ */
 export function pressHotCue(deck: number, slot: number, code: string): void {
   const snapshot = deckSnapshot(deck);
   const set = deckCues(deck);
   // While a track loads, the engine and the page may be on different tracks.
   if (!set || snapshot?.trackId !== set.trackId) return;
-  const seconds = set.cues[slot] ?? null;
-  if (seconds !== null) {
+  const cue = set.cues[slot];
+  if (cue) {
     hold(code, deck);
-    engine.hotCue(deck, seconds).catch(report);
+    if (cue.end !== null) showLoopLength(deck, cue.seconds, cue.end);
+    engine.hotCue(deck, cue, snapping()).catch(report);
     return;
   }
-  putHotCue(deck, set.trackId, slot, heardSeconds(snapshot));
+  const { looping, loopStart, loopEnd, sampleRate } = snapshot;
+  const rolling = useLoopsStore.getState().rolls.some((r) => r.deck === deck);
+  if (looping && !rolling) {
+    const saved = { seconds: loopStart / sampleRate, end: loopEnd / sampleRate };
+    putHotCue(deck, set.trackId, slot, saved);
+    return;
+  }
+  const now = heardSeconds(snapshot);
+  const seconds = snapping() ? snapToBeat(deckBeats(deck), now) : now;
+  putHotCue(deck, set.trackId, slot, { seconds, end: null });
 }
 
 /** A key or pad comes up. The deck goes back once nothing holds a cue on it any more. */
@@ -73,14 +91,14 @@ export function releaseCues(): void {
 
 export function clearHotCue(deck: number, slot: number): void {
   const set = deckCues(deck);
-  const seconds = set?.cues[slot] ?? null;
-  if (!set || seconds === null) return;
+  const cue = set?.cues[slot];
+  if (!set || !cue) return;
   putHotCue(deck, set.trackId, slot, null);
-  toast(`Hot cue ${String(slot + 1)} cleared`, {
+  toast(`${cue.end === null ? 'Hot cue' : 'Loop'} ${String(slot + 1)} cleared`, {
     action: {
       label: 'Undo',
       onClick: () => {
-        putHotCue(deck, set.trackId, slot, seconds);
+        putHotCue(deck, set.trackId, slot, cue);
       },
     },
   });
@@ -89,17 +107,17 @@ export function clearHotCue(deck: number, slot: number): void {
 /** Changes are saved one after the other, so the last one always wins. */
 let saving: Promise<unknown> = Promise.resolve();
 
-function putHotCue(deck: number, trackId: number, slot: number, seconds: number | null): void {
+function putHotCue(deck: number, trackId: number, slot: number, cue: HotCue | null): void {
   if (deckCues(deck)?.trackId !== trackId) {
     toast.error('That track is no longer on the deck');
     return;
   }
   useCuesStore.setState((s) => {
-    const cues = s.decks[deck]?.cues.map((old, n) => (n === slot ? seconds : old)) ?? [];
+    const cues = s.decks[deck]?.cues.map((old, n) => (n === slot ? cue : old)) ?? [];
     return { decks: { ...s.decks, [deck]: { trackId, cues } } };
   });
   saving = saving
-    .then(() => engine.saveHotCue(deck, trackId, slot, seconds))
+    .then(() => engine.saveHotCue(deck, trackId, slot, cue))
     .catch((error: unknown) => {
       toast.error('The hot cue could not be saved', { description: errorMessage(error) });
     });

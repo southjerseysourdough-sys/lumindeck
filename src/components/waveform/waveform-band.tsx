@@ -50,7 +50,11 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     const cueSeconds = (snap?.cue ?? 0) / Math.max(snap?.sampleRate ?? 0, 1);
     const loops = loopMarks(snap, loopStart(deck));
     const loopKey = loops.map((l) => [l.start, l.end, l.on].join());
-    const marked = [cueSeconds, hotCues?.join(), ...loopKey];
+    const marked = [
+      cueSeconds,
+      hotCues?.map((c) => c && [c.seconds, c.end].join()).join(';'),
+      ...loopKey,
+    ];
     const place = [width, height, centreSeconds, secondsPerPixel, ...marked];
     const key = [shown?.trackId, shown?.bins.count, tempo != null, ...place].join(' ');
     if (key === drawn.current) return;

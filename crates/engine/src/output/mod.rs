@@ -199,7 +199,7 @@ impl Engine {
             | EngineCommand::Play { deck }
             | EngineCommand::Pause { deck }
             | EngineCommand::Seek { deck, .. }
-            | EngineCommand::Cue { deck }
+            | EngineCommand::Cue { deck, .. }
             | EngineCommand::HotCue { deck, .. }
             | EngineCommand::CueEnd { deck }
             | EngineCommand::SetCue { deck, .. }

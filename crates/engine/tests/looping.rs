@@ -174,6 +174,8 @@ fn nothing_clicks_whatever_is_pressed_when() {
                 EngineCommand::HotCue {
                     deck,
                     frame: here + 20_000.0,
+                    end: None,
+                    snap: false,
                 },
             ];
             for step in steps {
@@ -219,6 +221,8 @@ fn a_roll_carries_on_where_the_track_would_have_been() {
     rig.send(EngineCommand::HotCue {
         deck: 0,
         frame: rig.deck().position,
+        end: None,
+        snap: false,
     });
     rig.run(20);
     assert!(!rig.deck().looping);

@@ -25,6 +25,7 @@ import {
 } from '@/stores/loops';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
+import { useSnapStore } from '@/stores/snap';
 import { toggleSync } from '@/stores/sync';
 import { faderLevel, filterPosition, setFader, setFilter, toggleKill } from '@/stores/tone';
 
@@ -149,6 +150,9 @@ export function usePerformanceKeys(): void {
           break;
         case 'cut':
           state.pressCut(code);
+          break;
+        case 'snap':
+          useSnapStore.getState().toggle();
           break;
         case 'toggleFaderMode':
           state.toggleFaderMode();

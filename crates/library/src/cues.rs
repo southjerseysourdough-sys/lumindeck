@@ -10,21 +10,32 @@ use crate::{Library, LibraryError};
 /// Hot cues per track.
 pub const HOT_CUES: usize = 8;
 
+/// A place in a track, or a loop if it has an end. In seconds from the start of the file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HotCue {
+    pub seconds: f64,
+    pub end: Option<f64>,
+}
+
 impl Library {
-    /// Where the hot cues of a file are, in seconds from its start.
-    pub fn hot_cues(&self, path: &Path) -> Result<[Option<f64>; HOT_CUES], LibraryError> {
+    /// The hot cues of a file.
+    pub fn hot_cues(&self, path: &Path) -> Result<[Option<HotCue>; HOT_CUES], LibraryError> {
         let mut cues = [None; HOT_CUES];
         let path = key(path)?;
         let connection = self.connection()?;
-        let mut query =
-            connection.prepare_cached("SELECT slot, seconds FROM hot_cues WHERE path = ?1")?;
+        let mut query = connection
+            .prepare_cached("SELECT slot, seconds, end_seconds FROM hot_cues WHERE path = ?1")?;
         let rows = query.query_map([path], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, f64>(1)?))
+            let cue = HotCue {
+                seconds: row.get(1)?,
+                end: row.get(2)?,
+            };
+            Ok((row.get::<_, i64>(0)?, cue))
         })?;
         for row in rows {
-            let (slot, seconds) = row?;
+            let (slot, saved) = row?;
             if let Some(cue) = usize::try_from(slot).ok().and_then(|s| cues.get_mut(s)) {
-                *cue = Some(seconds);
+                *cue = Some(saved);
             }
         }
         Ok(cues)
@@ -35,17 +46,18 @@ impl Library {
         &self,
         path: &Path,
         slot: usize,
-        seconds: Option<f64>,
+        cue: Option<HotCue>,
     ) -> Result<(), LibraryError> {
         let path = key(path)?;
         let slot = slot as i64;
         let connection = self.connection()?;
-        match seconds {
-            Some(seconds) => connection
+        match cue {
+            Some(cue) => connection
                 .prepare_cached(
-                    "INSERT OR REPLACE INTO hot_cues (path, slot, seconds) VALUES (?1, ?2, ?3)",
+                    "INSERT OR REPLACE INTO hot_cues (path, slot, seconds, end_seconds)
+                     VALUES (?1, ?2, ?3, ?4)",
                 )?
-                .execute(params![path, slot, seconds])?,
+                .execute(params![path, slot, cue.seconds, cue.end])?,
             None => connection
                 .prepare_cached("DELETE FROM hot_cues WHERE path = ?1 AND slot = ?2")?
                 .execute(params![path, slot])?,

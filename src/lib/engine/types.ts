@@ -94,6 +94,12 @@ export interface TrackFacts {
   loudness: number | null;
 }
 
+/** A hot cue in seconds; one with an end is a saved loop. */
+export interface HotCue {
+  seconds: number;
+  end: number | null;
+}
+
 export interface DeckSnapshot {
   trackId: number;
   playing: boolean;

@@ -12,6 +12,7 @@ import {
 } from '@/lib/performance/beats';
 import { deckBeats, neededBeats } from '@/stores/beats';
 import { deckSnapshot, heardSeconds } from '@/stores/engine';
+import { snapping } from '@/stores/snap';
 
 interface LoopsState {
   /** Length in beats of the next loop, or of the one that is on. 4 where missing. */
@@ -54,7 +55,7 @@ function setStart(deck: number, start: LoopsState['starts'][number]): void {
 function startLoop(deck: number, roll: boolean): boolean {
   const snapshot = loaded(deck);
   const beats = snapshot && neededBeats(deck);
-  const span = beats && loopFrom(beats, heardSeconds(snapshot), loopBeats(deck));
+  const span = beats && loopFrom(beats, heardSeconds(snapshot), loopBeats(deck), snapping());
   if (!span) return false;
   engine.setLoop(deck, span.start, span.end, roll).catch(report);
   return true;
@@ -90,27 +91,41 @@ export function resizeLoop(deck: number, direction: -1 | 1): void {
   engine.setLoop(deck, start, next, rolling).catch(report);
 }
 
-/** Puts the start of a loop on the nearest beat. */
+function spot(deck: number, snapshot: DeckSnapshot): number {
+  const now = heardSeconds(snapshot);
+  return snapping() ? snapToBeat(deckBeats(deck), now) : now;
+}
+
+/** Shows the length of a loop that was not made with it. */
+export function showLoopLength(deck: number, start: number, end: number): void {
+  const beats = deckBeats(deck);
+  if (!beats) return;
+  // A thousandth of a beat is beyond what a grid can tell.
+  const length = beatAt(beats, end) - beatAt(beats, start);
+  setBeats(deck, Math.round(length * 1000) / 1000);
+}
+
+/** Puts the start of a loop here, on the nearest beat with snap on. */
 export function loopIn(deck: number): void {
   const snapshot = loaded(deck);
   if (!snapshot) return;
-  const seconds = snapToBeat(deckBeats(deck), heardSeconds(snapshot));
+  const seconds = spot(deck, snapshot);
   setStart(deck, { trackId: snapshot.trackId, seconds });
 }
 
-/** Closes the loop that "In" began, on the nearest beat and at least one beat long. */
+/** Closes the loop that "In" began. With snap it is a whole number of beats long. */
 export function loopOut(deck: number): void {
   const snapshot = loaded(deck);
   const start = loopStart(deck);
   if (!snapshot || start === undefined) return;
   const beats = deckBeats(deck);
-  let end = snapToBeat(beats, heardSeconds(snapshot));
-  if (beats) {
+  let end = spot(deck, snapshot);
+  if (beats && snapping()) {
     const length = Math.max(1, Math.round(beatAt(beats, end) - beatAt(beats, start)));
     end = secondsAt(beats, beatAt(beats, start) + length);
-    setBeats(deck, length);
   }
   if (end <= start) return;
+  showLoopLength(deck, start, end);
   setStart(deck, undefined);
   engine.setLoop(deck, start, end, false).catch(report);
 }

@@ -54,12 +54,18 @@ pub enum EngineCommand {
     /// until [`CueEnd`](Self::CueEnd). Stopped anywhere else, or held by a hand: put the cue here.
     Cue {
         deck: usize,
+        /// Puts a new cue on the nearest beat.
+        snap: bool,
     },
     /// A hot cue goes down: jump there. A stopped deck plays from it until
     /// [`CueEnd`](Self::CueEnd).
     HotCue {
         deck: usize,
         frame: f64,
+        /// End of the loop to go on in, if the cue is one.
+        end: Option<f64>,
+        /// A playing deck keeps its beat: it lands up to half a beat beside the cue.
+        snap: bool,
     },
     /// The cue or hot cue is let go: a deck that only played because of it goes back to it.
     CueEnd {
@@ -328,35 +334,90 @@ impl Deck {
         }
     }
 
-    fn cue(&mut self) {
+    /// The nearest beat, or the same place without a beat grid.
+    fn snapped(&self, frame: f64) -> f64 {
+        let Some(track) = self.track.as_deref() else {
+            return frame;
+        };
+        let Some(grid) = track.beats() else {
+            return frame;
+        };
+        let beat = grid.frame(grid.beat(frame).at.round());
+        if (0.0..track.frames_estimate() as f64).contains(&beat) {
+            beat
+        } else {
+            frame
+        }
+    }
+
+    /// Where to land near `frame` so that the beat goes on as if nothing had happened.
+    fn in_time(&self, frame: f64) -> f64 {
+        let Some(grid) = self.track.as_deref().and_then(TrackBuffer::beats) else {
+            return frame;
+        };
+        let target = grid.beat(frame);
+        let beats = grid.beat(self.position).at - target.at;
+        let to = frame + (beats - beats.round()) * target.length;
+        if to < 0.0 { to + target.length } else { to }
+    }
+
+    fn cue(&mut self, snap: bool, lock: &mut KeyLock) {
         if self.track.is_none() {
             return;
         }
         let here = self.pending_seek.unwrap_or(self.position);
+        let spot = if snap { self.snapped(here) } else { here };
         if self.hand.is_some() {
-            self.cue = here;
+            self.cue = spot;
         } else if self.intent {
             self.seek(self.cue);
             self.pause();
         } else if (here - self.cue).abs() < 1.0 {
-            self.hot_cue(self.cue);
+            self.hot_cue(self.cue, None, false, lock);
         } else {
             // A record that is still sliding stops where the cue was put.
-            self.seek(here);
+            self.seek(spot);
             self.pause();
-            self.cue = here;
+            self.cue = spot;
         }
     }
 
-    fn hot_cue(&mut self, frame: f64) {
-        if self.track.is_none() || !frame.is_finite() {
+    fn hot_cue(&mut self, frame: f64, end: Option<f64>, snap: bool, lock: &mut KeyLock) {
+        let Some(track) = self.track.as_deref() else {
+            return;
+        };
+        if !frame.is_finite() {
             return;
         }
         let frame = frame.max(0.0);
-        self.seek(frame);
-        self.rise = 1.0 / CUE_RISE_FRAMES;
+        let total = track.frames_estimate() as f64;
+        let looped = end.and_then(|end| Loop::new(frame, end.min(total)));
+        let plays = self.intent && self.preview.is_none();
+        let sounds = self.running && self.gain > 0.0 && self.hand.is_none();
+        if sounds && (looped.is_some() || (snap && plays)) {
+            // Cross-fades there, so the beat has no gap.
+            if self.pending_seek.take().is_some() {
+                self.target = 1.0;
+            }
+            let to = if snap && plays {
+                self.in_time(frame)
+            } else {
+                frame
+            };
+            let rolling = self.roll.take().is_some();
+            let kept = self.looped().filter(|l| !rolling && l.contains(to));
+            let looped = looped.or(kept);
+            self.reroute(looped, looped.map_or(to, |l| l.place(to)), lock);
+        } else {
+            self.seek(frame);
+            self.rise = 1.0 / CUE_RISE_FRAMES;
+            if looped.is_some() {
+                self.last_loop = looped;
+                self.looping = true;
+            }
+        }
         // Under a hand, or on a playing deck, a jump is all there is to do.
-        if self.hand.is_none() && (!self.intent || self.preview.is_some()) {
+        if self.hand.is_none() && !plays {
             self.preview = Some(frame);
             self.start();
         }
@@ -1053,14 +1114,23 @@ impl Renderer {
                         d.seek(frame);
                     }
                 }
-                EngineCommand::Cue { deck } => {
-                    if let Some(d) = self.decks.get_mut(deck) {
-                        d.cue();
+                EngineCommand::Cue { deck, snap } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.cue(snap, lock);
                     }
                 }
-                EngineCommand::HotCue { deck, frame } => {
-                    if let Some(d) = self.decks.get_mut(deck) {
-                        d.hot_cue(frame);
+                EngineCommand::HotCue {
+                    deck,
+                    frame,
+                    end,
+                    snap,
+                } => {
+                    if let (Some(d), Some(lock)) =
+                        (self.decks.get_mut(deck), self.locks.get_mut(deck))
+                    {
+                        d.hot_cue(frame, end, snap, lock);
                     }
                 }
                 EngineCommand::CueEnd { deck } => {
@@ -1775,11 +1845,25 @@ mod tests {
 
         // Stopped away from the cue: the cue moves here and nothing plays.
         after(r, link, seek(20_000.0));
-        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        let s = after(
+            r,
+            link,
+            EngineCommand::Cue {
+                deck: 0,
+                snap: false,
+            },
+        );
         assert_eq!((s.cue, s.position, s.playing), (20_000.0, 20_000.0, false));
 
         // Stopped on it: plays while held, then goes back.
-        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        let s = after(
+            r,
+            link,
+            EngineCommand::Cue {
+                deck: 0,
+                snap: false,
+            },
+        );
         assert!(s.playing && s.previewing);
         assert_eq!(s.position, 21_024.0);
         let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
@@ -1787,14 +1871,28 @@ mod tests {
         assert!(!s.previewing && s.rate == 0.0);
 
         // Play while it is held keeps the deck going.
-        after(r, link, EngineCommand::Cue { deck: 0 });
+        after(
+            r,
+            link,
+            EngineCommand::Cue {
+                deck: 0,
+                snap: false,
+            },
+        );
         let s = after(r, link, EngineCommand::Play { deck: 0 });
         assert!(s.playing && !s.previewing);
         let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
         assert!(s.playing && s.position > 22_000.0);
 
         // Playing: stops and goes back, and letting go changes nothing.
-        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        let s = after(
+            r,
+            link,
+            EngineCommand::Cue {
+                deck: 0,
+                snap: false,
+            },
+        );
         assert_eq!((s.position, s.playing), (20_000.0, false));
         let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
         assert_eq!((s.position, s.playing), (20_000.0, false));
@@ -1802,7 +1900,14 @@ mod tests {
         // Under a hand it marks the spot.
         after(r, link, seek(30_000.0));
         after(r, link, EngineCommand::ScratchGrab { deck: 0 });
-        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        let s = after(
+            r,
+            link,
+            EngineCommand::Cue {
+                deck: 0,
+                snap: false,
+            },
+        );
         assert!((s.cue - 30_000.0).abs() < 1.0 && !s.previewing);
     }
 
@@ -1810,7 +1915,12 @@ mod tests {
     fn hot_cues_jump_while_playing_and_preview_while_stopped() {
         let (mut r, mut link) = loaded(96_000);
         let (r, link) = (&mut r, &mut link);
-        let hot = |frame| EngineCommand::HotCue { deck: 0, frame };
+        let hot = |frame| EngineCommand::HotCue {
+            deck: 0,
+            frame,
+            end: None,
+            snap: false,
+        };
 
         let s = after(r, link, hot(40_000.0));
         assert!(s.previewing && s.position == 41_024.0);
@@ -1849,6 +1959,8 @@ mod tests {
             EngineCommand::HotCue {
                 deck: 0,
                 frame: 40_000.0,
+                end: None,
+                snap: false,
             },
         );
         let out = render(&mut r, 2048);

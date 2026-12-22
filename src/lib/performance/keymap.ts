@@ -15,6 +15,7 @@ export type PerformanceAction =
   | { type: 'jump'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'cut' }
   | { type: 'toggleFaderMode' }
+  | { type: 'snap' }
   | { type: 'glide'; direction: -1 | 1 }
   | { type: 'centre' }
   | { type: 'kill'; band: EqBand; otherDeck: boolean }
@@ -80,6 +81,8 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
     case 'KeyD':
     case 'KeyF':
       return { type: 'cut' };
+    case 'KeyP':
+      return { type: 'snap' };
     case 'KeyG':
       return { type: 'toggleFaderMode' };
     case 'KeyZ':

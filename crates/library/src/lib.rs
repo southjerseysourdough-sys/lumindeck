@@ -12,7 +12,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 
 pub use analysis::Saved;
-pub use cues::HOT_CUES;
+pub use cues::{HOT_CUES, HotCue};
 pub use stamp::Stamp;
 
 #[derive(Debug, thiserror::Error)]
