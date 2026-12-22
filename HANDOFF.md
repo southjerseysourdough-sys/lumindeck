@@ -4,27 +4,20 @@ Rolling status note between agents (Claude Code and Codex). Replace the "Current
 the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), decisions in
 [PLAN.md](PLAN.md).
 
-## Current state (2026-12-20, written by Claude Code)
+## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 1 is merged into `main` and tagged `v0.1.0`. Phase 2 continues on
-`phase-2-mixer`: the mixer slice (Codex) plus the performance slice from
-[docs/performance-ui.md](docs/performance-ui.md). Windows is the sole target.
+**Phase:** Phase 2 continues on `phase-2-mixer`. The first real-gear slice is built and waits for
+the owner's review. Windows is the sole target.
 
 **Built this session (all checks green, not yet pushed)**
 
-- Turntable layout with engine-driven platters and the keyboard focus deck.
-- Live keys: Space, Shift+Space, `, D/F cut, G fader mode, Z/X glide, C centre, Esc. Logic is in
-`src/lib/performance/`, state in `src/stores/performance.ts`, the window listener in
-`src/hooks/use-performance-keys.ts`.
-- The crossfader now goes through the performance store (`startCrossfaderSync`), which sends
-  every change in order. Do not coalesce it again: a quick cut tap must reach the engine.
-- Engine turntable physics in `crates/engine/src/platter.rs`, wired into `renderer.rs`. New
-  commands SetPitch, ScratchGrab, ScratchMove, ScratchRelease are covered by the
-  allocation-free test. The release deadline benchmark still misses zero blocks.
-- Grab-and-pull scratching on the platter (`src/hooks/use-scratch-gesture.ts`), sent through
-  `ScratchLink`, which merges movement while a send is in flight.
-- Native smoke test: layout, focus ring, top-bar chips and the fader mode toggle work in the
-  dev build. Scratching a loaded track by hand has not been tried yet.
+- Photo-real turntable on deck A and mixer strip on channel A. Deck B and channel B keep the old
+  look for comparison. Details are in PLAN.md under phase 2, "Real-gear slice built".
+- Pitch fader, range key and 33/45 switch, driving the engine. Shared send logic is in
+  `src/hooks/use-engine-control.ts`.
+- Checked in the real app with a fixture: play, pitch by key and drag, 45 rpm, hold, pull back,
+  release, frame rate.
+- Owner's design resource list reviewed; results are in PLAN.md section 3.2.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -36,8 +29,12 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 - `cargo run --release -p lumindeck-engine --example soak -- 30` (plays silence). Run the
   full soak for a required phase gate or a change that could affect device dropouts.
 
-**Gotchas found this session**
+**Gotchas**
 
+- To drive the real app from a script, start it with
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333` and connect over the
+  DevTools protocol. Frame rates measured in an embedded browser pane are throttled and mean
+  nothing.
 - Zustand selectors must not return a new object per call (`?? {...}` fallback caused an infinite
   render loop). Use a module-level constant or `useShallow`. A render test now covers it.
 - `assert_no_alloc` compiles out of release builds; allocation tests are debug only.
@@ -60,16 +57,13 @@ provides an inert stub for every Vitest run.
 
 ## Next steps
 
-1. **Next session starts here:** the real-gear visual redesign in
-   [DESIGN.md](DESIGN.md#visual-direction-real-gear-decided-2026-12-20). Build one photo-real
-   top-down turntable and one mixer channel strip in the app, review with the owner, then roll
-   it out.
+1. **Next session starts here:** the owner's review of the turntable and strip. Once approved, add
+   deck 1 to both `GEAR_DECKS` lists, restyle the master section and crossfader, and remove the
+   old `Platter`, `mixer-*` strip styles and flat knob.
 2. Owner: load two fixtures, scratch by hand and report how it feels (sensitivity, smoothness,
    release, backspin). Tune `HAND_HZ`, `MOTOR_TAU_S` and `DEFAULT_DEGREES_PER_100_COUNTS`.
-3. Check CI on `phase-2-mixer`: the run for `5899268` was still in progress after 18 minutes,
-   which is unusually long.
-4. WASAPI exclusive mode, then measure mouse-to-audio latency to close the scratch spike.
-5. Phase 2 remaining: pitch fader UI and bend/step keys, EQ with kills, filter, master
+3. WASAPI exclusive mode, then measure mouse-to-audio latency to close the scratch spike.
+4. Phase 2 remaining: pitch bend and step keys, EQ with kills, filter, master
    limiter, cue bus, remaining keys (cue, loops, hot cues). Run the phase 2 device gate before
    asking to merge or tag.
 
@@ -89,3 +83,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-20 | Claude Code | Planned the performance UI with the owner: docs/performance-ui.md.                         |
 | 2026-12-20 | Claude Code | Committed and pushed the Codex mixer slice; planned the performance UI.                    |
 | 2026-12-20 | Claude Code | Built turntable layout, live keys, turntable physics and grab-and-pull scratching.         |
+| 2026-12-22 | Claude Code | Built the photo-real turntable (deck A) and strip (channel A), pitch fader and 33/45.      |

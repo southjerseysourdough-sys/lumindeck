@@ -3,7 +3,7 @@
 Living document. Updated at the end of every phase and whenever a decision changes. The spec is
 [BRIEF.md](BRIEF.md); standing rules are in [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-Last updated: 2026-12-20 (phase 1 tagged, phase 2 mixer started).
+Last updated: 2026-12-22 (phase 2: real-gear turntable and channel strip ready for review).
 
 Windows is the sole target for development, testing, and releases, per the owner's 2026-12-20
 decision. This supersedes the macOS target in the original brief.
@@ -291,12 +291,26 @@ dependency. The rotary knob adapts the pointer drag from [MixCN's knob source at
 Apache-2.0, last pushed July 2026. The license generator records the adaptation. CSS draws the
 knob and level meters using Lumindeck's tokens. No package dependencies were added.
 
+**Owner's design resource list (reviewed 2026-12-22 for the real-gear slice).** None of the listed
+libraries has a turntable, tonearm or DJ fader. Findings:
+
+| Source                                             | License                 | Decision                                                                                         |
+| -------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
+| audiocn Knob cap (existing candidate above)        | MIT                     | **Used.** Brushed-metal face recipe adapted into `gear.css`; our knob keeps its own interaction. |
+| audiocn Level Meter                                | MIT                     | Not used: about a dozen shared modules for what is a 15 segment ladder here.                     |
+| Radix Slider and Toggle Group                      | MIT                     | **Used** for the pitch fader, channel fader, speed switch and assign switch. Already installed.  |
+| Cult UI metal button                               | MIT                     | Not used: it runs a shader, and the mixing screen has no WebGL.                                  |
+| Kokonut UI detent dial                             | MIT                     | Not used: needs the Motion package and has notches; mixer knobs are continuous.                  |
+| Uiverse, Magic UI, Motion Primitives, Vengeance UI | MIT                     | Nothing for this screen. Good candidates for splash, onboarding and settings in phase 8.         |
+| React Bits (Comet Dial, Metallic Paint)            | MIT + Commons Clause    | Not used: still needs the owner's approval (section 6).                                          |
+| Animate UI                                         | GitHub reports no known | Not used: read its license before phase 8.                                                       |
+
 ### 3.3 Unusual terms and rejected code
 
 | Item                                                                         | Terms                                                                                                                      | Our use allowed?                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **React Bits**                                                               | MIT + Commons Clause (forbids selling the components themselves, or a product whose value derives substantially from them) | **Probably yes** for splash/idle effects inside a DJ app, since we are not selling the components. But Commons Clause is not on the allowed list, so it needs your OK. Until then, use none. Decide before phase 8.                                                                                                                               |
-| **VengeanceUI**                                                              | License not yet verified                                                                                                   | Check the repo license before installing anything in phase 8. Not used until verified.                                                                                                                                                                                                                                                            |
+| **VengeanceUI**                                                              | MIT, verified on GitHub 2026-12-22                                                                                         | **Yes.** Candidate for phase 8. Nothing used so far.                                                                                                                                                                                                                                                                                              |
 | **Steinberg ASIO SDK**                                                       | Dual: Steinberg proprietary license agreement (free, accept online) or GPLv3 (since 2025)                                  | **Yes, under the proprietary license only.** We never take it under GPLv3. The SDK is not committed or redistributed in source; the developer downloads it, accepts Steinberg's terms, and sets `CPAL_ASIO_DIR`. Shipping an ASIO build requires the Steinberg agreement and their logo/trademark guidelines. Default builds do not include ASIO. |
 | **notify** (crate)                                                           | CC0-1.0 (public domain dedication)                                                                                         | More permissive than MIT, but not on the list. Needs your OK. Fallback: polling rescan with walkdir.                                                                                                                                                                                                                                              |
 | Transitive licenses                                                          | `Unicode-3.0` (ICU and unicode-ident), `BSL-1.0`, `CDLA-Permissive-2.0`, `0BSD`                                            | Unicode-3.0 is approved for the phase 1 dependency tree. Each other license requires owner approval before use.                                                                                                                                                                                                                                   |
@@ -398,7 +412,23 @@ signed-speed playback, hand follower, motor catch-up, coasting, speed gain and p
 platter accepts grab-and-pull scratching through `scratch_grab`, `scratch_move` and
 `scratch_release`. Still open for the spike: a measured mouse-to-audio latency on WASAPI
 exclusive (shared mode queues about 31 ms) and a listening pass on the follower bandwidth and
-mouse sensitivity. No pitch fader UI or bend keys yet (the engine command exists).
+mouse sensitivity.
+
+**Real-gear slice built (2026-12-22), waiting for the owner's review.** Deck A is a photo-real
+turntable and channel A a photo-real mixer strip; deck B and channel B keep the earlier look
+until the owner approves. `GEAR_DECKS` in `deck-panel.tsx` and `mixer-panel.tsx` turns the look on
+per deck.
+
+- Drawing: `src/lib/gear/paint.ts` paints each part once into a bitmap; the frame loop only
+  places and turns bitmaps, and skips frames where nothing moved. Canvas 2D, no WebGL.
+- Every moving part reads the engine: record from audio position, rim from motor speed (it keeps
+  turning under a held record), tonearm from progress through the track.
+- New working controls: start/stop, 33/45, and a pitch fader with ±8, ±16 and ±50 percent ranges.
+  Down is faster, as on hardware. The deck snapshot now carries `pitch`, and the engine accepts
+  ratios up to 2.1 so 45 rpm at +50 percent fits.
+- EQ, filter and cue are left off the strip until the engine has them.
+- Measured in the app on the dev machine: 100 fps with the turntable playing, 100 fps with it
+  hidden, no overruns.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

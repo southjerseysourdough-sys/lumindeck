@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Photo-real turntable on deck A and mixer strip on channel A, for the owner's review before the
+  look is applied everywhere.
+- Pitch fader with ±8, ±16 and ±50 percent ranges, and a 33/45 speed switch.
+- Tonearm that tracks progress through the track, and a platter rim that turns with the motor.
 - Two independently playable decks and a working mixer on Windows. Both deck panels accept
   files, and the mixer includes trim and master knobs, channel faders, deck routing, live
   peak meters and a Blend/Cut crossfader.
@@ -25,6 +29,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Grab-and-pull scratching: hold the left button on a loaded platter and move the mouse up or
   down. Pointer lock with raw mouse counts where available. Scratch commands are ordered and
   merged while in flight, so a 1000 Hz mouse cannot flood IPC.
+
+### Fixed
+
+- Platters were squashed into ovals in windows 760 px high or less.
+- The master and channel B meters spilled out of their mixer strips.
+- Track titles were crushed in narrow windows.
 
 ## [0.1.0] - 2026-12-20
 
