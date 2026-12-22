@@ -1,7 +1,5 @@
-import { useRef } from 'react';
 import { Slider, ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
-import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { useEngineControl } from '@/hooks/use-engine-control';
 import { engine } from '@/lib/engine/client';
 import type {
@@ -14,58 +12,15 @@ import type {
 import { useEngineStore } from '@/stores/engine';
 import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
 import { GearStrip } from './gear-strip';
+import { LedMeter } from './led-meter';
 
-const choices = {
-  a: 'A',
-  thru: 'Thru',
-  b: 'B',
-} as const;
-
-const toggleClass =
-  'min-h-9 rounded px-2.5 text-xs font-semibold text-fg-muted hover:text-fg data-[state=on]:bg-surface-3 data-[state=on]:text-fg data-[state=on]:shadow-[inset_0_0_0_1px_var(--line-strong)]';
-
-/** Mixer decks drawn with the hardware look. Deck B joins once the owner has approved it. */
-const GEAR_DECKS = [0];
+const CROSS_MARKS = Array.from({ length: 11 }, (_, i) => i);
 
 function useMixerControl<T>(initial: T, command: (value: T) => MixerControl) {
   return useEngineControl(
     initial,
     (value: T) => engine.setMixer(command(value)),
     'Could not update the mixer',
-  );
-}
-
-function PeakMeter({ deck, label }: { deck?: number; label: string }) {
-  const meter = useRef<HTMLDivElement>(null);
-  const fill = useRef<HTMLSpanElement>(null);
-  const lastDb = useRef(-60);
-
-  useAnimationFrame(() => {
-    const mixer = useEngineStore.getState().mixer;
-    const peak = (deck === undefined ? mixer?.masterPeak : mixer?.channels[deck]?.peak) ?? 0;
-    const db = Math.max(-60, Math.min(0, 20 * Math.log10(peak)));
-    if (fill.current) fill.current.style.clipPath = `inset(${((-db / 60) * 100).toFixed(2)}% 0 0)`;
-    const wholeDb = Math.round(db);
-    if (meter.current && wholeDb !== lastDb.current) {
-      lastDb.current = wholeDb;
-      meter.current.setAttribute('aria-valuenow', String(wholeDb));
-      meter.current.setAttribute('aria-valuetext', `${String(wholeDb)} dBFS`);
-    }
-  });
-
-  return (
-    <div
-      ref={meter}
-      role="meter"
-      aria-label={label}
-      aria-valuemin={-60}
-      aria-valuemax={0}
-      aria-valuenow={-60}
-      aria-valuetext="−60 dBFS"
-      className="mixer-meter"
-    >
-      <span ref={fill} className="mixer-meter-fill" />
-    </div>
   );
 }
 
@@ -83,71 +38,16 @@ function MixerChannelStrip({ deck, initial }: { deck: number; initial: MixerChan
     side: value,
   }));
 
-  if (GEAR_DECKS.includes(deck)) {
-    return (
-      <GearStrip
-        deck={deck}
-        letter={letter}
-        trim={trim}
-        onTrim={setTrim}
-        level={level}
-        onLevel={setLevel}
-        side={side}
-        onSide={setSide}
-      />
-    );
-  }
-
   return (
-    <section className="mixer-strip" data-deck-color={letter} aria-label={`Channel ${letter}`}>
-      <h3 className="mixer-strip-title">Channel {letter}</h3>
-      <div className="mixer-strip-controls">
-        <Knob
-          label={`${letter} Trim`}
-          min={-12}
-          max={12}
-          resetValue={0}
-          value={trim}
-          onValueChange={setTrim}
-        />
-        <div className="mixer-fader-slot">
-          <Slider.Root
-            orientation="vertical"
-            max={100}
-            value={[Math.round(level * 100)]}
-            onValueChange={([value]) => {
-              if (value !== undefined) setLevel(value / 100);
-            }}
-            className="mixer-channel-fader"
-          >
-            <Slider.Track className="mixer-channel-rail">
-              <Slider.Range className="mixer-channel-range" />
-            </Slider.Track>
-            <Slider.Thumb
-              className="mixer-fader-grip"
-              aria-label={`Channel ${letter} fader`}
-              aria-valuetext={`${(level * 100).toFixed(0)} percent`}
-            />
-          </Slider.Root>
-          <PeakMeter deck={deck} label={`Channel ${letter} peak`} />
-        </div>
-      </div>
-      <ToggleGroup.Root
-        type="single"
-        value={side}
-        onValueChange={(value) => {
-          if (value === 'a' || value === 'thru' || value === 'b') setSide(value);
-        }}
-        aria-label={`Channel ${letter} crossfader routing`}
-        className="mixer-switch"
-      >
-        {Object.entries(choices).map(([value, name]) => (
-          <ToggleGroup.Item key={value} value={value} className={toggleClass}>
-            {name}
-          </ToggleGroup.Item>
-        ))}
-      </ToggleGroup.Root>
-    </section>
+    <GearStrip
+      letter={letter}
+      trim={trim}
+      onTrim={setTrim}
+      level={level}
+      onLevel={setLevel}
+      side={side}
+      onSide={setSide}
+    />
   );
 }
 
@@ -171,36 +71,37 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
     travel === 0 ? 'Center' : `${travel < 0 ? 'A' : 'B'} ${String(Math.abs(travel))}%`;
 
   return (
-    <section className="mixer-panel" aria-labelledby="mixer-title">
-      <h2 id="mixer-title" className="mixer-title">
+    <section className="gear-mixer" aria-labelledby="mixer-title">
+      <h2 id="mixer-title" className="sr-only">
         Mixer
       </h2>
-      <div className="mixer-strips">
+      <div className="gear-mixer-strips">
         <MixerChannelStrip deck={0} initial={a} />
-        <section className="mixer-strip mixer-master" aria-label="Master">
-          <h3 className="mixer-strip-title">Master</h3>
-          <div className="mixer-strip-controls">
-            <Knob
-              label="Master Level"
-              min={-60}
-              max={0}
-              resetValue={0}
-              value={master}
-              onValueChange={setMaster}
-            />
-            <PeakMeter label="Master output peak" />
+        <section className="gear-strip gear-master" aria-label="Master">
+          <h3 className="gear-legend">Master</h3>
+          <Knob
+            label="Master Level"
+            min={-60}
+            max={0}
+            resetValue={0}
+            value={master}
+            onValueChange={setMaster}
+          />
+          <div className="gear-meters">
+            <LedMeter deck={0} label="Channel A peak" scale />
+            <LedMeter label="Master output peak" scale />
+            <LedMeter deck={1} label="Channel B peak" />
+          </div>
+          <div className="gear-legend gear-meter-names" aria-hidden>
+            <span data-deck-color="A">A</span>
+            <span>M</span>
+            <span data-deck-color="B">B</span>
           </div>
         </section>
         <MixerChannelStrip deck={1} initial={b} />
       </div>
-      <div className="mixer-crossfade">
-        <div className="mixer-crossfade-heading">
-          <div className="flex items-center gap-2.5">
-            <h3 className="text-xs font-semibold text-fg">Crossfader</h3>
-            <span aria-hidden className="min-w-14 font-mono text-xs text-fg-muted">
-              {faderReadout}
-            </span>
-          </div>
+      <div className="gear-cross-panel">
+        <div className="gear-cross-switches">
           <ToggleGroup.Root
             type="single"
             value={curve}
@@ -208,17 +109,18 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
               if (value === 'blend' || value === 'cut') setCurve(value);
             }}
             aria-label="Crossfader curve"
-            className="mixer-switch"
+            className="gear-assign"
           >
-            <ToggleGroup.Item value="blend" className={toggleClass}>
+            <ToggleGroup.Item value="blend" className="gear-assign-key">
               Blend
             </ToggleGroup.Item>
-            <ToggleGroup.Item value="cut" className={toggleClass}>
+            <ToggleGroup.Item value="cut" className="gear-assign-key">
               Cut
             </ToggleGroup.Item>
           </ToggleGroup.Root>
-        </div>
-        <div className="mixer-crossfade-heading">
+          <span className="gear-cut-hint" data-lit={cutHeld || undefined}>
+            <kbd>D</kbd> <kbd>F</kbd> {faderMode === 'open' ? 'cut' : 'open'}
+          </span>
           <ToggleGroup.Root
             type="single"
             value={faderMode}
@@ -227,47 +129,44 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
                 toggleFaderMode();
             }}
             aria-label="Fader mode (G)"
-            className="mixer-switch"
+            className="gear-assign"
           >
-            <ToggleGroup.Item value="open" className={toggleClass}>
+            <ToggleGroup.Item value="open" className="gear-assign-key">
               Rest open
             </ToggleGroup.Item>
-            <ToggleGroup.Item value="closed" className={toggleClass}>
+            <ToggleGroup.Item value="closed" className="gear-assign-key">
               Rest closed
             </ToggleGroup.Item>
           </ToggleGroup.Root>
-          <span
-            className={`rounded px-2 py-1 font-mono text-2xs font-semibold tracking-wider uppercase transition-colors duration-75 ${
-              cutHeld ? 'bg-lumen text-bg' : 'text-fg-subtle'
-            }`}
-            aria-live="off"
-          >
-            {faderMode === 'open' ? 'D F cut' : 'D F open'}
-          </span>
         </div>
-        <div className="mixer-crossfade-row">
-          <span className="mixer-endpoint" data-deck-color="A">
+        <div className="gear-cross-row">
+          <span className="gear-legend" data-deck-color="A">
             A
           </span>
-          <Slider.Root
-            min={-100}
-            max={100}
-            value={[travel]}
-            onValueChange={([value]) => {
-              if (value !== undefined) moveRest(value / 100);
-            }}
-            className="mixer-cross-slider"
-          >
-            <Slider.Track className="mixer-cross-rail">
-              <span className="mixer-cross-center" aria-hidden />
-            </Slider.Track>
-            <Slider.Thumb
-              className="mixer-cross-grip"
-              aria-label="Crossfader"
-              aria-valuetext={faderReadout}
-            />
-          </Slider.Root>
-          <span className="mixer-endpoint" data-deck-color="B">
+          <div className="gear-cross-slot">
+            <div className="gear-cross-marks" aria-hidden>
+              {CROSS_MARKS.map((mark) => (
+                <span key={mark} data-major={mark % 5 === 0 || undefined} />
+              ))}
+            </div>
+            <Slider.Root
+              min={-100}
+              max={100}
+              value={[travel]}
+              onValueChange={([value]) => {
+                if (value !== undefined) moveRest(value / 100);
+              }}
+              className="gear-cross"
+            >
+              <Slider.Track className="gear-cross-rail" />
+              <Slider.Thumb
+                className="gear-cross-cap"
+                aria-label="Crossfader"
+                aria-valuetext={faderReadout}
+              />
+            </Slider.Root>
+          </div>
+          <span className="gear-legend" data-deck-color="B">
             B
           </span>
         </div>

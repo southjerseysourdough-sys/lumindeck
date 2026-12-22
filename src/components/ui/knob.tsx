@@ -10,30 +10,16 @@ interface KnobProps {
   max: number;
   resetValue: number;
   onValueChange: (value: number) => void;
-  /** `metal` is the hardware look: a brushed cap, a turning skirt and a printed scale. */
-  variant?: 'flat' | 'metal';
 }
 
-export function Knob({
-  label,
-  value,
-  min,
-  max,
-  resetValue,
-  onValueChange,
-  variant = 'flat',
-}: KnobProps) {
+/** A rotary control: a brushed metal cap, a turning skirt and a printed scale. */
+export function Knob({ label, value, min, max, resetValue, onValueChange }: KnobProps) {
   const labelId = useId();
   const drag = useRef<{ pointer: number; y: number; value: number } | null>(null);
   const span = max - min;
   const angle = ((value - min) / span) * 270;
-  const origin = min < 0 && max > 0 ? (-min / span) * 270 : 0;
   const shown = `${value > 0 ? '+' : ''}${value.toFixed(1)} dB`;
-  const style = {
-    '--knob-turn': `${(angle - 135).toFixed(2)}deg`,
-    '--knob-start': `${Math.min(angle, origin).toFixed(2)}deg`,
-    '--knob-end': `${Math.max(angle, origin).toFixed(2)}deg`,
-  } as CSSProperties;
+  const style = { '--knob-turn': `${(angle - 135).toFixed(2)}deg` } as CSSProperties;
 
   function update(next: number) {
     onValueChange(Math.round(Math.min(max, Math.max(min, next)) * 10) / 10);
@@ -72,7 +58,7 @@ export function Knob({
   return (
     <div className="flex min-w-0 flex-col items-center gap-2">
       <div
-        className={variant === 'metal' ? 'gear-knob' : 'mixer-knob'}
+        className="gear-knob"
         style={style}
         role="slider"
         tabIndex={0}
@@ -91,22 +77,11 @@ export function Knob({
         }}
         onKeyDown={keyAdjust}
       >
-        {variant === 'metal' ? (
-          <>
-            <span className="gear-knob-scale" aria-hidden />
-            <span className="gear-knob-skirt" aria-hidden />
-            <span className="gear-knob-light" aria-hidden />
-            <span className="gear-knob-face" aria-hidden />
-            <span className="gear-knob-mark" aria-hidden />
-          </>
-        ) : (
-          <>
-            <span className="mixer-knob-scale" aria-hidden />
-            <span className="mixer-knob-cap" aria-hidden>
-              <span />
-            </span>
-          </>
-        )}
+        <span className="gear-knob-scale" aria-hidden />
+        <span className="gear-knob-skirt" aria-hidden />
+        <span className="gear-knob-light" aria-hidden />
+        <span className="gear-knob-face" aria-hidden />
+        <span className="gear-knob-mark" aria-hidden />
       </div>
       <div className="text-center">
         <div id={labelId} className="text-xs font-semibold text-fg-muted">

@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { Eject, FolderOpen, Loader2, Pause, Play, SkipBack } from 'lucide-react';
+import { Eject, FolderOpen, Loader2, SkipBack } from 'lucide-react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
@@ -10,13 +10,9 @@ import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
-import { Platter } from './platter';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
 import { Turntable } from './turntable';
-
-/** Decks drawn as a turntable. Deck B joins once the owner has approved the look. */
-const GEAR_DECKS = [0];
 
 const DECK_LETTERS = ['A', 'B', 'C', 'D'];
 const EMPTY_DECK = { track: null, pending: false } as const;
@@ -44,7 +40,6 @@ export function DeckPanel({ deck }: { deck: number }) {
     }),
   );
 
-  const gear = GEAR_DECKS.includes(deck);
   const hasTrack = track?.trackId === live.trackId;
   const focused = usePerformanceStore((s) => s.focusDeck === deck);
   const setFocus = usePerformanceStore((s) => s.setFocus);
@@ -116,7 +111,7 @@ export function DeckPanel({ deck }: { deck: number }) {
           )}
         </div>
         <div className="flex gap-2">
-          {gear && hasTrack && (
+          {hasTrack && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -172,58 +167,14 @@ export function DeckPanel({ deck }: { deck: number }) {
         }}
       />
 
-      {gear ? (
-        <Turntable
-          deck={deck}
-          letter={letter}
-          title={track?.info.title ?? ''}
-          loaded={hasTrack}
-          playing={live.playing}
-          onTogglePlay={togglePlay}
-        />
-      ) : (
-        <>
-          <div className="flex justify-center py-1">
-            <Platter deck={deck} loaded={hasTrack} />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Return to start"
-                  disabled={!hasTrack}
-                  onClick={returnToStart}
-                  className="flex size-14 items-center justify-center rounded-full border border-line-strong bg-surface-2 text-fg transition-colors duration-120 hover:bg-surface-3 disabled:opacity-40"
-                >
-                  <SkipBack className="size-6" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Return to start</TooltipContent>
-            </Tooltip>
-            <button
-              type="button"
-              aria-label={live.playing ? 'Pause' : 'Play'}
-              aria-pressed={live.playing}
-              disabled={!hasTrack}
-              onClick={togglePlay}
-              className={cn(
-                'flex size-14 items-center justify-center rounded-full border transition-colors duration-120 disabled:opacity-40',
-                live.playing
-                  ? 'border-transparent bg-[var(--strip-accent)] text-primary-foreground'
-                  : 'border-line-strong bg-surface-2 text-fg hover:bg-surface-3',
-              )}
-            >
-              {live.playing ? (
-                <Pause className="size-6" />
-              ) : (
-                <Play className="size-6 translate-x-px" />
-              )}
-            </button>
-          </div>
-        </>
-      )}
+      <Turntable
+        deck={deck}
+        letter={letter}
+        title={track?.info.title ?? ''}
+        loaded={hasTrack}
+        playing={live.playing}
+        onTogglePlay={togglePlay}
+      />
     </section>
   );
 }

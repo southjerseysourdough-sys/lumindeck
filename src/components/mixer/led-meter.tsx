@@ -12,15 +12,25 @@ const LABELS: Partial<Record<number, string>> = {
   [-0.3]: '0',
 };
 
-/** Segmented channel meter in dBFS, lit straight from the engine's peak level. */
-export function LedMeter({ deck, label }: { deck: number; label: string }) {
+interface LedMeterProps {
+  /** Mixer channel to read; leave out for the master output. */
+  deck?: number;
+  label: string;
+  /** Prints the dB scale to the right of the ladder. */
+  scale?: boolean;
+}
+
+/** Segmented meter in dBFS, lit straight from the engine's peak level. */
+export function LedMeter({ deck, label, scale = false }: LedMeterProps) {
   const meter = useRef<HTMLDivElement>(null);
   const last = useRef(0);
 
   useAnimationFrame(() => {
     const root = meter.current;
     if (!root) return;
-    const lit = litSegments(useEngineStore.getState().mixer?.channels[deck]?.peak ?? 0);
+    const mixer = useEngineStore.getState().mixer;
+    const peak = deck === undefined ? mixer?.masterPeak : mixer?.channels[deck]?.peak;
+    const lit = litSegments(peak ?? 0);
     if (lit === last.current) return;
     last.current = lit;
     root.style.setProperty('--lit', String(lit));
@@ -39,10 +49,11 @@ export function LedMeter({ deck, label }: { deck: number; label: string }) {
       aria-valuenow={-60}
       aria-valuetext="No signal"
       className="gear-meter"
+      data-scale={scale || undefined}
     >
       {METER_STEPS.map((step, i) => (
         <span key={step} data-tone={segmentTone(step)} style={{ '--i': i + 1 } as CSSProperties}>
-          {LABELS[step] && <small aria-hidden>{LABELS[step]}</small>}
+          {scale && LABELS[step] && <small aria-hidden>{LABELS[step]}</small>}
         </span>
       ))}
     </div>

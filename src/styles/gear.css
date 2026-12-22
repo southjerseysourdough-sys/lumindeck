@@ -11,7 +11,7 @@
 
 /* Powder-coated metal, with a bright machined edge toward the light. */
 .gear-plinth,
-.gear-strip {
+.gear-mixer {
   position: relative;
   border-radius: 9px;
   background:
@@ -323,14 +323,33 @@
   flex-shrink: 0;
 }
 
-/* Mixer strip */
+/* Mixer: one faceplate, with grooves milled between its sections. */
+.gear-mixer {
+  --strip-accent: var(--gear-print);
+  min-width: 0;
+  padding: 6px;
+}
+
+.gear-mixer-strips {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
 .gear-strip {
   display: grid;
   min-width: 0;
   grid-template-rows: auto auto 1fr auto;
   justify-items: center;
   gap: 12px;
-  padding: 12px 8px;
+  padding: 10px 8px 12px;
+}
+
+.gear-master {
+  box-shadow:
+    inset 1px 0 0 #0000008c,
+    inset -1px 0 0 #ffffff1c,
+    -1px 0 0 #ffffff1c,
+    1px 0 0 #0000008c;
 }
 
 .gear-strip-name {
@@ -342,6 +361,146 @@
   height: 210px;
   align-items: stretch;
   gap: 8px;
+}
+
+.gear-meters {
+  display: flex;
+  height: 100%;
+  gap: 5px;
+}
+
+.gear-meter-names {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+}
+
+.gear-meter-names span {
+  width: 11px;
+  color: var(--strip-accent);
+  text-align: center;
+}
+
+/* Crossfader */
+.gear-cross-panel {
+  display: grid;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  box-shadow:
+    inset 0 1px 0 #ffffff1c,
+    0 -1px 0 #0000008c;
+}
+
+.gear-cross-switches,
+.gear-cross-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gear-cross-switches .gear-assign-key {
+  padding-inline: 9px;
+}
+
+.gear-cross-row > [data-deck-color] {
+  color: var(--strip-accent);
+}
+
+.gear-cut-hint {
+  color: var(--gear-print-dim);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gear-cut-hint kbd {
+  color: var(--gear-print);
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.gear-cut-hint[data-lit],
+.gear-cut-hint[data-lit] kbd {
+  color: var(--lumen-bright);
+}
+
+.gear-cross-slot {
+  position: relative;
+  flex: 1;
+}
+
+.gear-cross {
+  position: relative;
+  display: flex;
+  height: 46px;
+  touch-action: none;
+  align-items: center;
+}
+
+.gear-cross-rail {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(#000, #12110f 60%, #000);
+  box-shadow:
+    inset 1px 1px 2px #000,
+    1px 1px 0 #ffffff2b,
+    -0.5px -0.5px 0 #000;
+}
+
+.gear-cross-marks {
+  position: absolute;
+  inset: 6px 10px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.gear-cross-marks span {
+  width: 0;
+  border-left: 1px solid var(--gear-print-dim);
+  mask: linear-gradient(#000 0 5px, transparent 5px calc(100% - 5px), #000 calc(100% - 5px));
+}
+
+.gear-cross-marks span[data-major] {
+  border-color: var(--gear-print);
+  mask: linear-gradient(#000 0 9px, transparent 9px calc(100% - 9px), #000 calc(100% - 9px));
+}
+
+.gear-cross-cap {
+  display: block;
+  width: 20px;
+  height: 38px;
+  border-radius: 3px;
+  background:
+    linear-gradient(#f6f0e6, #f6f0e6) center / 1.5px 100% no-repeat,
+    linear-gradient(
+      90deg,
+      #8a857c 0 4%,
+      #57534c 8% 18%,
+      #2c2a26 22%,
+      #45413b 27% 32%,
+      #1f1d1a 40%,
+      #14130f 50%,
+      #2a2824 60%,
+      #47433d 68% 73%,
+      #24221f 78%,
+      #38352f 84% 94%,
+      #0f0e0c
+    );
+  box-shadow:
+    inset 0 1px 0 #ffffff3d,
+    inset 0 -1px 0 #0008,
+    0 0 0 0.5px #0b0a09,
+    3px 5px 6px #000000b8,
+    1px 2px 2px #0009;
+  cursor: grab;
+}
+
+.gear-cross-cap:active {
+  cursor: grabbing;
 }
 
 .gear-fader-marks {
@@ -384,10 +543,15 @@
   --lit: 0;
   position: relative;
   display: flex;
-  width: 30px;
+  width: 11px;
+  height: 100%;
   flex-direction: column-reverse;
   gap: 2px;
   padding: 4px 0;
+}
+
+.gear-meter[data-scale] {
+  width: 28px;
 }
 
 .gear-meter > span {

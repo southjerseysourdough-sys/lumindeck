@@ -1,7 +1,6 @@
 import { Slider, ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
 import type { MixerSide } from '@/lib/engine/types';
-import { LedMeter } from './led-meter';
 
 const SIDES = [
   ['a', 'A'],
@@ -12,7 +11,6 @@ const SIDES = [
 const FADER_MARKS = Array.from({ length: 11 }, (_, i) => 10 - i);
 
 interface GearStripProps {
-  deck: number;
   letter: string;
   trim: number;
   onTrim: (db: number) => void;
@@ -22,14 +20,13 @@ interface GearStripProps {
   onSide: (side: MixerSide) => void;
 }
 
-/** A mixer channel drawn as hardware: gain, LED ladder, long fader and crossfader switch. */
+/** A mixer channel drawn as hardware: gain, long fader and crossfader switch. */
 export function GearStrip(props: GearStripProps) {
-  const { deck, letter, trim, onTrim, level, onLevel, side, onSide } = props;
+  const { letter, trim, onTrim, level, onLevel, side, onSide } = props;
   return (
     <section className="gear-strip" data-deck-color={letter} aria-label={`Channel ${letter}`}>
       <h3 className="gear-legend gear-strip-name">Channel {letter}</h3>
       <Knob
-        variant="metal"
         label={`${letter} Trim`}
         min={-12}
         max={12}
@@ -61,7 +58,6 @@ export function GearStrip(props: GearStripProps) {
             aria-valuetext={`${(level * 100).toFixed(0)} percent`}
           />
         </Slider.Root>
-        <LedMeter deck={deck} label={`Channel ${letter} peak`} />
       </div>
       <ToggleGroup.Root
         type="single"

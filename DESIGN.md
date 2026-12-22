@@ -39,7 +39,9 @@ cartoonish, because it is meant for making real music.
   review with the owner, tune, then roll the look out to the whole screen. Photo texture image
   layers (owned renders or generated images) can be added later if code-drawn materials are not
   enough.
-- **Built so far:** turntable on deck A and strip on channel A. Light comes from the upper left.
+- **Built so far:** approved by the owner on 2026-12-22 and applied to both decks and the whole
+  mixer. The mixer is one faceplate: channel strips either side of a master column that holds all
+  three meters, with the crossfader across the bottom. Light comes from the upper left.
   Turntable parts are painted in `src/lib/gear/paint.ts` from the layout in `geometry.ts`; panels,
   keys, faders, knobs and LEDs are CSS in `src/styles/gear.css`. Slim keys keep a 36 px target.
 
