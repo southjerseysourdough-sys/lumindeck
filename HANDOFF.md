@@ -6,9 +6,8 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 2 is feature complete on `phase-2-mixer` (pushed), waiting for a green CI run and
-the owner's listening checks before the merge and tag. Phase 3 has started on `phase-3-analysis`,
-which branches from it and is local only. Windows is the sole target.
+**Phase:** Phase 2 is merged into `main` and tagged v0.2.0. The owner's listening checks are open.
+Phase 3 continues on `phase-3-analysis`. Windows is the sole target.
 
 **Built this session**
 
@@ -71,11 +70,10 @@ provides an inert stub for every Vitest run.
    headphones through a splitter cable or a four-output interface. Tunables: `LOW_MID_HZ` and
    `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
-2. Phase 2: check CI on `c3021e3` (run 51136664316). When green, ask to merge and tag v0.2.0. A fix
-   goes on `phase-2-mixer` first and is then merged into `phase-3-analysis`.
-3. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
+2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-4. **Next session starts here:** phase 3, loudness, then the SQLite cache with a progress indicator.
+3. **Next session starts here:** phase 3 on `phase-3-analysis`: loudness, then the SQLite cache with a
+   progress indicator.
 
 ## Session log
 
@@ -97,3 +95,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Applied the look everywhere; added EQ with kills, filter, limiter and their keys.          |
 | 2026-12-22 | Claude Code | Added exclusive output, bend and fader keys, key lock, headphone cue and format checks.    |
 | 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |
+| 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |

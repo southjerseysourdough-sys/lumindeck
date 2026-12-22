@@ -525,8 +525,8 @@ and compares length, timing, channels and level.
 The first CI run with ffmpeg 9.1.0 found one frame too many in AAC: files whose edit list counts
 single samples got a tick of slack meant for millisecond clocks. Fixed in `mp4.rs`.
 
-Phase 2 is feature complete. Still open: a green CI run, and listening and feel checks by the
-owner.
+**Released as v0.2.0 on 2026-12-22.** CI passed in full on `c3021e3` (run 51136664316), including the
+deadline test and the Tauri build. Listening and feel checks by the owner are still open.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
 

@@ -15,6 +15,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   past one playhead above the mixer. Dark is bass, mid tone is mids, bright is highs, split where
   the EQ splits them. The mouse wheel or the buttons zoom from 2 to 32 seconds, and the pitch fader
   stretches the picture, so two decks at the same tempo line up.
+
+## [0.2.0] - 2026-12-22
+
+### Added
+
 - AIFC files.
 - Headphone cue: a button on each channel sends it to the headphones before its fader, with a mix
   knob (cue to master) and a level knob. The headphones use outputs 3 and 4 of a device that has
