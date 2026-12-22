@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
+import { useNudgeGesture } from '@/hooks/use-nudge-gesture';
 import { useScratchGesture } from '@/hooks/use-scratch-gesture';
 import { useWheelNudge } from '@/hooks/use-wheel-nudge';
 import { predictPosition } from '@/lib/engine/clock';
@@ -8,6 +9,7 @@ import { drawTurntable, paintTurntable, type TurntableLayers } from '@/lib/gear/
 import { platterAngle, SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { deckSnapshot, engineClock, useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
+import { usePlatterStore } from '@/stores/platter';
 import { PitchControls } from './pitch-controls';
 
 interface TurntableProps {
@@ -22,12 +24,14 @@ interface TurntableProps {
 
 const percent = (value: number, of: number) => `${((value / of) * 100).toFixed(3)}%`;
 
-const platterBox = {
-  left: percent(PLATTER.x - PLATTER.record, DECK.width),
-  top: percent(PLATTER.y - PLATTER.record, DECK.height),
-  width: percent(PLATTER.record * 2, DECK.width),
-  height: percent(PLATTER.record * 2, DECK.height),
-};
+const circle = (radius: number) => ({
+  left: percent(PLATTER.x - radius, DECK.width),
+  top: percent(PLATTER.y - radius, DECK.height),
+  width: percent(radius * 2, DECK.width),
+  height: percent(radius * 2, DECK.height),
+});
+const recordBox = circle(PLATTER.record);
+const rimBox = circle(PLATTER.rim);
 
 /**
  * A turntable seen from above. Everything that moves is a readout of the engine: the record
@@ -40,7 +44,11 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   const motor = useRef({ angle: 0, at: 0 });
   const drawn = useRef('');
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
-  const { onPointerDownCapture } = useScratchGesture(deck, loaded);
+  const cdj = usePlatterStore((s) => s.modes[deck] === 'cdj');
+  const across = usePlatterStore((s) => s.axis === 'horizontal');
+  const toggleMode = usePlatterStore((s) => s.toggleMode);
+  const scratch = useScratchGesture(deck, loaded);
+  const nudge = useNudgeGesture(deck, loaded);
   const plinthRef = useRef<HTMLDivElement>(null);
   useWheelNudge(plinthRef, deck, loaded);
 
@@ -82,22 +90,27 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
       recordAngle = platterAngle(position, snap.sampleRate);
       arm = armAngle(snap.framesTotal > 0 ? position / snap.framesTotal : 0);
     }
-    const held = usePerformanceStore.getState().grabbedDeck === deck;
+    const { grabbedDeck, heldBends } = usePerformanceStore.getState();
+    const held = grabbedDeck === deck;
+    const nudged = heldBends.some((b) => b.deck === deck);
 
     // A still deck costs nothing: skip the frame when nothing visible moved.
-    const pose = `${recordAngle.toFixed(4)} ${motor.current.angle.toFixed(4)} ${arm.toFixed(5)} ${String(held)} ${String(running)} ${String(loaded)}`;
+    const pose = `${recordAngle.toFixed(4)} ${motor.current.angle.toFixed(4)} ${arm.toFixed(5)} ${String(held)} ${String(nudged)} ${String(running)} ${String(loaded)}`;
     if (pose === drawn.current) return;
     drawn.current = pose;
     drawTurntable(ctx, layers.current.set, {
       loaded,
       running,
       held,
+      nudged,
       recordAngle,
       motorAngle: motor.current.angle,
       armAngle: arm,
     });
   });
 
+  const pull = across ? 'left or right' : 'up or down';
+  const pullCursor = across ? 'cursor-ew-resize' : 'cursor-ns-resize';
   return (
     <div
       ref={plinthRef}
@@ -106,19 +119,41 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
     >
       <canvas ref={canvasRef} className="absolute inset-0 size-full" aria-hidden />
       <div
+        data-testid={`rim-${letter}`}
+        aria-hidden
+        onPointerDownCapture={nudge.onPointerDownCapture}
+        style={rimBox}
+        className={`absolute touch-none rounded-full select-none ${loaded ? pullCursor : ''}`}
+      />
+      <div
         role="img"
         aria-label={`Deck ${letter} record`}
         aria-description={
           loaded
-            ? 'Hold the left mouse button and move the mouse up or down to scratch. Turn the wheel to nudge.'
+            ? `Hold the left mouse button and move the mouse ${pull} to ${cdj ? 'nudge' : 'scratch'}. Turn the wheel to nudge.`
             : undefined
         }
-        onPointerDownCapture={onPointerDownCapture}
-        style={platterBox}
+        onPointerDownCapture={(cdj ? nudge : scratch).onPointerDownCapture}
+        style={recordBox}
         className={`absolute touch-none rounded-full select-none ${
-          loaded ? 'cursor-grab active:cursor-grabbing' : ''
+          !loaded ? '' : cdj ? pullCursor : 'cursor-grab active:cursor-grabbing'
         }`}
       />
+      <button
+        type="button"
+        className="gear-platter-mode"
+        aria-label={`Deck ${letter} platter mode: ${cdj ? 'CDJ' : 'vinyl'}`}
+        title={
+          cdj
+            ? 'CDJ: pulling the platter nudges. Click for vinyl.'
+            : 'Vinyl: pulling the record scratches, pulling the rim nudges. Click for CDJ.'
+        }
+        onClick={() => {
+          toggleMode(deck);
+        }}
+      >
+        {cdj ? 'CDJ' : 'Vinyl'}
+      </button>
       <button
         type="button"
         aria-label={playing ? 'Pause' : 'Play'}

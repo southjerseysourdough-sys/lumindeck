@@ -663,7 +663,17 @@ another drive: a motor that turns the other way, or a record that slides without
   on, so playing on from there goes into it again.
 - Reverse is a switch. A held reverse that carries on where the track would be is not built.
 
-Next: CDJ mode and the scratch settings, then the listening pass that ends the phase.
+**CDJ mode and platter settings built (2026-12-22).** `useLockedDrag` is the press-and-pull with pointer
+lock that `useScratchGesture`, `useNudgeGesture` and the test record share. A nudge is the hand's speed
+times `NUDGE_SHARE` (0.03), smoothed over 50 ms and limited to the engine's 10 percent, sent as a bend.
+So 100 counts shift a deck by about 6 ms, however fast they are pulled below the limit. On a stopped
+deck the hand moves the track by a tenth of what it would scratch. `src/stores/platter.ts` keeps the
+mode per deck, the stroke and the motor times. The engine command `Motor{start,brake}` sets all decks;
+`Drive::Start` ramps up in a straight line, and only `play` uses it, because cues must start at once.
+`AppState` keeps the times so a new audio output starts with them. MixCN's jog source was not needed:
+it tracks an angle, and grab-and-pull has none.
+
+Next: the listening pass that ends the phase.
 
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 

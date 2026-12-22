@@ -1,17 +1,21 @@
 import { SECONDS_PER_TURN } from './platter';
 
-/**
- * Default feel: 100 mouse counts move the record 45 degrees, about 0.23 s of audio at 33⅓ rpm.
- * Tuned in the phase 4 listening tests, then exposed in settings.
- */
-export const DEFAULT_DEGREES_PER_100_COUNTS = 45;
+/** Which way the mouse moves the record. */
+export type StrokeAxis = 'vertical' | 'horizontal';
 
-/** Seconds of audio one vertical mouse count moves. Pushing the mouse away (up) is forward. */
-export function countsToSeconds(
-  movementY: number,
-  degreesPer100 = DEFAULT_DEGREES_PER_100_COUNTS,
-): number {
-  return (-movementY * (degreesPer100 / 360) * SECONDS_PER_TURN) / 100;
+export interface StrokeFeel {
+  axis: StrokeAxis;
+  /** Degrees the record turns for 100 mouse counts. */
+  degrees: number;
+}
+
+/** 45 degrees are about 0.23 s of audio at 33⅓ rpm. */
+export const DEFAULT_FEEL: StrokeFeel = { axis: 'vertical', degrees: 45 };
+
+/** Seconds of audio a mouse movement moves. Away from you or to the right is forward. */
+export function strokeSeconds(counts: { x: number; y: number }, feel: StrokeFeel): number {
+  const forward = feel.axis === 'vertical' ? -counts.y : counts.x;
+  return (forward / 100) * (feel.degrees / 360) * SECONDS_PER_TURN;
 }
 
 export interface ScratchTransport {

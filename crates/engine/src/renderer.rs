@@ -131,6 +131,12 @@ pub enum EngineCommand {
     Spinback {
         deck: usize,
     },
+    /// How long the motors of all decks take to bring a record to speed on play, and to brake it,
+    /// in seconds. A start of 0 is instant.
+    Motor {
+        start: f64,
+        brake: f64,
+    },
     /// A hand lands on the record.
     ScratchGrab {
         deck: usize,
@@ -203,13 +209,22 @@ const PITCH_MAX: f64 = 2.1;
 /// Furthest a bend may go from the set pitch, either way.
 const BEND_LIMIT: f64 = 0.1;
 
-/// How long the brake takes to stop a record, in seconds.
+/// How long the brake takes to stop a record unless set otherwise, in seconds.
 const BRAKE_S: f64 = 0.9;
+/// Longest start and brake times, in seconds.
+const MOTOR_LIMIT_S: f64 = 5.0;
 /// How fast a spinback throws the record backwards, and how long it takes to run out.
 const SPIN_SPEED: f64 = 5.0;
 const SPIN_S: f64 = 1.1;
 /// How long the hand that throws it stays on the record, in seconds.
 const THROW_S: f64 = 0.05;
+
+/// How long the motor takes to start and to brake, in frames.
+#[derive(Debug, Clone, Copy)]
+struct Motor {
+    start: f64,
+    brake: f64,
+}
 
 /// What slows down a record that nothing drives.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -253,6 +268,9 @@ struct Deck {
     coasting: bool,
     slide: Slide,
     reverse: bool,
+    motor: Motor,
+    /// The motor is still bringing the record to speed.
+    starting: bool,
     cue: f64,
     /// Where the deck goes back to when the cue that made it play is let go.
     preview: Option<f64>,
@@ -288,6 +306,11 @@ impl Deck {
             coasting: false,
             slide: Slide::Free,
             reverse: false,
+            motor: Motor {
+                start: 0.0,
+                brake: BRAKE_S * f64::from(sample_rate),
+            },
+            starting: false,
             cue: 0.0,
             preview: None,
             last_loop: None,
@@ -304,7 +327,17 @@ impl Deck {
         // Pressed while a cue is held, this is what keeps the deck going when it is let go.
         self.preview = None;
         self.rise = 1.0 / RAMP_FRAMES;
+        let from = if self.running {
+            self.platter.velocity()
+        } else {
+            0.0
+        };
+        let starting = self.motor.start > 0.0 && !self.intent && self.hand.is_none();
         self.start();
+        if starting && self.intent {
+            self.platter.set_velocity(from);
+            self.starting = true;
+        }
     }
 
     fn start(&mut self) {
@@ -313,6 +346,7 @@ impl Deck {
         }
         self.intent = true;
         self.coasting = false;
+        self.starting = false;
         if !self.running {
             // Starting from rest; a coasting record is pulled up to speed by the motor instead.
             self.platter.set_velocity(self.direction() * self.pitch);
@@ -356,9 +390,19 @@ impl Deck {
         }
     }
 
-    fn brake(&mut self, sample_rate: u32) {
-        let frames = BRAKE_S * f64::from(sample_rate);
-        self.slide(Slide::Brake(self.platter.velocity().abs() / frames));
+    fn brake(&mut self) {
+        let by = self.platter.velocity().abs() / self.motor.brake;
+        self.slide(Slide::Brake(by));
+    }
+
+    fn set_motor(&mut self, start: f64, brake: f64, sample_rate: u32) {
+        if start.is_finite() && brake.is_finite() {
+            let rate = f64::from(sample_rate);
+            self.motor = Motor {
+                start: start.clamp(0.0, MOTOR_LIMIT_S) * rate,
+                brake: brake.clamp(0.05, MOTOR_LIMIT_S) * rate,
+            };
+        }
     }
 
     fn spinback(&mut self, sample_rate: u32) {
@@ -700,6 +744,7 @@ impl Deck {
         }
         self.hand = Some(self.platter.landing_target(self.position));
         self.coasting = false;
+        self.starting = false;
         self.running = true;
         self.target = 1.0;
     }
@@ -723,7 +768,13 @@ impl Deck {
         match self.hand {
             Some(target) => Drive::Hand(target),
             None if self.intent => {
-                Drive::Motor(self.direction() * self.pitch * self.bend * self.steer)
+                let speed = self.direction() * self.pitch * self.bend * self.steer;
+                if self.starting {
+                    let by = speed.abs() / self.motor.start.max(1.0);
+                    Drive::Start { speed, by }
+                } else {
+                    Drive::Motor(speed)
+                }
             }
             None if self.coasting => match self.slide {
                 Slide::Free => Drive::Coast,
@@ -739,7 +790,7 @@ impl Deck {
         match self.drive() {
             // Key lock only knows how to go forwards.
             _ if self.reverse || self.coasting => Motion::Free,
-            Drive::Hand(_) | Drive::Coast | Drive::Brake(_) => Motion::Free,
+            Drive::Hand(_) | Drive::Coast | Drive::Brake(_) | Drive::Start { .. } => Motion::Free,
             Drive::Hold => Motion::Settling,
             Drive::Motor(speed) => {
                 if (self.platter.velocity() - speed).abs() < speed * 0.01 {
@@ -808,6 +859,9 @@ impl Deck {
             }
             let drive = self.drive();
             let speed = self.platter.step(&mut self.position, drive);
+            if matches!(drive, Drive::Start { speed: wanted, .. } if wanted == speed) {
+                self.starting = false;
+            }
             if let Some(position) = self.roll.as_mut() {
                 *position = (*position + self.position - pos).max(0.0);
             }
@@ -1204,6 +1258,7 @@ impl Renderer {
                     *d = Deck {
                         track: d.track.take(),
                         pitch: d.pitch,
+                        motor: d.motor,
                         ..Deck::new(rate)
                     };
                     if let Some(old) = old {
@@ -1216,6 +1271,7 @@ impl Renderer {
                         let old = d.track.take();
                         *d = Deck {
                             pitch: d.pitch,
+                            motor: d.motor,
                             ..Deck::new(rate)
                         };
                         if let Some(old) = old {
@@ -1326,7 +1382,12 @@ impl Renderer {
                 }
                 EngineCommand::Brake { deck } => {
                     if let Some(d) = self.decks.get_mut(deck) {
-                        d.brake(self.sample_rate);
+                        d.brake();
+                    }
+                }
+                EngineCommand::Motor { start, brake } => {
+                    for d in &mut self.decks {
+                        d.set_motor(start, brake, self.sample_rate);
                     }
                 }
                 EngineCommand::Spinback { deck } => {
@@ -2009,6 +2070,55 @@ mod tests {
             let s = link.shared.decks[0].snapshot();
             assert!(s.playing && (s.rate - 1.0).abs() < 1e-3);
         }
+    }
+
+    #[test]
+    fn the_motor_takes_the_time_it_is_given() {
+        let (mut r, mut link) = create(RATE);
+        let (start, brake) = (0.5, 0.25);
+        push(&mut link, EngineCommand::Motor { start, brake });
+        // It is a setting of the player, so a new track keeps it.
+        let track = constant_track(480_000, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        let _ = render(&mut r, 12_000);
+        let half = link.shared.decks[0].snapshot();
+        assert!((half.rate - 0.5).abs() < 0.01, "{}", half.rate);
+        let _ = render(&mut r, 12_100);
+        let up = link.shared.decks[0].snapshot();
+        assert_eq!(up.rate, 1.0);
+        assert!((up.position - 12_100.0).abs() < 20.0, "{}", up.position);
+
+        after(&mut r, &mut link, EngineCommand::Brake { deck: 0 });
+        let _ = render(&mut r, 4_976);
+        assert!((link.shared.decks[0].snapshot().rate - 0.5).abs() < 0.01);
+        // Caught on the way down, it takes only the rest of the way up.
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        let _ = render(&mut r, 12_100);
+        assert_eq!(link.shared.decks[0].snapshot().rate, 1.0);
+
+        // A cue has to be there at once.
+        push(&mut link, EngineCommand::Pause { deck: 0 });
+        push(
+            &mut link,
+            EngineCommand::SetCue {
+                deck: 0,
+                frame: 0.0,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 0.0,
+            },
+        );
+        let _ = render(&mut r, 1024);
+        let cue = EngineCommand::Cue {
+            deck: 0,
+            snap: false,
+        };
+        assert_eq!(after(&mut r, &mut link, cue).position, 1024.0);
     }
 
     #[test]

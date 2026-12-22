@@ -67,7 +67,7 @@ for mixing, and with a laptop trackpad.
 4. Any of these release the record safely: button up, Esc, pointer lock lost, window blur, or
    the app losing focus. The deck returns to the play or pause state it had before the grab.
 
-Settings (phase 4): stroke axis (vertical default, horizontal option), sensitivity as "platter
+Settings (the record button in the top bar): stroke axis (vertical default, horizontal option), sensitivity as "platter
 degrees per 100 counts" with a test pad, and motor start time. Starting value: 100 counts is
 45° of platter, about 0.23 s of audio at 33⅓ rpm. Tuned in listening tests.
 
@@ -87,8 +87,10 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 | Click a deck's trim                | Set the channel trim so the track matches others.           |
 | Click a deck's key                 | Switch both decks between Camelot and note names.           |
 
-CDJ mode (phase 4, per deck): the platter face nudges instead of grabbing, for mixers who never
-scratch.
+CDJ mode (per deck, on the switch beside the platter): the platter face nudges instead of grabbing,
+for mixers who never scratch. In vinyl mode the rim nudges. A nudge follows how fast the hand moves
+and ends when it rests; on a stopped deck the pull moves the track in fine steps. It uses the same
+stroke direction and sensitivity as scratching.
 
 ## 3. Keyboard
 

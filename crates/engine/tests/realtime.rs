@@ -108,6 +108,10 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             snap: true,
         },
+        EngineCommand::Motor {
+            start: 0.2,
+            brake: 0.5,
+        },
         EngineCommand::Reverse { deck: 0, on: true },
         EngineCommand::Brake { deck: 0 },
         EngineCommand::Spinback { deck: 0 },

@@ -43,6 +43,8 @@ export const engine = {
   sync: (deck: number, on: boolean) => invoke<null>('sync', { deck, on }),
   reverse: (deck: number, on: boolean) => invoke<null>('reverse', { deck, on }),
   brake: (deck: number) => invoke<null>('brake', { deck }),
+  /** Seconds the motors take to start and to brake. */
+  setMotor: (start: number, brake: number) => invoke<null>('set_motor', { start, brake }),
   spinback: (deck: number) => invoke<null>('spinback', { deck }),
   /** Moves the playhead without losing the beat. */
   beatJump: (deck: number, seconds: number) => invoke<null>('beat_jump', { deck, seconds }),

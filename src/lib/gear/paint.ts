@@ -806,6 +806,8 @@ export interface TurntablePose {
   /** The motor is on. */
   running: boolean;
   held: boolean;
+  /** Something changes the speed for a moment. */
+  nudged: boolean;
   recordAngle: number;
   motorAngle: number;
   armAngle: number;
@@ -842,10 +844,10 @@ export function drawTurntable(ctx: Ctx, layers: TurntableLayers, pose: Turntable
   } else {
     spin(layers.slipmat, pose.motorAngle);
   }
-  if (pose.held) {
+  if (pose.held || pose.nudged) {
     ctx.setTransform(k, 0, 0, k, cx, cy);
     ctx.beginPath();
-    ctx.arc(0, 0, PLATTER.record - 0.5, 0, TAU);
+    ctx.arc(0, 0, (pose.held ? PLATTER.record : PLATTER.rim) - 0.5, 0, TAU);
     ctx.lineWidth = 2;
     ctx.strokeStyle = layers.accent;
     ctx.stroke();

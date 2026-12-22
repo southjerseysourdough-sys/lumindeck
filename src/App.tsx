@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { DeckPanel } from '@/components/deck/deck-panel';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { AudioSettings } from '@/components/shell/audio-settings';
+import { PlatterSettings } from '@/components/shell/platter-settings';
 import { OutputAlert } from '@/components/shell/output-alert';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
@@ -19,6 +20,7 @@ import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
 import { startPitchFollow } from '@/stores/pitch';
+import { startMotorSync } from '@/stores/platter';
 
 function isAudioPath(path: string): boolean {
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
@@ -32,6 +34,7 @@ export function App() {
   const load = useTracksStore((s) => s.load);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [plattersOpen, setPlattersOpen] = useState(false);
   const [dropping, setDropping] = useState(false);
   const engineUp = appInfo?.output.info != null;
   usePerformanceKeys();
@@ -41,6 +44,7 @@ export function App() {
   useEffect(() => startWaveformSync(), []);
   useEffect(() => startCueSync(), []);
   useEffect(() => startPitchFollow(), []);
+  useEffect(() => startMotorSync(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +113,9 @@ export function App() {
             setStatsOpen((v) => !v);
           }}
           onOpenSettings={openSettings}
+          onOpenPlatters={() => {
+            setPlattersOpen(true);
+          }}
         />
         <main
           className={cn(
@@ -129,6 +136,7 @@ export function App() {
         </main>
       </div>
       <AudioSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <PlatterSettings open={plattersOpen} onOpenChange={setPlattersOpen} />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   );

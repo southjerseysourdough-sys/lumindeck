@@ -35,8 +35,8 @@ interface PerformanceState {
   heldGlides: { code: string; direction: -1 | 1 }[];
   /** Held filter sweep keys. The deck is fixed when the key goes down. */
   heldSweeps: { code: string; direction: -1 | 1; deck: number }[];
-  /** What is nudging a deck: held keys, or the wheel while it turns. Most recent last. */
-  heldBends: { code: string; direction: -1 | 1; deck: number }[];
+  /** What is nudging a deck: held keys, the wheel or a hand on the platter. Most recent last. */
+  heldBends: { code: string; direction: -1 | 1; deck: number; amount: number }[];
   /** Held pitch and channel fader keys. */
   heldFaders: HeldFader[];
   /** Deck whose record the mouse is holding, if any. */
@@ -51,7 +51,8 @@ interface PerformanceState {
   releaseGlide: (code: string) => void;
   pressSweep: (code: string, direction: -1 | 1, deck: number) => void;
   releaseSweep: (code: string) => void;
-  pressBend: (code: string, direction: -1 | 1, deck: number) => void;
+  /** `amount` is the share the speed changes by. */
+  pressBend: (code: string, direction: -1 | 1, deck: number, amount?: number) => void;
   releaseBend: (code: string) => void;
   pressFader: (fader: HeldFader) => void;
   releaseFader: (code: string) => void;
@@ -107,9 +108,9 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   releaseSweep: (code) => {
     set((s) => ({ heldSweeps: s.heldSweeps.filter((h) => h.code !== code) }));
   },
-  pressBend: (code, direction, deck) => {
+  pressBend: (code, direction, deck, amount = BEND) => {
     set((s) => ({
-      heldBends: [...s.heldBends.filter((b) => b.code !== code), { code, direction, deck }],
+      heldBends: [...s.heldBends.filter((b) => b.code !== code), { code, direction, deck, amount }],
     }));
   },
   releaseBend: (code) => {
@@ -222,7 +223,7 @@ export function startCrossfaderSync(
 /** Motor multiplier for a deck right now: the latest nudge still held decides. */
 export function bendRatio(state: Pick<PerformanceState, 'heldBends'>, deck: number): number {
   const held = state.heldBends.filter((b) => b.deck === deck).at(-1);
-  return held ? 1 + held.direction * BEND : 1;
+  return held ? 1 + held.direction * held.amount : 1;
 }
 
 /** Sends every start and end of a nudge to the engine, in order. Returns a stop function. */

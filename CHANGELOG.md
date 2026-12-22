@@ -30,6 +30,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   deck goes back to the beat afterwards.
 - Brake (B): the record slows to a stop in about a second. Spinback (V): it is thrown backwards and runs
   out. Pressing either again, or play, before it stands still picks the record up.
+- CDJ mode, per deck, on the switch beside the platter. Pulling the platter nudges the speed instead of
+  scratching, by how fast the hand moves; on a stopped deck it moves the track in fine steps. In vinyl
+  mode the rim does the same while the record scratches.
+- Platter settings (the record button in the top bar): mouse direction (up and down, or left and
+  right), sensitivity with a silent record to try it on, and how long the motor takes to start and to
+  brake. They are remembered.
 
 ### Fixed
 

@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { countsToSeconds, ScratchLink } from './scratch';
+import { ScratchLink, strokeSeconds } from './scratch';
 
-describe('countsToSeconds', () => {
-  it('pushing the mouse away scratches forward, 100 counts is a quarter of a half turn', () => {
-    expect(countsToSeconds(-100)).toBeCloseTo(0.225);
-    expect(countsToSeconds(100)).toBeCloseTo(-0.225);
-    expect(countsToSeconds(-100, 90)).toBeCloseTo(0.45);
+describe('strokeSeconds', () => {
+  it('goes forward when the mouse moves away or to the right, whichever way is chosen', () => {
+    const feel = { axis: 'vertical', degrees: 45 } as const;
+    expect(strokeSeconds({ x: 30, y: -100 }, feel)).toBeCloseTo(0.225);
+    expect(strokeSeconds({ x: 30, y: 100 }, { ...feel, degrees: 90 })).toBeCloseTo(-0.45);
+    expect(strokeSeconds({ x: 100, y: 70 }, { ...feel, axis: 'horizontal' })).toBeCloseTo(0.225);
   });
 });
 

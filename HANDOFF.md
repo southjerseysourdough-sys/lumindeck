@@ -75,12 +75,13 @@ provides an inert stub for every Vitest run.
 1. Owner, by ear and hand: EQ, kills, filter, scratching, exclusive mode, bend, key lock, and the
    headphones through a splitter cable or a four-output interface. Tunables: `LOW_MID_HZ` and
    `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
-   `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
+   `DEFAULT_FEEL` (`scratch.ts`), `NUDGE_SHARE` and `SEARCH_SHARE` (`nudge.ts`), `DEFAULT_PLATTER`
+   (`stores/platter.ts`) and `BEND` (`pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. Cue, hot
-   cues, saved loops, snap, roll, beat jump, sync, reverse, brake and spinback are built; next are CDJ
-   mode and the scratch settings. See PLAN.md and docs/performance-ui.md.
+   cues, saved loops, snap, roll, beat jump, sync, reverse, brake, spinback, CDJ mode and the platter
+   settings are built. What is left is the listening pass with Josh, then v0.4.0. See PLAN.md and docs/performance-ui.md.
 
 ## Session log
 
@@ -105,3 +106,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |
 | 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |
 | 2026-12-22 | Claude Code | Merged v0.3.0. Started phase 4: cue, hot cues, loops, beat jump, sync.                     |
+| 2026-12-22 | Claude Code | Built the rest of phase 4: snap, saved loops, motor effects, CDJ mode, platter settings.   |

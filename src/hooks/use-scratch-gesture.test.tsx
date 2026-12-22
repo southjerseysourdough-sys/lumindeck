@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
-import { countsToSeconds } from '@/lib/performance/scratch';
+import { DEFAULT_FEEL, strokeSeconds } from '@/lib/performance/scratch';
 import { usePerformanceStore } from '@/stores/performance';
 import { useScratchGesture } from './use-scratch-gesture';
 
@@ -44,7 +44,7 @@ it('grabs, moves and releases the record in order and focuses the deck', async (
     expect(engine.scratchRelease).toHaveBeenCalledWith(1);
   });
   expect(engine.scratchGrab).toHaveBeenCalledWith(1);
-  expect(engine.scratchMove).toHaveBeenCalledWith(1, countsToSeconds(-40));
+  expect(engine.scratchMove).toHaveBeenCalledWith(1, strokeSeconds({ x: 0, y: -40 }, DEFAULT_FEEL));
   expect(usePerformanceStore.getState().grabbedDeck).toBeNull();
 });
 

@@ -32,6 +32,8 @@ pub enum Drive {
     Hand(f64),
     /// The motor pulls the record toward this speed.
     Motor(f64),
+    /// The motor starts up: it brings the record to `speed`, gaining at most `by` per output frame.
+    Start { speed: f64, by: f64 },
     /// Nothing drives it; friction slows it down.
     Coast,
     /// Keep the current speed exactly (used while a pause fades out).
@@ -85,6 +87,12 @@ impl Platter {
             }
             Drive::Motor(speed) => {
                 self.velocity += (speed - self.velocity) * self.motor_slip;
+                if (speed - self.velocity).abs() < 1e-9 {
+                    self.velocity = speed;
+                }
+            }
+            Drive::Start { speed, by } => {
+                self.velocity += (speed - self.velocity).clamp(-by, by);
                 if (speed - self.velocity).abs() < 1e-9 {
                     self.velocity = speed;
                 }

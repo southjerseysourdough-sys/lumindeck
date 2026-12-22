@@ -231,6 +231,16 @@ pub fn brake(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     state.send(EngineCommand::Brake { deck })
 }
 
+/// How long the motors take to start and to brake a record, in seconds. Works without a running
+/// engine: the next one starts with it.
+#[tauri::command]
+pub fn set_motor(state: State<'_, AppState>, start: f64, brake: f64) -> CmdResult<()> {
+    if !(start.is_finite() && brake.is_finite()) {
+        return Err("Invalid motor time".into());
+    }
+    state.set_motor(start, brake)
+}
+
 /// Throws the record backwards and lets it run out, or picks it up while it still does.
 #[tauri::command]
 pub fn spinback(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {

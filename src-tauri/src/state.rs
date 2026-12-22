@@ -209,6 +209,8 @@ pub struct AppState {
     output: Mutex<Output>,
     tracks: Mutex<Decks>,
     publisher: Mutex<Option<Publisher>>,
+    /// Start and brake time of the motors, once the page has set them.
+    motor: Mutex<Option<(f64, f64)>>,
     /// Set once at startup; the reason if it could not be opened.
     library: OnceLock<Result<Arc<Library>, String>>,
 }
@@ -265,6 +267,24 @@ impl AppState {
             Err(e) => output.error = Some(e.to_string()),
         }
         Ok(())
+    }
+
+    pub fn set_motor(&self, start: f64, brake: f64) -> Result<(), String> {
+        *self.motor.lock().map_err(|_| POISONED)? = Some((start, brake));
+        match self.engine.get() {
+            Some(engine) => self.send_motor(&engine),
+            None => Ok(()),
+        }
+    }
+
+    fn send_motor(&self, engine: &Engine) -> Result<(), String> {
+        let motor = *self.motor.lock().map_err(|_| POISONED)?;
+        let Some((start, brake)) = motor else {
+            return Ok(());
+        };
+        engine
+            .send(EngineCommand::Motor { start, brake })
+            .map_err(|e| e.to_string())
     }
 
     pub fn engine(&self) -> Result<Arc<Engine>, String> {
@@ -335,6 +355,7 @@ impl AppState {
             Err(e) => (Err(e), None),
         };
         let restored = engine.map_err(|e| e.to_string()).and_then(|engine| {
+            self.send_motor(&engine)?;
             if let Some(performance) = &performance {
                 performance.restore(&engine, &mut tracks, self.library())?;
             }

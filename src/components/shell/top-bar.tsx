@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react';
+import { Activity, Disc3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
@@ -9,9 +9,10 @@ interface TopBarProps {
   statsOpen: boolean;
   onToggleStats: () => void;
   onOpenSettings: () => void;
+  onOpenPlatters: () => void;
 }
 
-export function TopBar({ statsOpen, onToggleStats, onOpenSettings }: TopBarProps) {
+export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatters }: TopBarProps) {
   const name = useEngineStore((s) => s.appInfo?.name ?? '');
   const engineUp = useEngineStore((s) => s.appInfo?.output.info != null);
   const deckCount = useEngineStore((s) => s.appInfo?.deckCount ?? 0);
@@ -57,6 +58,17 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings }: TopBarProps
             </span>
           </button>
         </div>
+      )}
+      {deckCount > 0 && (
+        <button
+          type="button"
+          onClick={onOpenPlatters}
+          aria-label="Platter settings"
+          title="Platter settings: mouse direction, sensitivity, motor"
+          className="grid size-8 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
+        >
+          <Disc3 className="size-4" aria-hidden />
+        </button>
       )}
       <EngineStatus onOpenSettings={onOpenSettings} />
       {engineUp && (

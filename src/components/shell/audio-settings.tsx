@@ -1,64 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Choice, ChoiceGroup } from '@/components/ui/choice';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { bufferChoices, fitToDevice, sameConfig, selectedDevice } from '@/lib/engine/output';
 import type { OutputConfig, OutputDevice, OutputMode } from '@/lib/engine/types';
 import { formatRate } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { applyOutput } from '@/stores/output';
-
-function Choice({
-  group,
-  checked,
-  disabled = false,
-  onSelect,
-  title,
-  detail,
-}: {
-  group: string;
-  checked: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-  title: string;
-  detail?: ReactNode;
-}) {
-  return (
-    <label
-      className={cn(
-        'flex min-h-9 items-center gap-3 rounded-md border px-3 py-2 transition-colors duration-120',
-        'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lumen',
-        checked ? 'border-lumen/60 bg-surface-3' : 'border-line bg-surface-2',
-        disabled ? 'opacity-50' : 'hover:bg-surface-3',
-      )}
-    >
-      <input
-        type="radio"
-        name={group}
-        checked={checked}
-        disabled={disabled}
-        onChange={onSelect}
-        className="size-4 shrink-0 accent-lumen outline-none"
-      />
-      <span className="min-w-0">
-        <span className="block truncate text-fg">{title}</span>
-        {detail && <span className="block text-xs text-fg-muted">{detail}</span>}
-      </span>
-    </label>
-  );
-}
-
-function Group({ legend, children }: { legend: string; children: ReactNode }) {
-  return (
-    <fieldset className="min-w-0">
-      <legend className="mb-2 text-xs font-semibold tracking-wider text-fg-muted uppercase">
-        {legend}
-      </legend>
-      {children}
-    </fieldset>
-  );
-}
 
 /** What is running right now, measured by the engine. */
 function CurrentOutput() {
@@ -157,7 +106,7 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
       </header>
 
       <div className="flex min-h-0 flex-col gap-5 overflow-auto p-4">
-        <Group legend="Device">
+        <ChoiceGroup legend="Device">
           {devices === null && !problem && (
             <p className="text-sm text-fg-muted">Looking for devices…</p>
           )}
@@ -188,9 +137,9 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
               )}
             </div>
           )}
-        </Group>
+        </ChoiceGroup>
 
-        <Group legend="Mode">
+        <ChoiceGroup legend="Mode">
           <div className="grid grid-cols-2 gap-2">
             {modes.map(({ mode, title, detail }) => (
               <Choice
@@ -206,10 +155,10 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
               />
             ))}
           </div>
-        </Group>
+        </ChoiceGroup>
 
         {draft.mode === 'exclusive' && (
-          <Group legend="Buffer">
+          <ChoiceGroup legend="Buffer">
             <div className="flex flex-wrap gap-2">
               {bufferChoices(device).map((ms) => (
                 <Choice
@@ -226,7 +175,7 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
             <p className="mt-2 text-xs text-fg-muted">
               Smaller reacts faster. If you hear crackles, pick a larger one.
             </p>
-          </Group>
+          </ChoiceGroup>
         )}
 
         {problem && (

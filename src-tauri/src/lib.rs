@@ -49,6 +49,7 @@ pub fn run() {
             commands::reverse,
             commands::brake,
             commands::spinback,
+            commands::set_motor,
             commands::hot_cues,
             commands::save_hot_cue,
             commands::set_pitch,

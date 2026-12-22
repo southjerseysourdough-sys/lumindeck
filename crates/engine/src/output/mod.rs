@@ -221,7 +221,7 @@ impl Engine {
             | EngineCommand::ScratchMove { deck, .. }
             | EngineCommand::ScratchRelease { deck } => Some(*deck),
             EngineCommand::Mixer(change) => change.deck(),
-            EngineCommand::ResetCounters => None,
+            EngineCommand::Motor { .. } | EngineCommand::ResetCounters => None,
         };
         if let Some(deck) = deck
             && deck >= MAX_DECKS

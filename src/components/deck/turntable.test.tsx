@@ -5,6 +5,7 @@ import type { DeckSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { bendRatio, usePerformanceStore } from '@/stores/performance';
 import { usePitchStore } from '@/stores/pitch';
+import { usePlatterStore } from '@/stores/platter';
 import { Turntable } from './turntable';
 
 vi.mock('@/lib/engine/client', () => ({
@@ -57,6 +58,13 @@ function renderDeck(loaded = true) {
   );
 }
 
+/** jsdom has no movementY, so set it on the event by hand. */
+function pull(movementY: number) {
+  const event = new MouseEvent('onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove');
+  Object.defineProperties(event, { movementX: { value: 0 }, movementY: { value: movementY } });
+  document.dispatchEvent(event);
+}
+
 const lastPitch = () => vi.mocked(engine.setPitch).mock.calls.at(-1);
 
 beforeEach(() => {
@@ -68,6 +76,7 @@ afterEach(() => {
   vi.clearAllMocks();
   useEngineStore.setState({ decks: [] });
   usePitchStore.setState({ decks: {} });
+  usePlatterStore.setState({ modes: {} });
   usePerformanceStore.setState(usePerformanceStore.getInitialState());
 });
 
@@ -155,4 +164,48 @@ it('moves a stopped record in fine steps with the wheel', () => {
   const seeks = vi.mocked(engine.seek).mock.calls.map(([, seconds]) => seconds.toFixed(2));
   expect(seeks).toEqual(['1.02', '1.04']);
   expect(bendRatio(usePerformanceStore.getState(), 0)).toBe(1);
+});
+
+it('nudges a playing deck from the rim, and from the whole platter in CDJ mode', async () => {
+  useEngineStore.setState({ decks: [{ ...snapshot, playing: true }] });
+  renderDeck();
+  const bend = () => bendRatio(usePerformanceStore.getState(), 0);
+  const record = screen.getByRole('img', { name: 'Deck A record' });
+  fireEvent.pointerDown(screen.getByTestId('rim-A'), { button: 0 });
+  pull(-60);
+  await waitFor(() => {
+    expect(bend()).toBeGreaterThan(1);
+  });
+  fireEvent.pointerUp(document, { button: 0 });
+  expect(bend()).toBe(1);
+  expect(engine.scratchGrab).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Deck A platter mode: vinyl' }));
+  expect(screen.getByRole('button', { name: 'Deck A platter mode: CDJ' })).toBeDefined();
+  fireEvent.pointerDown(record, { button: 0 });
+  pull(60);
+  await waitFor(() => {
+    expect(bend()).toBeLessThan(1);
+  });
+  // Esc lets go; what the hand does after that no longer counts.
+  usePerformanceStore.getState().releaseAll();
+  pull(60);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  expect(bend()).toBe(1);
+  expect(engine.scratchGrab).not.toHaveBeenCalled();
+  expect(engine.seek).not.toHaveBeenCalled();
+});
+
+it('finds a spot in fine steps on a stopped deck in CDJ mode', async () => {
+  usePlatterStore.setState({ modes: { 0: 'cdj' } });
+  useEngineStore.setState({ decks: [{ ...snapshot, position: 48_000 }] });
+  renderDeck();
+  fireEvent.pointerDown(screen.getByRole('img', { name: 'Deck A record' }), { button: 0 });
+  pull(-100);
+  pull(-100);
+  await waitFor(() => {
+    expect(vi.mocked(engine.seek).mock.calls.at(-1)?.[1]).toBeCloseTo(1.045);
+  });
+  fireEvent.pointerUp(document, { button: 0 });
+  expect(engine.scratchGrab).not.toHaveBeenCalled();
 });

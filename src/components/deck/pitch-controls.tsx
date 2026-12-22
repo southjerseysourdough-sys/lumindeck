@@ -17,7 +17,8 @@ interface PitchControlsProps {
 export function PitchControls({ deck, letter }: PitchControlsProps) {
   const ready = useEngineStore((s) => s.decks[deck] !== undefined);
   const { speed, range, percent } = useDeckPitch(deck);
-  const bend = usePerformanceStore((s) => bendRatio(s, deck));
+  // Only which way: a hand on the platter changes the amount many times a second.
+  const bend = usePerformanceStore((s) => Math.sign(bendRatio(s, deck) - 1));
   if (!ready) return null;
   const step = PITCH_STEP[range];
   const steps = Math.round(range / step);
@@ -58,7 +59,7 @@ export function PitchControls({ deck, letter }: PitchControlsProps) {
           {formatPercent(percent)}
         </output>
         <span className="gear-key-hint" aria-hidden>
-          <b data-lit={bend < 1 || undefined}>[</b> bend <b data-lit={bend > 1 || undefined}>]</b>
+          <b data-lit={bend < 0 || undefined}>[</b> bend <b data-lit={bend > 0 || undefined}>]</b>
         </span>
         <div className="gear-pitch-slot">
           <div className="gear-pitch-marks" aria-hidden>
