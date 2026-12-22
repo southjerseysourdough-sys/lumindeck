@@ -515,7 +515,17 @@ and compares length, timing, channels and level.
 - ffmpeg (GPL build) only makes the test files. It is not a dependency and does not ship. Without it
   the test is skipped locally and fails in CI, where a step installs it.
 
-Phase 2 is feature complete. Still open: the device gate, and listening and feel checks by the
+**Device gate passed (2026-12-22).** Two 30-minute soaks at the same time, key lock on both decks:
+
+| Output                             | Dropouts | Average load | Peak load | Worst gap, of queued |
+| ---------------------------------- | -------- | ------------ | --------- | -------------------- |
+| SteelSeries Sonar, shared, 96 kHz  | 0        | 5.9 %        | 28 %      | 12.9 of 40.8 ms      |
+| LG monitor, exclusive 3 ms, 48 kHz | 0        | 3.7 %        | 37 %      | 4.3 of 5.9 ms        |
+
+The first CI run with ffmpeg 9.1.0 found one frame too many in AAC: files whose edit list counts
+single samples got a tick of slack meant for millisecond clocks. Fixed in `mp4.rs`.
+
+Phase 2 is feature complete. Still open: a green CI run, and listening and feel checks by the
 owner.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)

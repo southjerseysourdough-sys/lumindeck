@@ -130,9 +130,10 @@ fn edit_span(moov: &[u8], sample_rate: u32) -> Option<Span> {
     let (length, time) = edit?;
     let start = frames(time, media_scale)?;
     // The movie clock often only counts milliseconds; one tick more keeps the last samples.
+    let slack = u64::from(movie_scale < u64::from(sample_rate));
     let end = match length {
         0 => None,
-        _ => Some(start.checked_add(frames(length.checked_add(1)?, movie_scale)?)?),
+        _ => Some(start.checked_add(frames(length.checked_add(slack)?, movie_scale)?)?),
     };
     Some(Span { start, end })
 }
@@ -185,7 +186,11 @@ mod tests {
     }
 
     fn file(parts: &[Vec<u8>]) -> Vec<u8> {
-        let mvhd = boxed(b"mvhd", &words(&[0, 0, 0, 1_000, 0]));
+        timed_file(1_000, parts)
+    }
+
+    fn timed_file(movie_scale: u32, parts: &[Vec<u8>]) -> Vec<u8> {
+        let mvhd = boxed(b"mvhd", &words(&[0, 0, 0, movie_scale, 0]));
         let moov = boxed(b"moov", &[mvhd, parts.concat()].concat());
         // Audio data first, as most encoders write it.
         [
@@ -221,6 +226,16 @@ mod tests {
         assert_eq!(span(&file(&[waiting])), Some(found));
         let cut = track(b"soun", &[500, 1_024, 0, 500, 40_000, 0]);
         assert_eq!(span(&file(&[cut])), None);
+    }
+
+    #[test]
+    fn a_clock_that_counts_samples_gives_the_exact_length() {
+        let audio = track(b"soun", &[88_200, 1_024, 0]);
+        let wanted = Span {
+            start: 1_024,
+            end: Some(1_024 + 88_200),
+        };
+        assert_eq!(span(&timed_file(44_100, &[audio])), Some(wanted));
     }
 
     #[test]

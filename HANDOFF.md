@@ -7,7 +7,7 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 ## Current state (2026-12-22, written by Claude Code)
 
 **Phase:** Phase 2 is feature complete on `phase-2-mixer`. It is not merged or tagged: the device
-gate and the owner's listening checks are open. Windows is the sole target.
+gate passed; a green CI run and the owner's listening checks are open. Windows is the sole target.
 
 **Built this session (all checks green locally, not yet pushed)**
 
@@ -72,9 +72,9 @@ provides an inert stub for every Vitest run.
    headphones through a splitter cable or a four-output interface. Tunables: `LOW_MID_HZ` and
    `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
-2. **Next session starts here:** push with the owner's OK and get CI green (first CI run with the C++
-   crate and the ffmpeg step). Then the phase 2 device gate: a full soak with key lock, and
-   mouse-to-audio latency. Then ask to merge and tag v0.2.0.
+2. **Next session starts here:** push with the owner's OK and get CI green. The run on `a0f1f3e` failed on
+   one extra AAC frame, fixed since; its deadline test and Tauri build steps have not run yet. The
+   device gate and the latency measurement are done (PLAN.md). Then ask to merge and tag v0.2.0.
 3. After that, phase 3: waveforms and analysis.
 
 ## Session log
