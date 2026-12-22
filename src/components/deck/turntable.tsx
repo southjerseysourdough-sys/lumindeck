@@ -40,7 +40,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   const motor = useRef({ angle: 0, at: 0 });
   const drawn = useRef('');
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
-  const { onPointerDown } = useScratchGesture(deck, loaded);
+  const { onPointerDownCapture } = useScratchGesture(deck, loaded);
   const plinthRef = useRef<HTMLDivElement>(null);
   useWheelNudge(plinthRef, deck, loaded);
 
@@ -106,7 +106,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
             ? 'Hold the left mouse button and move the mouse up or down to scratch. Turn the wheel to nudge.'
             : undefined
         }
-        onPointerDown={onPointerDown}
+        onPointerDownCapture={onPointerDownCapture}
         style={platterBox}
         className={`absolute touch-none rounded-full select-none ${
           loaded ? 'cursor-grab active:cursor-grabbing' : ''

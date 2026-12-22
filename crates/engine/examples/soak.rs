@@ -107,6 +107,8 @@ fn main() -> ExitCode {
     if key_lock && !send(EngineCommand::Mixer(MixerControl::Master { db: -60.0 })) {
         return ExitCode::FAILURE;
     }
+    // Both decks share it: half an hour at 96 kHz is 1.4 GB.
+    let track = track(info.sample_rate, seconds, tone);
     for deck in 0..2 {
         if key_lock
             && !(send(EngineCommand::KeyLock { deck, on: true })
@@ -116,7 +118,7 @@ fn main() -> ExitCode {
         }
         if !(send(EngineCommand::Load {
             deck,
-            track: track(info.sample_rate, seconds, tone),
+            track: track.clone(),
         }) && send(EngineCommand::Play { deck }))
         {
             return ExitCode::FAILURE;

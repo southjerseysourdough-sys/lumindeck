@@ -53,6 +53,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Grabbing the record reacts faster: 7.5 ms from click to sound in exclusive mode at 3 ms, down from
+  12 ms, and the slowest grabs take 10 ms instead of 25 ms.
 - Platters were squashed into ovals in windows 760 px high or less.
 - The master and channel B meters spilled out of their mixer strips.
 - Track titles were crushed in narrow windows.

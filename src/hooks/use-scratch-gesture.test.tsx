@@ -22,8 +22,8 @@ function move(movementY: number): MouseEvent {
 }
 
 function Pad({ deck, enabled }: { deck: number; enabled: boolean }) {
-  const { onPointerDown } = useScratchGesture(deck, enabled);
-  return <div data-testid="pad" onPointerDown={onPointerDown} />;
+  const { onPointerDownCapture } = useScratchGesture(deck, enabled);
+  return <div data-testid="pad" onPointerDownCapture={onPointerDownCapture} />;
 }
 
 afterEach(() => {
@@ -46,6 +46,18 @@ it('grabs, moves and releases the record in order and focuses the deck', async (
   expect(engine.scratchGrab).toHaveBeenCalledWith(1);
   expect(engine.scratchMove).toHaveBeenCalledWith(1, countsToSeconds(-40));
   expect(usePerformanceStore.getState().grabbedDeck).toBeNull();
+});
+
+it('tells the engine before anything changes on screen', () => {
+  const { getByTestId } = render(<Pad deck={1} enabled />);
+  const focusWhenSent: number[] = [];
+  vi.mocked(engine.scratchGrab).mockImplementationOnce(() => {
+    focusWhenSent.push(usePerformanceStore.getState().focusDeck);
+    return Promise.resolve(null);
+  });
+  fireEvent.pointerDown(getByTestId('pad'), { button: 0 });
+  expect(focusWhenSent).toEqual([0]);
+  expect(usePerformanceStore.getState().focusDeck).toBe(1);
 });
 
 it('lets go when Esc or blur releases everything', async () => {

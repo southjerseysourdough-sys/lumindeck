@@ -425,9 +425,23 @@ deck, live keys (play, focus swap, cuts, fader mode, glide, centre, release) and
 store-driven crossfader. The engine now has turntable physics (`crates/engine/src/platter.rs`):
 signed-speed playback, hand follower, motor catch-up, coasting, speed gain and pitch ratio. The
 platter accepts grab-and-pull scratching through `scratch_grab`, `scratch_move` and
-`scratch_release`. Still open for the spike: a measured mouse-to-audio latency on WASAPI
-exclusive (shared mode queues about 31 ms) and a listening pass on the follower bandwidth and
-mouse sensitivity.
+`scratch_release`. Still open for the spike: a listening pass on the follower bandwidth and mouse
+sensitivity.
+
+**Mouse-to-audio latency (2026-12-22).** From the browser's timestamp of a click on the record to the
+moment the speakers get the change, about 60 grabs per mode on SteelSeries Sonar at 96 kHz:
+
+| Output          | Median  | 95th percentile |
+| --------------- | ------- | --------------- |
+| Exclusive, 3 ms | 7.8 ms  | 9.1 ms          |
+| Exclusive, 5 ms | 10.6 ms | 13.3 ms         |
+| Shared          | 41.7 ms | 46.1 ms         |
+
+- Method: a grabbed record stops a fixed distance after the engine hears of it, so the position it
+  stops at dates the grab on the engine's own clock. Not included: the mouse and Windows before the
+  browser, what the device adds after its buffer, and the 5 ms the hand follower takes to settle.
+- The first run gave 12 ms with a tail of 25 ms at 3 ms exclusive. The page was to blame: the mixer
+  rendered on every engine update, and the deck's focus change rendered before the grab was sent.
 
 **Real-gear look (2026-12-22), approved by the owner and applied everywhere.** Both decks are
 photo-real turntables and the whole mixer is one hardware faceplate. The earlier flat look is gone.

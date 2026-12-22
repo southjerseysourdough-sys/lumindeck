@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import { engine, errorMessage } from '@/lib/engine/client';
@@ -75,7 +76,8 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   heldFaders: [],
   grabbedDeck: null,
   setFocus: (focusDeck) => {
-    set({ focusDeck });
+    // Every click on a deck lands here; most of them change nothing.
+    set((s) => (s.focusDeck === focusDeck ? s : { focusDeck }));
   },
   moveRest: (position) => {
     set({ rest: clamp(position), faderMode: 'open' });
@@ -155,11 +157,28 @@ export function crossfaderTarget(
   });
 }
 
-/** The crossfader position to draw, following cuts and glides as they happen. */
-export function useCrossfaderPosition(): number | null {
-  const mixer = useEngineStore((s) => s.mixer);
-  const state = usePerformanceStore();
+function subscribeToBoth(onChange: () => void): () => void {
+  const stopEngine = useEngineStore.subscribe(onChange);
+  const stopPerformance = usePerformanceStore.subscribe(onChange);
+  return () => {
+    stopEngine();
+    stopPerformance();
+  };
+}
+
+function drawnCrossfader(): number | null {
+  const mixer = useEngineStore.getState().mixer;
+  const state = usePerformanceStore.getState();
   return mixer && state.synced ? crossfaderTarget(state, mixer) : null;
+}
+
+/**
+ * The crossfader position to draw, following cuts and glides as they happen. Renders only when the
+ * number changes: engine updates arrive 60 times a second, and rendering the mixer for each would
+ * hold up the mouse.
+ */
+export function useCrossfaderPosition(): number | null {
+  return useSyncExternalStore(subscribeToBoth, drawnCrossfader);
 }
 
 /**

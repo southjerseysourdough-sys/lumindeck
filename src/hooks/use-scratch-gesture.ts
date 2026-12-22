@@ -36,6 +36,9 @@ function lockPointer(element: HTMLElement): void {
  * Grab-and-pull scratching (docs/performance-ui.md section 2). Press the left button on the
  * platter: the record stops under the hand and the pointer locks. Vertical mouse movement moves
  * the record. Button up, Esc, losing the lock, window blur or unmount lets go.
+ *
+ * Handle the press in the capture phase. React renders between the two phases, so a bubble handler
+ * would wait for whatever the panel around it changed.
  */
 export function useScratchGesture(deck: number, enabled: boolean) {
   const link = useMemo(
@@ -73,8 +76,10 @@ export function useScratchGesture(deck: number, enabled: boolean) {
   );
   useEffect(() => end, [end]);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+  const onPointerDownCapture = (event: ReactPointerEvent<HTMLElement>) => {
     if (!enabled || event.button !== 0 || active.current) return;
+    // First, before anything that takes time on screen.
+    link.grab();
     event.preventDefault();
     const element = event.currentTarget;
     let locked = false;
@@ -103,9 +108,8 @@ export function useScratchGesture(deck: number, enabled: boolean) {
       },
     };
     usePerformanceStore.getState().grab(deck);
-    link.grab();
     lockPointer(element);
   };
 
-  return { onPointerDown };
+  return { onPointerDownCapture };
 }

@@ -136,7 +136,8 @@ the overlay is the reference.
 
 - **Latency budget.** Scratching needs about 10 ms or less from hand to ear. WASAPI shared mode
   measured about 31 ms on the dev machine, so **scratch tuning waits on WASAPI exclusive mode**
-  (phase 2) at 128 to 256 frames. Shared mode still works, it just feels late.
+  (phase 2). Measured there: 8 ms at a 3 ms buffer, 11 ms at 5 ms, 42 ms in shared mode. Shared mode
+  still works, it just feels late.
 - **Scratch input path.** `pointerrawupdate` deltas with their timestamps go to Rust as
   `ScratchMove { deck, delta_turns, at }`. If 1000 Hz mice flood IPC, batch every 2 to 4 ms;
   measure first (risk R2). The engine keeps a target record position, follows it with a

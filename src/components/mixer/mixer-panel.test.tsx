@@ -1,3 +1,4 @@
+import { Profiler } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
@@ -109,4 +110,23 @@ it('routes the headphones and cues channels only once they can be heard', () => 
   fireEvent.doubleClick(mix);
   expect(mix.getAttribute('aria-valuetext')).toBe('Even');
   expect(engine.setMixer).toHaveBeenCalledWith({ type: 'phonesMix', mix: 0.5 });
+});
+
+it('stays still while the engine reports 60 times a second', () => {
+  useEngineStore.setState({ mixer: mixerSnapshot() });
+  usePerformanceStore.setState({ synced: true });
+  const renders = vi.fn();
+  render(
+    <Profiler id="mixer" onRender={renders}>
+      <MixerPanel />
+    </Profiler>,
+  );
+  renders.mockClear();
+  for (let i = 0; i < 10; i += 1) {
+    act(() => {
+      useEngineStore.setState({ mixer: mixerSnapshot() });
+      usePerformanceStore.setState({ grabbedDeck: i % 2 });
+    });
+  }
+  expect(renders).not.toHaveBeenCalled();
 });

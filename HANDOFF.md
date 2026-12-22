@@ -32,6 +32,10 @@ Details are in PLAN.md under phase 2, one "slice built" block each.
 
 **Gotchas**
 
+- Never select a whole engine object in a component that draws controls. Engine updates arrive 60
+  times a second and each one would render it, which delays the mouse. Select the value you draw.
+- Input that must be fast is handled in the capture phase and sent before any store changes. React
+  renders between the capture and bubble phases.
 - Restart the dev app before a scripted check if the page was hot-patched: the script and the UI
   would otherwise hold two copies of the same store.
 - `tests/formats.rs` needs ffmpeg on PATH. Without it the test is skipped locally and fails in CI.
