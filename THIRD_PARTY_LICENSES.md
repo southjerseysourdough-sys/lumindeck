@@ -6,6 +6,19 @@ Lumindeck includes the open source software listed below. This file is generated
 ## Adapted source
 
 - The rotary knob pointer interaction is adapted from [MixCN](https://github.com/melromyeah/MixCN/blob/b347d3c426d78f6bff511767d107dd8eb6782c6a/components/dj/knob.tsx) under the [Apache License 2.0](#apache-license-20). Lumindeck modifies the interaction and draws its own knob.
+- The metal knob face (brushed rings under a conic sheen) is adapted from [audiocn](https://github.com/audiocn/ui/blob/92aabca7b23bb3f44edb276080dbbf9e9874e948/components/ui/knob.tsx) under the MIT License:
+
+```text
+MIT License
+
+Copyright (c) 2026 OrcDev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
 
 ## Rust crates
 

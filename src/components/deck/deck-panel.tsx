@@ -13,6 +13,10 @@ import { useTracksStore } from '@/stores/tracks';
 import { Platter } from './platter';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
+import { Turntable } from './turntable';
+
+/** Decks drawn as a turntable. Deck B joins once the owner has approved the look. */
+const GEAR_DECKS = [0];
 
 const DECK_LETTERS = ['A', 'B', 'C', 'D'];
 const EMPTY_DECK = { track: null, pending: false } as const;
@@ -40,6 +44,7 @@ export function DeckPanel({ deck }: { deck: number }) {
     }),
   );
 
+  const gear = GEAR_DECKS.includes(deck);
   const hasTrack = track?.trackId === live.trackId;
   const focused = usePerformanceStore((s) => s.focusDeck === deck);
   const setFocus = usePerformanceStore((s) => s.setFocus);
@@ -58,6 +63,10 @@ export function DeckPanel({ deck }: { deck: number }) {
     run(live.playing ? engine.pause(deck) : engine.play(deck), 'The engine did not respond');
   };
 
+  const returnToStart = () => {
+    run(engine.seek(deck, 0), 'Could not seek');
+  };
+
   return (
     <section
       aria-label={`Deck ${letter}`}
@@ -68,7 +77,7 @@ export function DeckPanel({ deck }: { deck: number }) {
         setFocus(deck);
       }}
       className={cn(
-        'min-w-0 flex flex-col gap-4 rounded-lg border bg-surface-1 p-4 transition-[border-color,box-shadow] duration-120',
+        '@container min-w-0 flex flex-col gap-4 rounded-lg border bg-surface-1 p-4 transition-[border-color,box-shadow] duration-120',
         focused
           ? 'border-[var(--strip-accent)] shadow-[0_0_0_1px_var(--strip-accent)]'
           : 'border-line',
@@ -91,7 +100,7 @@ export function DeckPanel({ deck }: { deck: number }) {
               <h2 className="truncate text-base font-semibold text-fg" title={track.info.path}>
                 {track.info.title || 'Untitled'}
               </h2>
-              <p className="text-xs text-fg-muted">
+              <p className="truncate text-xs text-fg-muted">
                 {formatRate(track.info.sourceSampleRate)}{' '}
                 {formatChannels(track.info.sourceChannels)}
                 {track.info.sourceSampleRate !== track.sampleRate &&
@@ -107,6 +116,21 @@ export function DeckPanel({ deck }: { deck: number }) {
           )}
         </div>
         <div className="flex gap-2">
+          {gear && hasTrack && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Return to start"
+                  onClick={returnToStart}
+                >
+                  <SkipBack />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Return to start</TooltipContent>
+            </Tooltip>
+          )}
           <Button
             variant="outline"
             className="h-9"
@@ -116,7 +140,7 @@ export function DeckPanel({ deck }: { deck: number }) {
             }}
           >
             {pending ? <Loader2 className="animate-spin" /> : <FolderOpen />}
-            {pending ? 'Loading' : 'Load track'}
+            <span className="@max-[380px]:sr-only">{pending ? 'Loading' : 'Load track'}</span>
           </Button>
           {hasTrack && (
             <Tooltip>
@@ -148,43 +172,58 @@ export function DeckPanel({ deck }: { deck: number }) {
         }}
       />
 
-      <div className="flex justify-center py-1">
-        <Platter deck={deck} loaded={hasTrack} />
-      </div>
+      {gear ? (
+        <Turntable
+          deck={deck}
+          letter={letter}
+          title={track?.info.title ?? ''}
+          loaded={hasTrack}
+          playing={live.playing}
+          onTogglePlay={togglePlay}
+        />
+      ) : (
+        <>
+          <div className="flex justify-center py-1">
+            <Platter deck={deck} loaded={hasTrack} />
+          </div>
 
-      <div className="flex items-center gap-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
+          <div className="flex items-center gap-3">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Return to start"
+                  disabled={!hasTrack}
+                  onClick={returnToStart}
+                  className="flex size-14 items-center justify-center rounded-full border border-line-strong bg-surface-2 text-fg transition-colors duration-120 hover:bg-surface-3 disabled:opacity-40"
+                >
+                  <SkipBack className="size-6" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Return to start</TooltipContent>
+            </Tooltip>
             <button
               type="button"
-              aria-label="Return to start"
+              aria-label={live.playing ? 'Pause' : 'Play'}
+              aria-pressed={live.playing}
               disabled={!hasTrack}
-              onClick={() => {
-                run(engine.seek(deck, 0), 'Could not seek');
-              }}
-              className="flex size-14 items-center justify-center rounded-full border border-line-strong bg-surface-2 text-fg transition-colors duration-120 hover:bg-surface-3 disabled:opacity-40"
+              onClick={togglePlay}
+              className={cn(
+                'flex size-14 items-center justify-center rounded-full border transition-colors duration-120 disabled:opacity-40',
+                live.playing
+                  ? 'border-transparent bg-[var(--strip-accent)] text-primary-foreground'
+                  : 'border-line-strong bg-surface-2 text-fg hover:bg-surface-3',
+              )}
             >
-              <SkipBack className="size-6" />
+              {live.playing ? (
+                <Pause className="size-6" />
+              ) : (
+                <Play className="size-6 translate-x-px" />
+              )}
             </button>
-          </TooltipTrigger>
-          <TooltipContent>Return to start</TooltipContent>
-        </Tooltip>
-        <button
-          type="button"
-          aria-label={live.playing ? 'Pause' : 'Play'}
-          aria-pressed={live.playing}
-          disabled={!hasTrack}
-          onClick={togglePlay}
-          className={cn(
-            'flex size-14 items-center justify-center rounded-full border transition-colors duration-120 disabled:opacity-40',
-            live.playing
-              ? 'border-transparent bg-[var(--strip-accent)] text-primary-foreground'
-              : 'border-line-strong bg-surface-2 text-fg hover:bg-surface-3',
-          )}
-        >
-          {live.playing ? <Pause className="size-6" /> : <Play className="size-6 translate-x-px" />}
-        </button>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

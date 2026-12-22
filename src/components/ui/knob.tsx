@@ -10,9 +10,19 @@ interface KnobProps {
   max: number;
   resetValue: number;
   onValueChange: (value: number) => void;
+  /** `metal` is the hardware look: a brushed cap, a turning skirt and a printed scale. */
+  variant?: 'flat' | 'metal';
 }
 
-export function Knob({ label, value, min, max, resetValue, onValueChange }: KnobProps) {
+export function Knob({
+  label,
+  value,
+  min,
+  max,
+  resetValue,
+  onValueChange,
+  variant = 'flat',
+}: KnobProps) {
   const labelId = useId();
   const drag = useRef<{ pointer: number; y: number; value: number } | null>(null);
   const span = max - min;
@@ -62,7 +72,7 @@ export function Knob({ label, value, min, max, resetValue, onValueChange }: Knob
   return (
     <div className="flex min-w-0 flex-col items-center gap-2">
       <div
-        className="mixer-knob"
+        className={variant === 'metal' ? 'gear-knob' : 'mixer-knob'}
         style={style}
         role="slider"
         tabIndex={0}
@@ -81,10 +91,22 @@ export function Knob({ label, value, min, max, resetValue, onValueChange }: Knob
         }}
         onKeyDown={keyAdjust}
       >
-        <span className="mixer-knob-scale" aria-hidden />
-        <span className="mixer-knob-cap" aria-hidden>
-          <span />
-        </span>
+        {variant === 'metal' ? (
+          <>
+            <span className="gear-knob-scale" aria-hidden />
+            <span className="gear-knob-skirt" aria-hidden />
+            <span className="gear-knob-light" aria-hidden />
+            <span className="gear-knob-face" aria-hidden />
+            <span className="gear-knob-mark" aria-hidden />
+          </>
+        ) : (
+          <>
+            <span className="mixer-knob-scale" aria-hidden />
+            <span className="mixer-knob-cap" aria-hidden>
+              <span />
+            </span>
+          </>
+        )}
       </div>
       <div className="text-center">
         <div id={labelId} className="text-xs font-semibold text-fg-muted">

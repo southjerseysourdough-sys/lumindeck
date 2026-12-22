@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './styles/gear.css' layer(components);
 
 @custom-variant dark (&:is(.dark *));
 
@@ -149,11 +150,11 @@
   }
 
   .mixer-strips {
-    @apply grid grid-cols-[1fr_0.7fr_1fr] gap-2;
+    @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2;
   }
 
   .mixer-strip {
-    @apply grid min-w-0 grid-rows-[auto_1fr_auto] justify-items-center gap-3 rounded-md border border-line bg-bg p-3;
+    @apply grid min-w-0 grid-rows-[auto_1fr_auto] justify-items-center gap-3 rounded-md border border-line bg-bg px-2 py-3;
   }
 
   .mixer-strip-title {
@@ -162,7 +163,7 @@
   }
 
   .mixer-strip-controls {
-    @apply flex min-h-28 items-center justify-center gap-5 self-start;
+    @apply flex min-h-28 items-center justify-center gap-2 self-start;
   }
 
   .mixer-switch {
@@ -357,7 +358,8 @@
     padding: 0.75rem;
   }
 
-  [data-deck-index] canvas {
+  /* The position bar only: the platter must stay round. */
+  [data-deck-index] canvas[role='slider'] {
     height: 2.25rem;
   }
 
@@ -378,6 +380,10 @@
   .mixer-channel-fader,
   .mixer-fader-slot {
     height: 5.5rem;
+  }
+
+  .gear-strip-throw {
+    height: 9.25rem;
   }
 }
 

@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Slider, ToggleGroup } from 'radix-ui';
-import { toast } from 'sonner';
 import { Knob } from '@/components/ui/knob';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
-import { engine, errorMessage } from '@/lib/engine/client';
+import { useEngineControl } from '@/hooks/use-engine-control';
+import { engine } from '@/lib/engine/client';
 import type {
   CrossfadeCurve,
   MixerChannel,
@@ -13,6 +13,7 @@ import type {
 } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
+import { GearStrip } from './gear-strip';
 
 const choices = {
   a: 'A',
@@ -23,45 +24,15 @@ const choices = {
 const toggleClass =
   'min-h-9 rounded px-2.5 text-xs font-semibold text-fg-muted hover:text-fg data-[state=on]:bg-surface-3 data-[state=on]:text-fg data-[state=on]:shadow-[inset_0_0_0_1px_var(--line-strong)]';
 
-/** Keep the visible control responsive and coalesce motion while IPC is in flight. */
+/** Mixer decks drawn with the hardware look. Deck B joins once the owner has approved it. */
+const GEAR_DECKS = [0];
+
 function useMixerControl<T>(initial: T, command: (value: T) => MixerControl) {
-  const [value, setValue] = useState(initial);
-  const sendState = useRef({
-    accepted: initial,
-    pending: null as { value: T } | null,
-    busy: false,
-  });
-
-  function change(next: T) {
-    setValue(next);
-    const queue = sendState.current;
-    queue.pending = { value: next };
-    if (queue.busy) return;
-    queue.busy = true;
-    const takePending = () => {
-      const pending = queue.pending;
-      queue.pending = null;
-      return pending;
-    };
-    void (async () => {
-      for (let pending = takePending(); pending; pending = takePending()) {
-        const latest = pending.value;
-        if (Object.is(latest, queue.accepted)) continue;
-        try {
-          await engine.setMixer(command(latest));
-          queue.accepted = latest;
-        } catch (error) {
-          if (!queue.pending) {
-            setValue(queue.accepted);
-            toast.error('Could not update the mixer', { description: errorMessage(error) });
-          }
-        }
-      }
-      queue.busy = false;
-    })();
-  }
-
-  return [value, change] as const;
+  return useEngineControl(
+    initial,
+    (value: T) => engine.setMixer(command(value)),
+    'Could not update the mixer',
+  );
 }
 
 function PeakMeter({ deck, label }: { deck?: number; label: string }) {
@@ -111,6 +82,21 @@ function MixerChannelStrip({ deck, initial }: { deck: number; initial: MixerChan
     deck,
     side: value,
   }));
+
+  if (GEAR_DECKS.includes(deck)) {
+    return (
+      <GearStrip
+        deck={deck}
+        letter={letter}
+        trim={trim}
+        onTrim={setTrim}
+        level={level}
+        onLevel={setLevel}
+        side={side}
+        onSide={setSide}
+      />
+    );
+  }
 
   return (
     <section className="mixer-strip" data-deck-color={letter} aria-label={`Channel ${letter}`}>

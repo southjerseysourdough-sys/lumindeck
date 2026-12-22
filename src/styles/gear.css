@@ -1,0 +1,510 @@
+/*
+ * Hardware look for the turntable and mixer strip: see "Visual direction: real gear" in
+ * DESIGN.md. Light comes from the upper left. Shading sits on parts that stay still; only knurling
+ * and marks turn.
+ */
+:root {
+  --gear-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .92 .5 .5 0 0 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+  --gear-print: #d9d1c5;
+  --gear-print-dim: #978d80;
+}
+
+/* Powder-coated metal, with a bright machined edge toward the light. */
+.gear-plinth,
+.gear-strip {
+  position: relative;
+  border-radius: 9px;
+  background:
+    var(--gear-grain), radial-gradient(120% 110% at 12% 0%, #ffffff12, transparent 55%),
+    linear-gradient(160deg, #3a3733, #282623 48%, #1c1a18);
+  box-shadow:
+    inset 1px 1px 0 #ffffff2e,
+    inset -1px -1px 0 #000000a6,
+    inset 0 0 0 1px #0000004d,
+    0 2px 3px #000000b3,
+    0 12px 26px #00000080;
+}
+
+.gear-plinth {
+  width: 100%;
+  container-type: inline-size;
+}
+
+.gear-legend {
+  color: var(--gear-print);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+/* Start/stop: a satin metal key that travels into the plinth. */
+.gear-start {
+  position: absolute;
+  bottom: 2.6%;
+  left: 2.2%;
+  display: grid;
+  align-content: center;
+  width: max(38px, 10.6cqw);
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background:
+    var(--gear-grain), linear-gradient(145deg, #dad5cc, #a29d95 42%, #7f7b74 75%, #97928a);
+  box-shadow:
+    inset 1px 1px 0 #ffffffb3,
+    inset -1px -1px 1px #0006,
+    0 0 0 1.5px #0c0b0a,
+    1px 3px 5px #000000b3;
+  color: #1c1a17;
+  font-size: max(9px, 2.15cqw);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.12;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.gear-start kbd {
+  color: #2b2823;
+  font-family: inherit;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.gear-start:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 1px 2px 3px #0007,
+    0 0 0 1.5px #0c0b0a;
+}
+
+.gear-start:disabled {
+  filter: brightness(0.62);
+}
+
+.gear-start[aria-pressed='true'] {
+  box-shadow:
+    inset 1px 1px 0 #ffffffb3,
+    inset -1px -1px 1px #0006,
+    0 0 0 1.5px #0c0b0a,
+    0 0 0 3px var(--strip-accent),
+    0 0 14px color-mix(in oklab, var(--strip-accent) 45%, transparent);
+}
+
+/* 33 / 45 */
+.gear-speed {
+  position: absolute;
+  right: calc(1.6% + max(48px, 11.6cqw) + 6px);
+  bottom: 2.6%;
+  display: flex;
+  gap: 4px;
+}
+
+.gear-speed-key,
+.gear-range,
+.gear-assign-key {
+  position: relative;
+  border-radius: 4px;
+  background: var(--gear-grain), linear-gradient(165deg, #4d4943, #302d29 55%, #23211e);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff33,
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--gear-print);
+  font-size: max(10px, 2.4cqw);
+  font-weight: 700;
+}
+
+.gear-speed-key {
+  width: max(36px, 7.6cqw);
+  height: 24px;
+}
+
+/* The key is slim; its target is not. */
+.gear-speed-key::before,
+.gear-range::before {
+  position: absolute;
+  inset: -7px -2px;
+  content: '';
+}
+
+.gear-speed-key::after {
+  position: absolute;
+  top: 3px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: #16130f;
+  content: '';
+}
+
+.gear-speed-key {
+  padding-top: 4px;
+}
+
+.gear-speed-key[data-state='on']::after {
+  background: var(--strip-accent);
+  box-shadow: 0 0 5px var(--strip-accent);
+}
+
+.gear-speed-key:active,
+.gear-range:active,
+.gear-assign-key:active {
+  transform: translateY(1px);
+}
+
+/* Pitch fader */
+.gear-pitch {
+  position: absolute;
+  top: 34%;
+  right: 1.6%;
+  bottom: 2.6%;
+  display: flex;
+  width: max(48px, 11.6cqw);
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.gear-pitch-value {
+  width: 100%;
+  border-radius: 3px;
+  background: #0b0a09;
+  box-shadow:
+    inset 0 1px 3px #000,
+    0 1px 0 #ffffff1f;
+  color: var(--strip-accent);
+  font-family: var(--font-mono);
+  font-size: max(9px, 2.35cqw);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.gear-pitch-slot {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  justify-content: flex-end;
+  padding-right: 7px;
+}
+
+.gear-pitch .gear-fader-cap {
+  width: 28px;
+}
+
+.gear-pitch-marks,
+.gear-fader-marks {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.gear-pitch-marks {
+  right: 0;
+}
+
+.gear-pitch-marks span,
+.gear-fader-marks span {
+  display: flex;
+  height: 0;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--gear-print);
+  font-size: max(8px, 1.9cqw);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.gear-pitch-marks span::after,
+.gear-fader-marks span::after {
+  width: 6px;
+  height: 1px;
+  margin-left: auto;
+  background: var(--gear-print-dim);
+  content: '';
+}
+
+.gear-pitch-marks span::after {
+  position: absolute;
+  left: 17px;
+  width: 5px;
+}
+
+.gear-pitch-marks span[data-major]::after,
+.gear-fader-marks span[data-major]::after {
+  background: var(--gear-print);
+}
+
+.gear-fader {
+  position: relative;
+  display: flex;
+  width: 36px;
+  height: 100%;
+  touch-action: none;
+  justify-content: center;
+}
+
+/* A slot cut through the panel. */
+.gear-fader-rail {
+  position: relative;
+  width: 5px;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #000, #12110f 60%, #000);
+  box-shadow:
+    inset 1px 1px 2px #000,
+    1px 1px 0 #ffffff2b,
+    -0.5px -0.5px 0 #000;
+}
+
+/* Ribbed cap with a scooped centre and a painted line. */
+.gear-fader-cap {
+  display: block;
+  width: 32px;
+  height: 17px;
+  border-radius: 3px;
+  background:
+    linear-gradient(#f6f0e6, #f6f0e6) center / 100% 1.5px no-repeat,
+    linear-gradient(
+      180deg,
+      #8a857c 0 4%,
+      #57534c 8% 18%,
+      #2c2a26 22%,
+      #45413b 27% 32%,
+      #1f1d1a 40%,
+      #14130f 50%,
+      #2a2824 60%,
+      #47433d 68% 73%,
+      #24221f 78%,
+      #38352f 84% 94%,
+      #0f0e0c
+    );
+  box-shadow:
+    inset 1px 0 0 #ffffff2b,
+    inset -1px 0 0 #0008,
+    0 0 0 0.5px #0b0a09,
+    2px 5px 6px #000000b8,
+    1px 2px 2px #0009;
+  cursor: grab;
+}
+
+.gear-fader-cap:active {
+  cursor: grabbing;
+}
+
+.gear-zero-led {
+  position: absolute;
+  top: calc(50% - 2px);
+  right: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #1b2a1f;
+  box-shadow: inset 0 0 1px #000;
+}
+
+.gear-zero-led[data-lit] {
+  background: var(--ok);
+  box-shadow: 0 0 5px var(--ok);
+}
+
+.gear-range {
+  width: 100%;
+  min-width: 36px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* Mixer strip */
+.gear-strip {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+}
+
+.gear-strip-name {
+  color: var(--strip-accent);
+}
+
+.gear-strip-throw {
+  display: flex;
+  height: 210px;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.gear-fader-marks {
+  position: static;
+  width: 20px;
+  padding-block: 8px;
+}
+
+.gear-fader-marks span {
+  font-size: 10px;
+}
+
+.gear-assign {
+  display: flex;
+  gap: 3px;
+}
+
+.gear-assign-key {
+  min-width: 34px;
+  height: 36px;
+  padding-inline: 4px;
+  font-size: 11px;
+}
+
+.gear-assign-key:not([data-state='on']) {
+  color: var(--gear-print-dim);
+}
+
+.gear-assign-key[data-state='on'] {
+  background: var(--gear-grain), linear-gradient(165deg, #2b2825, #3b3833);
+  box-shadow:
+    inset 0 2px 4px #000c,
+    inset 0 -2px 0 var(--strip-accent),
+    0 0 0 1px #0c0b0a;
+  color: var(--fg);
+}
+
+/* LED ladder: dark lenses in a recessed window, lit from the bottom. */
+.gear-meter {
+  --lit: 0;
+  position: relative;
+  display: flex;
+  width: 30px;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.gear-meter > span {
+  --led: var(--ok);
+  --on: clamp(0, var(--lit) - var(--i) + 1, 1);
+  position: relative;
+  width: 11px;
+  flex: 1;
+  border-radius: 1.5px;
+  background: color-mix(in oklab, var(--led) calc(12% + var(--on) * 88%), #0b0a09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / calc(0.08 + var(--on) * 0.4)),
+    0 0 0 1px #0a0908,
+    0 0 calc(var(--on) * 6px) color-mix(in oklab, var(--led) 60%, transparent);
+}
+
+.gear-meter > span[data-tone='warn'] {
+  --led: var(--warn);
+}
+
+.gear-meter > span[data-tone='clip'] {
+  --led: var(--danger);
+}
+
+.gear-meter small {
+  position: absolute;
+  top: 50%;
+  left: 15px;
+  color: var(--gear-print);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 0;
+}
+
+/*
+ * Metal knob. The face recipe (brushed rings under a conic sheen) is adapted from audiocn's
+ * KnobCap: https://github.com/audiocn/ui/blob/92aabca7b23bb3f44edb276080dbbf9e9874e948/components/ui/knob.tsx
+ * MIT, Copyright (c) 2026 OrcDev.
+ */
+.gear-knob {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.gear-knob > span {
+  position: absolute;
+  border-radius: 50%;
+}
+
+/* Printed scale: eleven marks over 270 degrees. */
+.gear-knob-scale {
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 224deg,
+    var(--gear-print) 0 2deg,
+    transparent 2deg 27deg
+  );
+  mask:
+    conic-gradient(from 223deg, #000 0 274deg, transparent 274deg),
+    radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
+  mask-composite: intersect;
+}
+
+.gear-knob-skirt {
+  inset: 8px;
+  transform: rotate(var(--knob-turn));
+  background: repeating-conic-gradient(#0d0c0b 0 4deg, #4b4741 5deg 7deg, #0d0c0b 8deg 9deg);
+}
+
+.gear-knob-light {
+  inset: 8px;
+  background: linear-gradient(140deg, #ffffff42, transparent 42%, #000000a6);
+  box-shadow:
+    0 0 0 1px #0b0a09,
+    1px 2px 2px #0009,
+    4px 8px 9px #000000a8;
+}
+
+.gear-knob-face {
+  --sheen: #00000057;
+  inset: 13px;
+  background:
+    linear-gradient(140deg, #ffffff40, transparent 45%, #00000059),
+    repeating-radial-gradient(circle, #00000014 0 0.7px, transparent 0.7px 1.4px),
+    conic-gradient(
+      from 15deg,
+      var(--sheen),
+      transparent 9%,
+      var(--sheen) 21%,
+      transparent 32%,
+      #00000080 46%,
+      transparent 58%,
+      var(--sheen) 70%,
+      transparent 83%,
+      var(--sheen)
+    ),
+    #b9b4ab;
+  box-shadow:
+    inset 0.5px 1px 0.5px #ffffff8c,
+    inset -0.5px -1px 1px #0009,
+    0 0 0 1px #0d0c0b;
+}
+
+.gear-knob > .gear-knob-mark {
+  top: 9px;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 17px;
+  transform: rotate(var(--knob-turn));
+  transform-origin: 50% 23px;
+  border-radius: 1.5px;
+  background: #14110d;
+  box-shadow:
+    inset 0 0 0 0.75px var(--strip-accent),
+    0.5px 0.5px 0 #ffffff66;
+}
