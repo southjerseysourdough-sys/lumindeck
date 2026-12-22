@@ -83,6 +83,7 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 | Drag a fader, crossfader or pitch  | Adjust (Radix Slider).                                      |
 | Click overview waveform            | Seek (existing position bar behaviour).                     |
 | Wheel over the scrolling waveforms | Zoom both decks, 2 to 32 seconds across.                    |
+| Hold a cue pad                     | Same as its key. Right-click clears a hot cue.              |
 | Click a deck's trim                | Set the channel trim so the track matches others.           |
 | Click a deck's key                 | Switch both decks between Camelot and note names.           |
 

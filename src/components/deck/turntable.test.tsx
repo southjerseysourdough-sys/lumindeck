@@ -30,6 +30,8 @@ const snapshot: DeckSnapshot = {
   pitch: 1,
   keyLock: false,
   keyShift: 0,
+  cue: 0,
+  previewing: false,
 };
 
 const onTogglePlay = vi.fn();

@@ -26,7 +26,12 @@
 }
 
 .gear-plinth {
-  width: 100%;
+  /* Everything above and below it on the page. In a low window the turntable gives way first. */
+  --around: 494px;
+
+  align-self: center;
+  width: min(100%, (100vh - var(--around)) * var(--aspect));
+  aspect-ratio: var(--aspect);
   container-type: inline-size;
 }
 
@@ -169,6 +174,49 @@
   line-height: 22px;
   text-align: center;
   user-select: none;
+}
+
+.gear-pads {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.gear-pad {
+  height: 30px;
+  touch-action: none;
+  border-radius: 4px;
+  background: var(--gear-grain), linear-gradient(165deg, #4d4943, #302d29 55%, #23211e);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff33,
+    inset 0 -3px 0 -1px var(--cue, transparent),
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--gear-print);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gear-pad[data-set] {
+  background: var(--cue);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff66,
+    0 0 0 1px #0c0b0a,
+    0 0 8px -2px var(--cue);
+  color: #0c0b0a;
+}
+
+.gear-pad-cue {
+  --cue: var(--strip-accent);
+}
+
+.gear-pad:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.gear-pad:disabled {
+  --cue: transparent;
+  color: var(--gear-print-dim);
 }
 
 /* 33 / 45 */
@@ -978,5 +1026,12 @@
 
   .gear-strip .gear-fader-marks {
     width: 7px;
+  }
+}
+
+/* Matches the tighter spacing in App.tsx and deck-panel.tsx. */
+@media (max-height: 820px) {
+  .gear-plinth {
+    --around: 446px;
   }
 }

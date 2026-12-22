@@ -17,6 +17,7 @@ import { useEngineStore } from '@/stores/engine';
 import { startBendSync, startCrossfaderSync } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
+import { startCueSync } from '@/stores/cues';
 
 function isAudioPath(path: string): boolean {
   const ext = path.split('.').pop()?.toLowerCase() ?? '';
@@ -37,6 +38,7 @@ export function App() {
   useEffect(() => startCrossfaderSync(), []);
   useEffect(() => startBendSync(), []);
   useEffect(() => startWaveformSync(), []);
+  useEffect(() => startCueSync(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,7 +110,7 @@ export function App() {
         />
         <main
           className={cn(
-            'flex flex-1 flex-col gap-4 overflow-auto p-4 transition-colors duration-180 [@media(max-height:760px)]:gap-2 [@media(max-height:760px)]:py-2',
+            'flex flex-1 flex-col gap-4 overflow-auto p-4 transition-colors duration-180 [@media(max-height:820px)]:gap-2 [@media(max-height:820px)]:py-2',
             dropping && 'bg-surface-1',
           )}
         >

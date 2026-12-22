@@ -10,6 +10,7 @@ import {
   type PerformanceAction,
 } from '@/lib/performance/keymap';
 import { heldPitch } from '@/lib/performance/pitch';
+import { clearHotCue, pressCue, pressHotCue, releaseCue, releaseCues } from '@/stores/cues';
 import { deckSnapshot, useEngineStore } from '@/stores/engine';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
@@ -36,7 +37,9 @@ function playPause(otherDeck: boolean) {
   const deck = targetDeck(otherDeck);
   const snapshot = deckSnapshot(deck);
   if (!snapshot || snapshot.trackId === 0) return;
-  const action = snapshot.playing ? engine.pause(deck) : engine.play(deck);
+  // While a cue is held, play keeps the deck going.
+  const stop = snapshot.playing && !snapshot.previewing;
+  const action = stop ? engine.pause(deck) : engine.play(deck);
   action.catch((error: unknown) => {
     toast.error('The engine did not respond', { description: errorMessage(error) });
   });
@@ -102,6 +105,12 @@ export function usePerformanceKeys(): void {
         case 'playPause':
           playPause(action.otherDeck);
           break;
+        case 'cue':
+          pressCue(targetDeck(action.otherDeck), code);
+          break;
+        case 'hotCue':
+          pressHotCue(targetDeck(action.otherDeck), action.slot, code);
+          break;
         case 'cut':
           state.pressCut(code);
           break;
@@ -147,13 +156,20 @@ export function usePerformanceKeys(): void {
         }
         case 'releaseAll':
           state.releaseAll();
+          releaseCues();
           break;
       }
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
+      if (event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
       const action = resolveKey(event.code, event.shiftKey);
+      if (event.ctrlKey) {
+        if (action?.type !== 'hotCue') return;
+        event.preventDefault();
+        if (!event.repeat) clearHotCue(targetDeck(action.otherDeck), action.slot);
+        return;
+      }
       if (!action || controlUsesArrow(event.code, event.target)) return;
       event.preventDefault();
       if (event.repeat) return;
@@ -167,6 +183,7 @@ export function usePerformanceKeys(): void {
         event.preventDefault();
       }
       const state = store.getState();
+      if (action.type === 'cue' || action.type === 'hotCue') releaseCue(event.code);
       if (action.type === 'cut') state.releaseCut(event.code);
       if (action.type === 'glide') state.releaseGlide(event.code);
       if (action.type === 'sweep') state.releaseSweep(event.code);
@@ -185,6 +202,7 @@ export function usePerformanceKeys(): void {
 
     const onBlur = () => {
       store.getState().releaseAll();
+      releaseCues();
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -198,6 +216,7 @@ export function usePerformanceKeys(): void {
       window.removeEventListener('pointerup', onPointerUp);
       if (frame !== 0) cancelAnimationFrame(frame);
       store.getState().releaseAll();
+      releaseCues();
     };
   }, []);
 }

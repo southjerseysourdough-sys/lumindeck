@@ -15,6 +15,8 @@ const base: DeckSnapshot = {
   pitch: 1,
   keyLock: false,
   keyShift: 0,
+  cue: 0,
+  previewing: false,
 };
 
 describe('ClockSync', () => {

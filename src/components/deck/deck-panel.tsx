@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTracksStore } from '@/stores/tracks';
+import { CuePads } from './cue-pads';
 import { KeyControls } from './key-controls';
 import { PositionBar } from './position-bar';
 import { TimeReadout } from './time-readout';
@@ -36,7 +37,8 @@ export function DeckPanel({ deck }: { deck: number }) {
       const d = s.decks[deck];
       return {
         trackId: d?.trackId ?? 0,
-        playing: d?.playing ?? false,
+        // A deck that only plays while a cue is held counts as stopped.
+        playing: (d?.playing ?? false) && !d?.previewing,
         decoding: d?.loading ?? false,
       };
     }),
@@ -74,7 +76,7 @@ export function DeckPanel({ deck }: { deck: number }) {
         setFocus(deck);
       }}
       className={cn(
-        '@container min-w-0 flex flex-col gap-4 rounded-lg border bg-surface-1 p-4 transition-[border-color,box-shadow] duration-120',
+        '@container min-w-0 flex flex-col gap-3 rounded-lg border bg-surface-1 p-4 [@media(max-height:820px)]:gap-2 transition-[border-color,box-shadow] duration-120',
         focused
           ? 'border-[var(--strip-accent)] shadow-[0_0_0_1px_var(--strip-accent)]'
           : 'border-line',
@@ -170,6 +172,7 @@ export function DeckPanel({ deck }: { deck: number }) {
         }}
       />
 
+      <CuePads deck={deck} letter={letter} />
       <KeyControls deck={deck} letter={letter} />
 
       <Turntable

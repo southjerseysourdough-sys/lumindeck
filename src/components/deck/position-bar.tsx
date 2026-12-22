@@ -4,6 +4,8 @@ import { formatTime } from '@/lib/format';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { BINS_PER_SECOND } from '@/lib/waveform/bins';
 import { bandColors, drawColumns, type BandColors } from '@/lib/waveform/draw';
+import { cueColors, cueMarks, drawCues } from '@/lib/waveform/cues';
+import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
 import { deckWaveform } from '@/stores/waveforms';
 
@@ -30,6 +32,7 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
   const lastAria = useRef({ second: -1, duration: -1 });
   const colors = useRef({ line: '', head: '', glow: '' });
   const bands = useRef<BandColors>(['', '', '']);
+  const cues = useRef<string[]>([]);
   const picture = useRef<{ key: string; canvas: OffscreenCanvas } | null>(null);
 
   useEffect(() => {
@@ -39,6 +42,7 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
       glow: cssVar(deck === 1 ? '--deck-b' : '--lumen'),
     };
     bands.current = bandColors(deck);
+    cues.current = cueColors();
   }, [deck]);
 
   useAnimationFrame((nowMs) => {
@@ -106,6 +110,12 @@ export function PositionBar({ deck, disabled, onSeek }: PositionBarProps) {
         strip(0, played, 0.35);
         strip(played, width, 1);
       }
+
+      const set = deckCues(deck);
+      const hotCues = set?.trackId === snap?.trackId ? set?.cues : undefined;
+      const marks = cueMarks(hotCues, (snap?.cue ?? 0) / sampleRate, cues.current, c.head);
+      const secondsPerPixel = total / sampleRate / width;
+      drawCues(ctx, marks, { width, height, leftSeconds: 0, secondsPerPixel }, dpr, false);
 
       const x = Math.round(width * playedFraction);
       ctx.save();

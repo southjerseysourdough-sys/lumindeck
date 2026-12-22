@@ -28,6 +28,8 @@ it('updates the accessible duration on replacement and clears the position on ej
     pitch: 1,
     keyLock: false,
     keyShift: 0,
+    cue: 0,
+    previewing: false,
   };
   const onSeek = vi.fn();
   useEngineStore.setState({ decks: [track] });

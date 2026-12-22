@@ -21,6 +21,9 @@ pub const MAX_DECKS: usize = 4;
 pub const MAX_BLOCK_FRAMES: usize = 4096;
 /// Fade length for play, pause and seek, in frames (about 5 ms at 48 kHz).
 const RAMP_FRAMES: f32 = 256.0;
+/// Fade-in when a cue starts, in frames (about 1 ms): cues sit right on a beat, and a slow fade
+/// would take the punch out of it.
+const CUE_RISE_FRAMES: f32 = 48.0;
 const COMMAND_CAPACITY: usize = 256;
 const GARBAGE_CAPACITY: usize = 64;
 
@@ -42,6 +45,26 @@ pub enum EngineCommand {
     },
     /// Moves the playhead to a frame position (engine rate).
     Seek {
+        deck: usize,
+        frame: f64,
+    },
+    /// The cue button goes down. Playing: stop and go back to the cue. Stopped on the cue: play
+    /// until [`CueEnd`](Self::CueEnd). Stopped anywhere else, or held by a hand: put the cue here.
+    Cue {
+        deck: usize,
+    },
+    /// A hot cue goes down: jump there. A stopped deck plays from it until
+    /// [`CueEnd`](Self::CueEnd).
+    HotCue {
+        deck: usize,
+        frame: f64,
+    },
+    /// The cue or hot cue is let go: a deck that only played because of it goes back to it.
+    CueEnd {
+        deck: usize,
+    },
+    /// Puts the cue at a frame position without moving the record.
+    SetCue {
         deck: usize,
         frame: f64,
     },
@@ -139,6 +162,8 @@ struct Deck {
     running: bool,
     gain: f32,
     target: f32,
+    /// Gain per frame while fading in.
+    rise: f32,
     pending_seek: Option<f64>,
     platter: Platter,
     /// Tempo ratio the motor drives at.
@@ -149,6 +174,9 @@ struct Deck {
     hand: Option<f64>,
     /// Released on a stopped deck and still sliding.
     coasting: bool,
+    cue: f64,
+    /// Where the deck goes back to when the cue that made it play is let go.
+    preview: Option<f64>,
 }
 
 impl Deck {
@@ -160,16 +188,26 @@ impl Deck {
             running: false,
             gain: 0.0,
             target: 0.0,
+            rise: 1.0 / RAMP_FRAMES,
             pending_seek: None,
             platter: Platter::new(sample_rate),
             pitch: 1.0,
             bend: 1.0,
             hand: None,
             coasting: false,
+            cue: 0.0,
+            preview: None,
         }
     }
 
     fn play(&mut self) {
+        // Pressed while a cue is held, this is what keeps the deck going when it is let go.
+        self.preview = None;
+        self.rise = 1.0 / RAMP_FRAMES;
+        self.start();
+    }
+
+    fn start(&mut self) {
         if self.track.is_none() {
             return;
         }
@@ -187,6 +225,7 @@ impl Deck {
 
     fn pause(&mut self) {
         self.intent = false;
+        self.preview = None;
         if self.hand.is_some() {
             // The hand keeps the record sounding; the motor is simply off at release.
             return;
@@ -200,6 +239,7 @@ impl Deck {
 
     fn seek(&mut self, frame: f64) {
         let frame = frame.max(0.0);
+        self.rise = 1.0 / RAMP_FRAMES;
         if self.hand.is_some() {
             self.position = frame;
             self.hand = Some(frame);
@@ -210,6 +250,55 @@ impl Deck {
         } else {
             self.position = frame;
             self.pending_seek = None;
+        }
+    }
+
+    fn set_cue(&mut self, frame: f64) {
+        if frame.is_finite() {
+            self.cue = frame.max(0.0);
+        }
+    }
+
+    fn cue(&mut self) {
+        if self.track.is_none() {
+            return;
+        }
+        let here = self.pending_seek.unwrap_or(self.position);
+        if self.hand.is_some() {
+            self.cue = here;
+        } else if self.intent {
+            self.seek(self.cue);
+            self.pause();
+        } else if (here - self.cue).abs() < 1.0 {
+            self.hot_cue(self.cue);
+        } else {
+            // A record that is still sliding stops where the cue was put.
+            self.seek(here);
+            self.pause();
+            self.cue = here;
+        }
+    }
+
+    fn hot_cue(&mut self, frame: f64) {
+        if self.track.is_none() || !frame.is_finite() {
+            return;
+        }
+        let frame = frame.max(0.0);
+        self.seek(frame);
+        self.rise = 1.0 / CUE_RISE_FRAMES;
+        // Under a hand, or on a playing deck, a jump is all there is to do.
+        if self.hand.is_none() && (!self.intent || self.preview.is_some()) {
+            self.preview = Some(frame);
+            self.start();
+        }
+    }
+
+    fn cue_end(&mut self) {
+        if let Some(back) = self.preview.take() {
+            if self.hand.is_none() {
+                self.seek(back);
+            }
+            self.pause();
         }
     }
 
@@ -289,6 +378,17 @@ impl Deck {
         for step in path {
             let pos = self.position;
             if pos >= ready as f64 {
+                if let Some(seek) = self.pending_seek.take() {
+                    // Silent already, so there is no fade to wait for.
+                    self.position = seek;
+                    self.gain = 0.0;
+                    if self.intent {
+                        self.target = 1.0;
+                    } else {
+                        self.running = false;
+                    }
+                    return (made, pos);
+                }
                 if self.hand.is_some() {
                     // A hand can push past what is decoded; pin the record there.
                     self.position = (ready as f64 - 1.0).max(0.0);
@@ -329,7 +429,7 @@ impl Deck {
             }
 
             if self.gain < self.target {
-                self.gain = (self.gain + ramp).min(self.target);
+                self.gain = (self.gain + self.rise).min(self.target);
             } else if self.gain > self.target {
                 self.gain = (self.gain - ramp).max(self.target);
                 if self.gain <= 0.0 {
@@ -440,6 +540,8 @@ impl Deck {
                 engine_time_ns,
                 sample_rate,
                 pitch: self.pitch,
+                cue: self.cue,
+                previewing: self.preview.is_some(),
                 ..DeckSnapshot::default()
             },
         }
@@ -609,6 +711,26 @@ impl Renderer {
                 EngineCommand::Seek { deck, frame } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.seek(frame);
+                    }
+                }
+                EngineCommand::Cue { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.cue();
+                    }
+                }
+                EngineCommand::HotCue { deck, frame } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.hot_cue(frame);
+                    }
+                }
+                EngineCommand::CueEnd { deck } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.cue_end();
+                    }
+                }
+                EngineCommand::SetCue { deck, frame } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.set_cue(frame);
                     }
                 }
                 EngineCommand::SetPitch { deck, ratio } => {
@@ -1232,6 +1354,137 @@ mod tests {
             (pos - expected).abs() <= 1.0,
             "pos {pos} expected {expected}"
         );
+    }
+
+    fn loaded(frames: usize) -> (Renderer, EngineLink) {
+        let (r, mut link) = create(RATE);
+        let track = constant_track(frames, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        (r, link)
+    }
+
+    fn after(r: &mut Renderer, link: &mut EngineLink, command: EngineCommand) -> DeckSnapshot {
+        push(link, command);
+        let _ = render(r, 1024);
+        link.shared.decks[0].snapshot()
+    }
+
+    #[test]
+    fn the_cue_button_sets_previews_and_returns() {
+        let (mut r, mut link) = loaded(96_000);
+        let (r, link) = (&mut r, &mut link);
+        let seek = |frame| EngineCommand::Seek { deck: 0, frame };
+
+        // Stopped away from the cue: the cue moves here and nothing plays.
+        after(r, link, seek(20_000.0));
+        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        assert_eq!((s.cue, s.position, s.playing), (20_000.0, 20_000.0, false));
+
+        // Stopped on it: plays while held, then goes back.
+        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        assert!(s.playing && s.previewing);
+        assert_eq!(s.position, 21_024.0);
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert_eq!((s.position, s.playing), (20_000.0, false));
+        assert!(!s.previewing && s.rate == 0.0);
+
+        // Play while it is held keeps the deck going.
+        after(r, link, EngineCommand::Cue { deck: 0 });
+        let s = after(r, link, EngineCommand::Play { deck: 0 });
+        assert!(s.playing && !s.previewing);
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert!(s.playing && s.position > 22_000.0);
+
+        // Playing: stops and goes back, and letting go changes nothing.
+        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        assert_eq!((s.position, s.playing), (20_000.0, false));
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert_eq!((s.position, s.playing), (20_000.0, false));
+
+        // Under a hand it marks the spot.
+        after(r, link, seek(30_000.0));
+        after(r, link, EngineCommand::ScratchGrab { deck: 0 });
+        let s = after(r, link, EngineCommand::Cue { deck: 0 });
+        assert!((s.cue - 30_000.0).abs() < 1.0 && !s.previewing);
+    }
+
+    #[test]
+    fn hot_cues_jump_while_playing_and_preview_while_stopped() {
+        let (mut r, mut link) = loaded(96_000);
+        let (r, link) = (&mut r, &mut link);
+        let hot = |frame| EngineCommand::HotCue { deck: 0, frame };
+
+        let s = after(r, link, hot(40_000.0));
+        assert!(s.previewing && s.position == 41_024.0);
+        // Another one takes over, and it is where the deck stops.
+        let s = after(r, link, hot(60_000.0));
+        assert!(s.previewing && s.position > 60_000.0);
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert_eq!((s.position, s.playing), (60_000.0, false));
+
+        after(r, link, EngineCommand::Play { deck: 0 });
+        let s = after(r, link, hot(10_000.0));
+        assert!(s.playing && !s.previewing);
+        assert!((s.position - (11_024.0 - f64::from(RAMP_FRAMES))).abs() <= 1.0);
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert!(s.playing && s.position > 11_000.0);
+
+        // Letting go while a hand is on the record leaves the record to the hand.
+        after(r, link, EngineCommand::Pause { deck: 0 });
+        after(r, link, hot(50_000.0));
+        after(r, link, EngineCommand::ScratchGrab { deck: 0 });
+        let s = after(r, link, EngineCommand::CueEnd { deck: 0 });
+        assert!(
+            !s.playing && s.position > 51_000.0 && s.position < 51_600.0,
+            "{s:?}"
+        );
+
+        // The cue point itself never moved.
+        assert_eq!(s.cue, 0.0);
+    }
+
+    #[test]
+    fn cues_keep_the_attack_and_do_not_click() {
+        let (mut r, mut link) = loaded(96_000);
+        push(
+            &mut link,
+            EngineCommand::HotCue {
+                deck: 0,
+                frame: 40_000.0,
+            },
+        );
+        let out = render(&mut r, 2048);
+        let left: Vec<f32> = out.iter().step_by(2).copied().collect();
+        let first = left.iter().position(|s| *s > 0.0).unwrap();
+        let full = left.iter().position(|s| *s > 0.95 * left[2047]).unwrap();
+        // The EQ takes a moment to settle on top of the 48 frame fade; playing takes over 256.
+        assert!(full - first < 160, "{} frames to full level", full - first);
+        assert!(left.windows(2).all(|w| (w[1] - w[0]).abs() < 0.03));
+    }
+
+    #[test]
+    fn a_jump_away_from_the_end_of_the_track_is_not_lost() {
+        let (mut r, mut link) = loaded(10_000);
+        let (r, link) = (&mut r, &mut link);
+        after(
+            r,
+            link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 8_876.0,
+            },
+        );
+        // 100 frames before the end: too few to fade out.
+        after(r, link, EngineCommand::Play { deck: 0 });
+        let s = after(
+            r,
+            link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 1_000.0,
+            },
+        );
+        assert!(s.playing && s.position > 1_500.0 && s.position < 2_024.0);
     }
 
     #[test]

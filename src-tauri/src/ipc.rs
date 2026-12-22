@@ -148,6 +148,8 @@ mod tests {
             pitch: 1.0,
             key_lock: false,
             key_shift: 0,
+            cue: 2400.0,
+            previewing: false,
         };
         let stats = EngineStats {
             callbacks: 10,

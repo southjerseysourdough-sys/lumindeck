@@ -27,8 +27,13 @@ describe('resolveKey', () => {
   });
 
   it('ignores keys that have no action yet', () => {
-    expect(resolveKey('KeyA', false)).toBeNull();
-    expect(resolveKey('Digit1', false)).toBeNull();
+    expect(resolveKey('KeyP', false)).toBeNull();
+    expect(resolveKey('Digit9', false)).toBeNull();
+  });
+
+  it('gives the number row to the hot cues', () => {
+    expect(resolveKey('Digit1', false)).toEqual({ type: 'hotCue', slot: 0, otherDeck: false });
+    expect(resolveKey('Digit8', true)).toEqual({ type: 'hotCue', slot: 7, otherDeck: true });
   });
 });
 

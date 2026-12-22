@@ -54,6 +54,8 @@ Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
 - Raise `VERSION` in `crates/analysis` when the analysis gives different results, or files analysed
   before keep their old ones. Schema changes are new steps at the end of `STEPS` in
   `crates/library/src/schema.rs`; never edit a step that has shipped.
+- The turntable takes the height the page has left (`--around` in `gear.css`). Adding a row to the
+  deck means raising it; check window heights from 700 to 900.
 - WASAPI shared mode ignores the requested buffer size (device period is used).
 - Testing Library needs an explicit `cleanup()` in `afterEach` (Vitest globals are off).
 - The engine stats reset clears dropout diagnostics and peak load. The callback total keeps
@@ -77,8 +79,8 @@ provides an inert stub for every Vitest run.
    `DEFAULT_DEGREES_PER_100_COUNTS` and `BEND` (`src/lib/performance/pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`: hot cues,
-   loops, beat jump and sync. See PLAN.md and docs/performance-ui.md.
+3. **Next session starts here:** phase 4 (performance) on `phase-4-performance`. The cue
+   button and hot cues are built; next are loops with roll, beat jump, quantise and sync. See PLAN.md and docs/performance-ui.md.
 
 ## Session log
 
@@ -102,3 +104,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Started phase 3: waveforms, then BPM, beat grid, bars and key.                             |
 | 2026-12-22 | Claude Code | Merged phase 2 into main and tagged v0.2.0.                                                |
 | 2026-12-22 | Claude Code | Finished phase 3: loudness matching and the analysis cache.                                |
+| 2026-12-22 | Claude Code | Started phase 4: cue button and saved hot cues.                                            |

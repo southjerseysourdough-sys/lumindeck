@@ -96,7 +96,11 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   });
 
   return (
-    <div ref={plinthRef} className="gear-plinth" style={{ aspectRatio: DECK.width / DECK.height }}>
+    <div
+      ref={plinthRef}
+      className="gear-plinth"
+      style={{ '--aspect': DECK.width / DECK.height } as React.CSSProperties}
+    >
       <canvas ref={canvasRef} className="absolute inset-0 size-full" aria-hidden />
       <div
         role="img"

@@ -21,6 +21,15 @@
   --deck-b: #5cc8ff;
   --deck-b-deep: #2792c9;
   /* Waveform bands: one hue per deck, brighter towards the highs. */
+  /* Hot cues 1 to 8. The number is always shown too. */
+  --cue-1: #ff6b63;
+  --cue-2: #ff9f1c;
+  --cue-3: #ffe14d;
+  --cue-4: #7ddf64;
+  --cue-5: #2ed8c3;
+  --cue-6: #6ba6ff;
+  --cue-7: #b18cff;
+  --cue-8: #ff7ac6;
   --wave-a-low: #94480f;
   --wave-a-mid: #ffab3d;
   --wave-a-high: #fff3dc;

@@ -113,6 +113,10 @@ export interface DeckSnapshot {
   keyLock: boolean;
   /** Key change in semitones. */
   keyShift: number;
+  /** The cue point, in frames. */
+  cue: number;
+  /** Plays only while a cue is held, then returns to it. */
+  previewing: boolean;
 }
 
 export interface EngineStats {

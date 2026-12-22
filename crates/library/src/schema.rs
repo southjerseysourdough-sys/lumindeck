@@ -19,6 +19,13 @@ const STEPS: &[&str] = &[
         key_minor   INTEGER,
         loudness    REAL
     ) STRICT;",
+    // 2: hot cues, in seconds, which outlive changes to the file.
+    "CREATE TABLE hot_cues (
+        path    TEXT NOT NULL,
+        slot    INTEGER NOT NULL,
+        seconds REAL NOT NULL,
+        PRIMARY KEY (path, slot)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the file up to date. `false` if it has had steps this version does not know.

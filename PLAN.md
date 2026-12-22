@@ -613,6 +613,18 @@ position. Verify forward and reverse strokes, release-to-play, rim nudges and qu
 synthesized fixtures before tuning the feel on an audio device. Full shortcut remapping and
 MIDI learn remain in phase 7.
 
+**Cue slice built (2026-12-22).** The engine has the CDJ cue logic (`Deck::cue`, `hot_cue`, `cue_end` in
+`renderer.rs`): a deck that only plays because a cue is held is `previewing`, and play latches it. Cues
+fade in over 1 ms instead of 5 so the beat they sit on keeps its attack. Hot cues live in their own
+table and do not depend on the file's date, so editing tags does not lose them.
+
+- Hot cues belong to a path: moving or renaming a file leaves them behind until the library in phase 5
+  matches files by content.
+- A hot cue lands where it was pressed. Snapping to the beat comes with loops and sync.
+
+Next: loops with roll, beat jump and quantise, then sync, brake and spinback, CDJ mode and the scratch
+settings.
+
 ### Phase 5: Library (`phase-5-library`, v0.5.0)
 
 TrackSource + LocalFileSource, folder import and watch, lofty tags and artwork, background

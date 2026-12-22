@@ -6,6 +6,7 @@ use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
     EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
 };
+use lumindeck_library::HOT_CUES;
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
@@ -133,6 +134,60 @@ pub fn seek(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<
         deck,
         frame: (seconds * rate).max(0.0),
     })
+}
+
+/// The cue button goes down; [`cue_end`] when it comes up.
+#[tauri::command]
+pub fn cue(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::Cue { deck })
+}
+
+/// Jumps to a hot cue; [`cue_end`] when it is let go.
+#[tauri::command]
+pub fn hot_cue(state: State<'_, AppState>, deck: usize, seconds: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !seconds.is_finite() {
+        return Err("Invalid cue position".into());
+    }
+    let rate = f64::from(state.engine()?.sample_rate());
+    state.send(EngineCommand::HotCue {
+        deck,
+        frame: (seconds * rate).max(0.0),
+    })
+}
+
+#[tauri::command]
+pub fn cue_end(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
+    check_deck(deck)?;
+    state.send(EngineCommand::CueEnd { deck })
+}
+
+/// Seconds of each hot cue of the track on a deck, `None` where there is none.
+#[tauri::command(async)]
+pub fn hot_cues(
+    state: State<'_, AppState>,
+    deck: usize,
+    track_id: u64,
+) -> CmdResult<Vec<Option<f64>>> {
+    check_deck(deck)?;
+    state.hot_cues(deck, track_id).map(Vec::from)
+}
+
+/// Remembers a hot cue with the track on a deck; `None` forgets it.
+#[tauri::command(async)]
+pub fn save_hot_cue(
+    state: State<'_, AppState>,
+    deck: usize,
+    track_id: u64,
+    slot: usize,
+    seconds: Option<f64>,
+) -> CmdResult<()> {
+    check_deck(deck)?;
+    if slot >= HOT_CUES || seconds.is_some_and(|s| !s.is_finite() || s < 0.0) {
+        return Err("Invalid hot cue".into());
+    }
+    state.save_hot_cue(deck, track_id, slot, seconds)
 }
 
 /// Motor speed ratio from the pitch fader and 33/45 switch; the engine clamps it.

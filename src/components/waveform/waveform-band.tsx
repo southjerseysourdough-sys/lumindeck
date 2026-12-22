@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { predictPosition } from '@/lib/engine/clock';
 import { bandColors, drawGrid, ScrollingTiles, type BandColors } from '@/lib/waveform/draw';
+import { cueColors, cueMarks, drawCues } from '@/lib/waveform/cues';
+import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
 import { deckWaveform, useFactsStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
 
@@ -14,6 +16,7 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiles = useRef<ScrollingTiles | null>(null);
   const colors = useRef<BandColors | null>(null);
+  const cues = useRef<{ hot: string[]; point: string } | null>(null);
   const drawn = useRef('');
 
   useAnimationFrame((nowMs) => {
@@ -40,7 +43,10 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
 
     // Nothing moved: leave the picture alone.
     const tempo = shown && useFactsStore.getState().decks[deck]?.tempo;
-    const place = [width, height, centreSeconds, secondsPerPixel];
+    const set = deckCues(deck);
+    const hotCues = set?.trackId === snap?.trackId ? set?.cues : undefined;
+    const cueSeconds = (snap?.cue ?? 0) / Math.max(snap?.sampleRate ?? 0, 1);
+    const place = [width, height, centreSeconds, secondsPerPixel, cueSeconds, hotCues?.join()];
     const key = [shown?.trackId, shown?.bins.count, tempo != null, ...place].join(' ');
     if (key === drawn.current) return;
     const ctx = canvas.getContext('2d');
@@ -57,6 +63,10 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     const view = { width, height, centreSeconds, secondsPerPixel };
     tiles.current.draw(ctx, shown.bins, view, colors.current, shown.trackId);
     if (tempo) drawGrid(ctx, tempo, view, dpr);
+    cues.current ??= { hot: cueColors(), point: bandColors(deck)[1] };
+    const marks = cueMarks(hotCues, cueSeconds, cues.current.hot, cues.current.point);
+    const leftSeconds = centreSeconds - (width / 2) * secondsPerPixel;
+    drawCues(ctx, marks, { width, height, leftSeconds, secondsPerPixel }, dpr, true);
   });
 
   return (

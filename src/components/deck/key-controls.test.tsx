@@ -28,6 +28,8 @@ function setDeck(keyLock: boolean, keyShift: number) {
         pitch: 1,
         keyLock,
         keyShift,
+        cue: 0,
+        previewing: false,
       },
     ],
   });

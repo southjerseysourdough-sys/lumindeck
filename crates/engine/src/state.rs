@@ -74,9 +74,13 @@ pub struct DeckSnapshot {
     pub key_lock: bool,
     /// Key change in semitones.
     pub key_shift: i32,
+    /// The cue point, in frames.
+    pub cue: f64,
+    /// Plays only while a cue is held, then returns to it.
+    pub previewing: bool,
 }
 
-const DECK_WORDS: usize = 9;
+const DECK_WORDS: usize = 10;
 /// Pitch is stored XORed with 1.0, so the zeroed state before the first publish reads as 1.0.
 const UNITY_BITS: u64 = 1.0f64.to_bits();
 
@@ -89,6 +93,7 @@ impl DeckState {
     pub fn publish(&self, s: &DeckSnapshot) {
         let flags = u64::from(s.playing) | (u64::from(s.loading) << 1)
             | (u64::from(s.key_lock) << 2)
+            | (u64::from(s.previewing) << 3)
             // The shift fills the top half, sign included.
             | (u64::from(s.key_shift.cast_unsigned()) << 32);
         self.0.write(&[
@@ -101,6 +106,7 @@ impl DeckState {
             s.engine_time_ns,
             u64::from(s.sample_rate),
             s.pitch.to_bits() ^ UNITY_BITS,
+            s.cue.to_bits(),
         ]);
     }
 
@@ -119,6 +125,8 @@ impl DeckState {
             pitch: f64::from_bits(w[8] ^ UNITY_BITS),
             key_lock: w[1] & 4 != 0,
             key_shift: ((w[1] >> 32) as u32).cast_signed(),
+            cue: f64::from_bits(w[9]),
+            previewing: w[1] & 8 != 0,
         }
     }
 }
@@ -343,6 +351,8 @@ mod tests {
             pitch: 1.35,
             key_lock: true,
             key_shift: -5,
+            cue: 678.25,
+            previewing: true,
         };
         state.publish(&s);
         assert_eq!(state.snapshot(), s);

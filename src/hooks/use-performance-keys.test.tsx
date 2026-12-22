@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { AppInfo, DeckSnapshot } from '@/lib/engine/types';
+import { useCuesStore } from '@/stores/cues';
 import { useEngineStore } from '@/stores/engine';
 import { startBendSync, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, usePitchStore } from '@/stores/pitch';
@@ -13,6 +14,10 @@ vi.mock('@/lib/engine/client', () => ({
   engine: {
     play: vi.fn(() => Promise.resolve(null)),
     pause: vi.fn(() => Promise.resolve(null)),
+    cue: vi.fn(() => Promise.resolve(null)),
+    cueEnd: vi.fn(() => Promise.resolve(null)),
+    hotCue: vi.fn(() => Promise.resolve(null)),
+    saveHotCue: vi.fn(() => Promise.resolve(null)),
     bend: vi.fn(() => Promise.resolve(null)),
     setPitch: vi.fn(() => Promise.resolve(null)),
     setMixer: vi.fn(() => Promise.resolve(null)),
@@ -33,6 +38,8 @@ const deck = (trackId: number, playing: boolean): DeckSnapshot => ({
   pitch: 1,
   keyLock: false,
   keyShift: 0,
+  cue: 0,
+  previewing: false,
 });
 
 function key(type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}) {
@@ -209,6 +216,35 @@ describe('usePerformanceKeys', () => {
     });
     key('keydown', 'Space');
     expect(engine.play).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('holds cues, jumps to hot cues and keeps a previewed deck going with play', () => {
+    const cues = [1.5, null, null, null, null, null, null, 9];
+    useCuesStore.setState({ decks: { 0: { trackId: 1, cues }, 1: { trackId: 2, cues } } });
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'KeyA');
+    expect(engine.cue).toHaveBeenCalledWith(0);
+    key('keydown', 'Digit8', { shiftKey: true });
+    expect(engine.hotCue).toHaveBeenCalledWith(1, 9);
+    // Shift can come up first; the key still belongs to the deck it was pressed for.
+    key('keyup', 'Digit8');
+    expect(engine.cueEnd).toHaveBeenLastCalledWith(1);
+
+    useEngineStore.setState({ decks: [{ ...deck(1, true), previewing: true }, deck(2, true)] });
+    key('keydown', 'Space');
+    expect(engine.play).toHaveBeenCalledWith(0);
+    expect(engine.pause).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('blur'));
+    expect(engine.cueEnd).toHaveBeenLastCalledWith(0);
+
+    key('keydown', 'Digit1', { ctrlKey: true });
+    expect(engine.hotCue).toHaveBeenCalledTimes(1);
+    expect(useCuesStore.getState().decks[0]?.cues[0]).toBeNull();
+    // Other Ctrl combinations are not ours.
+    expect(key('keydown', 'KeyA', { ctrlKey: true }).defaultPrevented).toBe(false);
     unmount();
   });
 });

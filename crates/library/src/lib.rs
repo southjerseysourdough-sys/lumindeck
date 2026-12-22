@@ -1,6 +1,7 @@
 //! What Lumindeck remembers about tracks, in one SQLite file. No Tauri dependency.
 
 mod analysis;
+mod cues;
 mod schema;
 mod stamp;
 
@@ -11,6 +12,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 
 pub use analysis::Saved;
+pub use cues::HOT_CUES;
 pub use stamp::Stamp;
 
 #[derive(Debug, thiserror::Error)]
@@ -27,6 +29,8 @@ pub enum LibraryError {
     },
     #[error("{0} was made by a newer version of the app")]
     Newer(PathBuf),
+    #[error("the name of {0} cannot be stored")]
+    Name(PathBuf),
     #[error("the library could not be used: {0}")]
     Database(#[from] rusqlite::Error),
     #[error("the library is unavailable; restart the app")]

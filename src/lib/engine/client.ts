@@ -26,6 +26,15 @@ export const engine = {
   play: (deck: number) => invoke<null>('play', { deck }),
   pause: (deck: number) => invoke<null>('pause', { deck }),
   seek: (deck: number, seconds: number) => invoke<null>('seek', { deck, seconds }),
+  /** The cue button goes down; `cueEnd` when it comes up. */
+  cue: (deck: number) => invoke<null>('cue', { deck }),
+  /** Jumps to a hot cue; `cueEnd` when it is let go. */
+  hotCue: (deck: number, seconds: number) => invoke<null>('hot_cue', { deck, seconds }),
+  cueEnd: (deck: number) => invoke<null>('cue_end', { deck }),
+  hotCues: (deck: number, trackId: number) =>
+    invoke<(number | null)[]>('hot_cues', { deck, trackId }),
+  saveHotCue: (deck: number, trackId: number, slot: number, seconds: number | null) =>
+    invoke<null>('save_hot_cue', { deck, trackId, slot, seconds }),
   setPitch: (deck: number, ratio: number) => invoke<null>('set_pitch', { deck, ratio }),
   bend: (deck: number, ratio: number) => invoke<null>('bend', { deck, ratio }),
   setKeyLock: (deck: number, on: boolean) => invoke<null>('set_key_lock', { deck, on }),

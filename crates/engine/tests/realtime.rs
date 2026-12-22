@@ -84,6 +84,12 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             ratio: 0.96,
         },
+        EngineCommand::HotCue {
+            deck: 0,
+            frame: 9_000.0,
+        },
+        EngineCommand::Cue { deck: 0 },
+        EngineCommand::CueEnd { deck: 0 },
         EngineCommand::ScratchGrab { deck: 0 },
         EngineCommand::ScratchMove {
             deck: 0,

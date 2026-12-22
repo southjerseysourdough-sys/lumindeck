@@ -12,7 +12,7 @@ use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, TrackBuffer,
     TrackInfo, load_track,
 };
-use lumindeck_library::Library;
+use lumindeck_library::{HOT_CUES, Library};
 use tauri::ipc::Channel;
 
 use crate::analysis::{self, TrackAnalysis};
@@ -165,11 +165,17 @@ impl Performance {
                 deck,
                 track: Arc::clone(&track.buffer),
             })?;
+            let moved = f64::from(rate) / f64::from(was.sample_rate.max(1));
+            send(EngineCommand::SetCue {
+                deck,
+                frame: was.cue * moved,
+            })?;
             send(EngineCommand::Seek {
                 deck,
-                frame: was.position * f64::from(rate) / f64::from(was.sample_rate.max(1)),
+                frame: was.position * moved,
             })?;
-            if was.playing {
+            // A cue that was held is let go: its key will not come up on the new engine.
+            if was.playing && !was.previewing {
                 send(EngineCommand::Play { deck })?;
             }
         }
@@ -353,13 +359,45 @@ impl AppState {
     }
 
     pub fn analysis(&self, deck: usize, track_id: u64) -> Result<Arc<TrackAnalysis>, String> {
+        self.with_track(deck, track_id, |track| Arc::clone(&track.analysis))
+    }
+
+    fn with_track<T>(
+        &self,
+        deck: usize,
+        track_id: u64,
+        read: impl FnOnce(&DeckTrack) -> T,
+    ) -> Result<T, String> {
         let tracks = self.tracks.lock().map_err(|_| POISONED)?;
         tracks
             .get(deck)
             .and_then(Option::as_ref)
             .filter(|track| track.buffer.id() == track_id)
-            .map(|track| Arc::clone(&track.analysis))
+            .map(read)
             .ok_or_else(|| "That track is no longer on the deck".into())
+    }
+
+    /// The saved hot cues of the track on a deck. None without a library.
+    pub fn hot_cues(&self, deck: usize, track_id: u64) -> Result<[Option<f64>; HOT_CUES], String> {
+        let path = self.with_track(deck, track_id, |track| track.info.path.clone())?;
+        match self.library() {
+            Some(library) => library.hot_cues(&path).map_err(|e| e.to_string()),
+            None => Ok([None; HOT_CUES]),
+        }
+    }
+
+    pub fn save_hot_cue(
+        &self,
+        deck: usize,
+        track_id: u64,
+        slot: usize,
+        seconds: Option<f64>,
+    ) -> Result<(), String> {
+        let path = self.with_track(deck, track_id, |track| track.info.path.clone())?;
+        self.library()
+            .ok_or("The library is not open")?
+            .set_hot_cue(&path, slot, seconds)
+            .map_err(|e| e.to_string())
     }
 
     /// Keeps the control-side reference in step with commands accepted by the engine.

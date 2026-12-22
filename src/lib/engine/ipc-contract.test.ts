@@ -119,6 +119,7 @@ describe('IPC contract', () => {
     expect(deck).toBeDefined();
     if (deck) {
       expect(keysOf(deck)).toEqual([
+        'cue',
         'engineTimeNs',
         'framesReady',
         'framesTotal',
@@ -128,6 +129,7 @@ describe('IPC contract', () => {
         'pitch',
         'playing',
         'position',
+        'previewing',
         'rate',
         'sampleRate',
         'trackId',

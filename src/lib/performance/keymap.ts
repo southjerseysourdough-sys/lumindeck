@@ -3,6 +3,8 @@ import type { EqBand } from '@/lib/engine/types';
 /** Actions the performance keys trigger. See docs/performance-ui.md section 3. */
 export type PerformanceAction =
   | { type: 'playPause'; otherDeck: boolean }
+  | { type: 'cue'; otherDeck: boolean }
+  | { type: 'hotCue'; slot: number; otherDeck: boolean }
   | { type: 'cut' }
   | { type: 'toggleFaderMode' }
   | { type: 'glide'; direction: -1 | 1 }
@@ -17,6 +19,8 @@ export type PerformanceAction =
 
 /** Keys that act only while held; their keyup ends the action. */
 export const HELD_ACTIONS = new Set<PerformanceAction['type']>([
+  'cue',
+  'hotCue',
   'cut',
   'glide',
   'sweep',
@@ -33,6 +37,17 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
   switch (code) {
     case 'Space':
       return { type: 'playPause', otherDeck: shift };
+    case 'KeyA':
+      return { type: 'cue', otherDeck: shift };
+    case 'Digit1':
+    case 'Digit2':
+    case 'Digit3':
+    case 'Digit4':
+    case 'Digit5':
+    case 'Digit6':
+    case 'Digit7':
+    case 'Digit8':
+      return { type: 'hotCue', slot: Number(code.slice(-1)) - 1, otherDeck: shift };
     case 'KeyD':
     case 'KeyF':
       return { type: 'cut' };

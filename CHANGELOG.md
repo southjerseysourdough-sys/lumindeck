@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Cue button (A). On a stopped deck it puts the cue where the track is, or plays from the cue while
+  held. On a playing deck it stops and goes back. Pressing play while it is held keeps the deck going.
+- Eight hot cues per track on keys 1 to 8 and on pads, saved with the track. An empty one is set where
+  the track is; a set one jumps there, or plays from it while held on a stopped deck. Ctrl and the key,
+  or a right-click, clears it, with an undo. Both waveforms show them in their colours.
+
+### Fixed
+
+- Seeking in the last few milliseconds of a track could leave the deck silent.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
