@@ -34,6 +34,11 @@ impl Ramp {
         self.remaining = 0;
     }
 
+    /// It rests at this value.
+    pub fn is_at(&self, value: f32) -> bool {
+        self.remaining == 0 && self.value == value
+    }
+
     /// The value for this frame.
     #[inline]
     pub fn next_value(&mut self) -> f32 {

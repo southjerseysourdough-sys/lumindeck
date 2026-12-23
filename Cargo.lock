@@ -2081,6 +2081,7 @@ name = "lumindeck-dsp"
 version = "0.5.0"
 dependencies = [
  "biquad",
+ "serde",
 ]
 
 [[package]]

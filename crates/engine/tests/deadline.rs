@@ -7,9 +7,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use lumindeck_engine::TrackBuffer;
 use lumindeck_engine::renderer::{EngineCommand, create};
 use lumindeck_engine::track::TrackWriter;
+use lumindeck_engine::{FxKind, MixerControl, TrackBuffer};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
@@ -40,7 +40,7 @@ fn ten_minutes_with_key_lock_on_both_decks_meet_the_deadline() {
     render_ten_minutes(true);
 }
 
-/// Renders 10 minutes of audio in 256-frame blocks with two decks playing and a recording, and checks every
+/// Renders 10 minutes of audio in 256-frame blocks with two decks playing, effects and a recording, and checks every
 /// block against its deadline.
 fn render_ten_minutes(key_lock: bool) {
     // Same priority as the real audio thread. Without it Windows moves a long test to its slower
@@ -71,6 +71,24 @@ fn render_ten_minutes(key_lock: bool) {
     link.commands
         .push(EngineCommand::Record { on: true })
         .unwrap();
+    // Every unit works on both decks, with the effects that take the most time.
+    for (unit, kind) in [FxKind::Reverb, FxKind::Phaser].into_iter().enumerate() {
+        link.commands
+            .push(EngineCommand::Mixer(MixerControl::FxKind { unit, kind }))
+            .unwrap();
+        link.commands
+            .push(EngineCommand::Mixer(MixerControl::FxOn { unit, on: true }))
+            .unwrap();
+        for deck in 0..2 {
+            link.commands
+                .push(EngineCommand::Mixer(MixerControl::FxDeck {
+                    unit,
+                    deck,
+                    on: true,
+                }))
+                .unwrap();
+        }
+    }
     link.commands.push(EngineCommand::Play { deck: 0 }).unwrap();
     link.commands.push(EngineCommand::Play { deck: 1 }).unwrap();
 

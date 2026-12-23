@@ -783,7 +783,20 @@ The start of the file is written again at the end, with the length and checksum.
 the app to the same checksum. The last block is filled up with silence to 64 frames (0.7 ms at 96 kHz) if it is
 shorter, because the encoder takes no less.
 
-Next: the effects.
+**Effects built (2026-12-22).** `crates/dsp/src/fx.rs`, own code from published structures (delay with feedback,
+feedback delay network, swept delay, all-pass chain), no new dependency.
+
+- Two units (`FX_UNITS`), each for any deck. Every deck has its own copy of both, so nothing is allocated when a
+  unit is moved or changed. Off, the sound passes bit for bit and costs nothing.
+- They come after the channel fader and the crossfader, so echo and reverb ring on after a cut. The price: the
+  headphones, which hear the channel before its fader, do not have them.
+- The phase comes from the beat grid of the deck at the start of each block. While there is no steady beat (stop,
+  scratch, no grid) it goes on at the last tempo, 120 BPM at first.
+- Echo and gate go up to 4 beats, the others to 16. An echo that does not fit in 4 s is halved.
+- The gate moves 4 ms before the beat; on the beat it softened the hit and let the next one through.
+- Checked in the app at 96 kHz (development build), all seven on both decks and in both units: 0 overruns.
+
+Next: the stress test mode. Open: keys for the effects, and hearing them on the headphones.
 
 ### Phase 7: MIDI and keyboard (`phase-7-midi`, v0.7.0)
 

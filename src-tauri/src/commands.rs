@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
-    EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, RecordingFormat,
+    EngineCommand, FX_UNITS, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, RecordingFormat,
     load_track, output_devices,
 };
 use lumindeck_library::{HOT_CUES, HotCue, MAX_STARS, Tags};
@@ -475,6 +475,9 @@ pub fn scratch_release(state: State<'_, AppState>, deck: usize) -> CmdResult<()>
 pub fn set_mixer(state: State<'_, AppState>, change: MixerControl) -> CmdResult<()> {
     if let Some(deck) = change.deck() {
         check_deck(deck)?;
+    }
+    if change.fx_unit().is_some_and(|unit| unit >= FX_UNITS) {
+        return Err("No such effect unit".into());
     }
     let wants_34 = matches!(
         change,

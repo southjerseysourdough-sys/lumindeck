@@ -3,6 +3,7 @@
 use lumindeck_dsp::Ramp;
 use lumindeck_dsp::eq::ThreeBand;
 use lumindeck_dsp::filter::SweepFilter;
+use lumindeck_dsp::fx::{Fx, FxBeat, FxKind, FxSettings};
 use lumindeck_dsp::limiter::Limiter;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +11,10 @@ use crate::renderer::MAX_DECKS;
 use crate::state::SeqLock;
 
 const SMOOTH_FRAMES: u32 = 96;
+/// Effect units. Each can work on any deck.
+pub const FX_UNITS: usize = 2;
+/// The shortest effect, in beats.
+const FX_MIN_BEATS: f32 = 0.125;
 /// EQ knob range. The bottom stop is fully off, like an isolator.
 const EQ_MIN_DB: f32 = -26.0;
 const EQ_MAX_DB: f32 = 6.0;
@@ -100,6 +105,30 @@ impl Default for PhonesSnapshot {
     }
 }
 
+/// An effect unit. It comes after the faders, so an echo rings on when the channel is cut.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FxSnapshot {
+    pub kind: FxKind,
+    pub on: bool,
+    pub beats: f32,
+    /// From 0 (nothing) to 1.
+    pub amount: f32,
+    /// The decks it works on.
+    pub decks: [bool; MAX_DECKS],
+}
+
+impl FxSnapshot {
+    fn settings(&self, deck: usize) -> FxSettings {
+        FxSettings {
+            kind: self.kind,
+            on: self.on && self.decks.get(deck).copied().unwrap_or(false),
+            beats: self.beats,
+            amount: self.amount,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MixerControl {
@@ -152,6 +181,28 @@ pub enum MixerControl {
     PhonesLevel {
         db: f32,
     },
+    /// Another kind of effect. A length that is too long for it is shortened.
+    FxKind {
+        unit: usize,
+        kind: FxKind,
+    },
+    FxOn {
+        unit: usize,
+        on: bool,
+    },
+    FxBeats {
+        unit: usize,
+        beats: f32,
+    },
+    FxAmount {
+        unit: usize,
+        amount: f32,
+    },
+    FxDeck {
+        unit: usize,
+        deck: usize,
+        on: bool,
+    },
 }
 
 impl MixerControl {
@@ -163,13 +214,29 @@ impl MixerControl {
             | Self::Eq { deck, .. }
             | Self::Kill { deck, .. }
             | Self::Filter { deck, .. }
-            | Self::Cue { deck, .. } => Some(deck),
+            | Self::Cue { deck, .. }
+            | Self::FxDeck { deck, .. } => Some(deck),
             Self::Crossfader { .. }
             | Self::Curve { .. }
             | Self::Master { .. }
             | Self::PhonesOutput { .. }
             | Self::PhonesMix { .. }
-            | Self::PhonesLevel { .. } => None,
+            | Self::PhonesLevel { .. }
+            | Self::FxKind { .. }
+            | Self::FxOn { .. }
+            | Self::FxBeats { .. }
+            | Self::FxAmount { .. } => None,
+        }
+    }
+
+    pub fn fx_unit(self) -> Option<usize> {
+        match self {
+            Self::FxKind { unit, .. }
+            | Self::FxOn { unit, .. }
+            | Self::FxBeats { unit, .. }
+            | Self::FxAmount { unit, .. }
+            | Self::FxDeck { unit, .. } => Some(unit),
+            _ => None,
         }
     }
 }
@@ -200,6 +267,7 @@ pub struct MixerSnapshot {
     /// How far the limiter is pulling the master down, in dB (0 when idle).
     pub limiter_db: f32,
     pub phones: PhonesSnapshot,
+    pub fx: [FxSnapshot; FX_UNITS],
     pub channels: [ChannelSnapshot; MAX_DECKS],
 }
 
@@ -222,6 +290,26 @@ impl MixerSnapshot {
                 db: self.phones.level_db,
             },
         ];
+        for (unit, fx) in self.fx.iter().enumerate() {
+            controls.extend([
+                MixerControl::FxKind {
+                    unit,
+                    kind: fx.kind,
+                },
+                MixerControl::FxBeats {
+                    unit,
+                    beats: fx.beats,
+                },
+                MixerControl::FxAmount {
+                    unit,
+                    amount: fx.amount,
+                },
+                MixerControl::FxOn { unit, on: fx.on },
+            ]);
+            for (deck, &on) in fx.decks.iter().enumerate() {
+                controls.push(MixerControl::FxDeck { unit, deck, on });
+            }
+        }
         for (deck, c) in self.channels.iter().enumerate() {
             controls.extend([
                 MixerControl::Trim {
@@ -265,6 +353,17 @@ impl Default for MixerSnapshot {
             master_peak: 0.0,
             limiter_db: 0.0,
             phones: PhonesSnapshot::default(),
+            fx: std::array::from_fn(|unit| FxSnapshot {
+                kind: if unit == 0 {
+                    FxKind::Echo
+                } else {
+                    FxKind::Reverb
+                },
+                on: false,
+                beats: if unit == 0 { 0.5 } else { 4.0 },
+                amount: 0.5,
+                decks: std::array::from_fn(|deck| deck == unit),
+            }),
             channels: std::array::from_fn(|deck| ChannelSnapshot {
                 trim_db: 0.0,
                 fader: 1.0,
@@ -285,7 +384,8 @@ impl Default for MixerSnapshot {
 
 const MASTER_WORDS: usize = 8;
 const CHANNEL_WORDS: usize = 9;
-const MIXER_WORDS: usize = MASTER_WORDS + MAX_DECKS * CHANNEL_WORDS;
+const FX_WORDS: usize = 4;
+const MIXER_WORDS: usize = MASTER_WORDS + FX_UNITS * FX_WORDS + MAX_DECKS * CHANNEL_WORDS;
 
 #[derive(Debug, Default)]
 pub(crate) struct MixerState(SeqLock<MIXER_WORDS>);
@@ -304,6 +404,20 @@ impl MixerState {
             pack(s.phones.mix),
             pack(s.phones.level_db),
         ]);
+        let (fx, channels) = channels.split_at_mut(FX_UNITS * FX_WORDS);
+        for (words, fx) in fx.as_chunks_mut::<FX_WORDS>().0.iter_mut().zip(s.fx) {
+            let decks = fx
+                .decks
+                .iter()
+                .rev()
+                .fold(0, |bits, &on| (bits << 1) | u64::from(on));
+            *words = [
+                fx.kind as u64,
+                u64::from(fx.on) | (decks << 1),
+                pack(fx.beats),
+                pack(fx.amount),
+            ];
+        }
         let channels = channels.as_chunks_mut::<CHANNEL_WORDS>().0;
         for (words, channel) in channels.iter_mut().zip(s.channels) {
             let kills = channel.kills;
@@ -328,6 +442,8 @@ impl MixerState {
     pub(crate) fn snapshot(&self) -> MixerSnapshot {
         let words = self.0.read();
         let (master, channels) = words.split_at(MASTER_WORDS);
+        let (fx, channels) = channels.split_at(FX_UNITS * FX_WORDS);
+        let fx = fx.as_chunks::<FX_WORDS>().0;
         let channels = channels.as_chunks::<CHANNEL_WORDS>().0;
         MixerSnapshot {
             crossfader: unpack(master[0]),
@@ -348,6 +464,19 @@ impl MixerState {
                 mix: unpack(master[6]),
                 level_db: unpack(master[7]),
             },
+            fx: std::array::from_fn(|unit| {
+                let [kind, flags, beats, amount] = fx[unit];
+                FxSnapshot {
+                    kind: FxKind::ALL
+                        .into_iter()
+                        .find(|&k| k as u64 == kind)
+                        .unwrap_or_default(),
+                    on: flags & 1 != 0,
+                    beats: unpack(beats),
+                    amount: unpack(amount),
+                    decks: std::array::from_fn(|deck| flags & (2 << deck) != 0),
+                }
+            }),
             channels: std::array::from_fn(|deck| {
                 let [trim, fader, side, peak, low, mid, high, flags, filter] = channels[deck];
                 ChannelSnapshot {
@@ -437,6 +566,7 @@ pub(crate) struct Channel {
     level: Ramp,
     cross: Ramp,
     cue: Ramp,
+    fx: [Fx; FX_UNITS],
 }
 
 impl Channel {
@@ -464,6 +594,13 @@ impl Channel {
         self.level.settle();
         self.cross.settle();
         self.cue.settle();
+    }
+
+    /// Sends the finished sound of the channel through the effect units, one after the other.
+    pub(crate) fn effects(&mut self, block: &mut [[f32; 2]], beat: Option<FxBeat>) {
+        for fx in &mut self.fx {
+            fx.run(block, beat);
+        }
     }
 
     /// Mixes one frame into the master and the headphones. `transport` is the deck's own fade; it comes after the EQ and filter
@@ -500,6 +637,7 @@ pub(crate) struct Mixer {
     limiter: Limiter,
     limiter_db: f32,
     phones: Phones,
+    fx: [FxSnapshot; FX_UNITS],
 }
 
 /// The headphone side of the mixer: cued channels and the master blended, then limited with the
@@ -570,13 +708,14 @@ impl Mixer {
     pub(crate) fn new(sample_rate: u32) -> Self {
         let snapshot = MixerSnapshot::default();
         let weights = crossfade(snapshot.crossfader, snapshot.curve);
-        Self {
+        let mut mixer = Self {
             channels: snapshot.channels.map(|state| Channel {
                 eq: ThreeBand::new(sample_rate),
                 filter: SweepFilter::new(sample_rate),
                 level: Ramp::new(1.0, SMOOTH_FRAMES),
                 cross: Ramp::new(routed_gain(state.side, weights), SMOOTH_FRAMES),
                 cue: Ramp::new(0.0, SMOOTH_FRAMES),
+                fx: std::array::from_fn(|_| Fx::new(sample_rate)),
                 state,
             }),
             crossfader: snapshot.crossfader,
@@ -587,6 +726,30 @@ impl Mixer {
             limiter: Limiter::new(sample_rate, CEILING),
             limiter_db: 0.0,
             phones: Phones::new(sample_rate),
+            fx: snapshot.fx,
+        };
+        for unit in 0..FX_UNITS {
+            mixer.update_fx(unit);
+        }
+        mixer
+    }
+
+    fn update_fx(&mut self, unit: usize) {
+        let Some(state) = self.fx.get(unit) else {
+            return;
+        };
+        for (deck, channel) in self.channels.iter_mut().enumerate() {
+            if let Some(fx) = channel.fx.get_mut(unit) {
+                fx.set(state.settings(deck));
+            }
+        }
+    }
+
+    fn change_fx(&mut self, unit: usize, change: impl FnOnce(&mut FxSnapshot)) {
+        if let Some(state) = self.fx.get_mut(unit) {
+            change(state);
+            state.beats = state.beats.clamp(FX_MIN_BEATS, state.kind.longest());
+            self.update_fx(unit);
         }
     }
 
@@ -671,6 +834,19 @@ impl Mixer {
                 self.phones.state.level_db = db.clamp(-60.0, 0.0);
                 self.phones.update();
             }
+            MixerControl::FxKind { unit, kind } => self.change_fx(unit, |fx| fx.kind = kind),
+            MixerControl::FxOn { unit, on } => self.change_fx(unit, |fx| fx.on = on),
+            MixerControl::FxBeats { unit, beats } if beats.is_finite() => {
+                self.change_fx(unit, |fx| fx.beats = beats);
+            }
+            MixerControl::FxAmount { unit, amount } if amount.is_finite() => {
+                self.change_fx(unit, |fx| fx.amount = amount.clamp(0.0, 1.0));
+            }
+            MixerControl::FxDeck { unit, deck, on } => self.change_fx(unit, |fx| {
+                if let Some(slot) = fx.decks.get_mut(deck) {
+                    *slot = on;
+                }
+            }),
             _ => {}
         }
     }
@@ -722,6 +898,7 @@ impl Mixer {
             master_peak: self.master_peak,
             limiter_db: self.limiter_db,
             phones: self.phones.state,
+            fx: self.fx,
             channels: std::array::from_fn(|deck| self.channels[deck].state),
         }
     }
@@ -779,10 +956,37 @@ mod tests {
             },
             MixerControl::PhonesMix { mix: 0.3 },
             MixerControl::PhonesLevel { db: -20.0 },
+            MixerControl::FxBeats {
+                unit: 0,
+                beats: 16.0,
+            },
+            MixerControl::FxKind {
+                unit: 1,
+                kind: FxKind::Gate,
+            },
+            MixerControl::FxBeats {
+                unit: 1,
+                beats: 0.25,
+            },
+            MixerControl::FxAmount {
+                unit: 1,
+                amount: 0.9,
+            },
+            MixerControl::FxOn { unit: 1, on: true },
+            MixerControl::FxDeck {
+                unit: 1,
+                deck: 0,
+                on: true,
+            },
         ] {
             mixer.apply(change);
         }
         let before = mixer.snapshot();
+        assert_eq!(before.fx[0].beats, 4.0, "no longer than an echo can be");
+        assert_eq!(before.fx[1].decks, [true, true, false, false]);
+        let state = MixerState::default();
+        state.publish(before);
+        assert_eq!(format!("{before:?}"), format!("{:?}", state.snapshot()));
         let mut restored = Mixer::new(48_000);
         for change in before.controls() {
             restored.apply(change);

@@ -22,7 +22,8 @@ mod sync;
 pub mod track;
 
 pub use decode::{DecodeError, LoadedTrack, TrackInfo, decode_file, hear_track, load_track};
-pub use mixer::{MixerControl, MixerSnapshot};
+pub use lumindeck_dsp::fx::FxKind;
+pub use mixer::{FX_UNITS, MixerControl, MixerSnapshot};
 pub use output::{
     Engine, EngineError, ExclusiveSupport, OutputConfig, OutputDevice, OutputInfo, OutputMode,
     output_devices,

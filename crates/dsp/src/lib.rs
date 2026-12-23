@@ -3,8 +3,10 @@
 //! Constructors may allocate. Everything called per frame or per block follows the audio thread
 //! rules: no allocation, no locks, no I/O, no panics.
 
+mod delay;
 pub mod eq;
 pub mod filter;
+pub mod fx;
 pub mod limiter;
 mod ramp;
 mod section;

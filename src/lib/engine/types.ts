@@ -267,6 +267,20 @@ export interface PhonesSnapshot {
   levelDb: number;
 }
 
+export type FxKind = 'echo' | 'reverb' | 'flanger' | 'phaser' | 'filter' | 'crush' | 'gate';
+
+/** An effect unit. It comes after the faders. */
+export interface FxSnapshot {
+  kind: FxKind;
+  on: boolean;
+  /** Length of the effect. */
+  beats: number;
+  /** From 0 (nothing) to 1. */
+  amount: number;
+  /** The decks it works on. */
+  decks: boolean[];
+}
+
 export interface MixerSnapshot {
   crossfader: number;
   curve: CrossfadeCurve;
@@ -275,6 +289,7 @@ export interface MixerSnapshot {
   /** How far the limiter is turning the master down, in dB. */
   limiterDb: number;
   phones: PhonesSnapshot;
+  fx: FxSnapshot[];
   channels: MixerChannel[];
 }
 
@@ -291,7 +306,12 @@ export type MixerControl =
   | { type: 'cue'; deck: number; on: boolean }
   | { type: 'phonesOutput'; output: PhonesOutput }
   | { type: 'phonesMix'; mix: number }
-  | { type: 'phonesLevel'; db: number };
+  | { type: 'phonesLevel'; db: number }
+  | { type: 'fxKind'; unit: number; kind: FxKind }
+  | { type: 'fxOn'; unit: number; on: boolean }
+  | { type: 'fxBeats'; unit: number; beats: number }
+  | { type: 'fxAmount'; unit: number; amount: number }
+  | { type: 'fxDeck'; unit: number; deck: number; on: boolean };
 
 export interface EngineEvent {
   sentAtNs: number;

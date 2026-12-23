@@ -356,7 +356,7 @@ impl From<HotCue> for HotCueDto {
 mod tests {
     use super::*;
     use lumindeck_engine::mixer::{Band, Curve, PhonesOutput, Side};
-    use lumindeck_engine::{ExclusiveSupport, MixerControl, OutputDevice, OutputMode};
+    use lumindeck_engine::{ExclusiveSupport, FxKind, MixerControl, OutputDevice, OutputMode};
     use std::path::PathBuf;
 
     fn contract_path() -> PathBuf {
@@ -536,6 +536,11 @@ mod tests {
                 MixerControl::PhonesOutput { output: PhonesOutput::Outputs34 },
                 MixerControl::PhonesMix { mix: 0.25 },
                 MixerControl::PhonesLevel { db: -18.0 },
+                MixerControl::FxKind { unit: 1, kind: FxKind::Crush },
+                MixerControl::FxOn { unit: 0, on: true },
+                MixerControl::FxBeats { unit: 0, beats: 0.75 },
+                MixerControl::FxAmount { unit: 1, amount: 0.25 },
+                MixerControl::FxDeck { unit: 0, deck: 1, on: true },
             ],
         })
     }

@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Effects: two units above the decks, each with echo, reverb, flanger, phaser, filter, crush or gate. Their
+  length is set in beats and follows the tempo of the deck, and each unit can be on deck A, deck B or both.
+  They come after the faders, so an echo or reverb rings on when you cut the channel.
 - Record your mix: the button next to Library writes the master to a 24-bit WAV or FLAC file in "Lumindeck
   recordings" in your music folder, and shows how long and how loud it is. The headphones are never on it. A
   recording that is cut off by a crash is still there the next time the app starts. The audio settings have

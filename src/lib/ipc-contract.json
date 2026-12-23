@@ -148,6 +148,32 @@
       ],
       "crossfader": 0.0,
       "curve": "blend",
+      "fx": [
+        {
+          "amount": 0.5,
+          "beats": 0.5,
+          "decks": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "kind": "echo",
+          "on": false
+        },
+        {
+          "amount": 0.5,
+          "beats": 4.0,
+          "decks": [
+            false,
+            true,
+            false,
+            false
+          ],
+          "kind": "reverb",
+          "on": false
+        }
+      ],
       "limiterDb": 0.0,
       "masterDb": 0.0,
       "masterPeak": 0.0,
@@ -284,6 +310,32 @@
     {
       "db": -18.0,
       "type": "phonesLevel"
+    },
+    {
+      "kind": "crush",
+      "type": "fxKind",
+      "unit": 1
+    },
+    {
+      "on": true,
+      "type": "fxOn",
+      "unit": 0
+    },
+    {
+      "beats": 0.75,
+      "type": "fxBeats",
+      "unit": 0
+    },
+    {
+      "amount": 0.25,
+      "type": "fxAmount",
+      "unit": 1
+    },
+    {
+      "deck": 1,
+      "on": true,
+      "type": "fxDeck",
+      "unit": 0
     }
   ],
   "outputChange": {

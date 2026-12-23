@@ -119,6 +119,10 @@ describe('IPC contract', () => {
       masterPeak: 0,
       limiterDb: 0,
       phones: { output: 'off', mix: 0, levelDb: -12 },
+      fx: [
+        { kind: 'echo', on: false, beats: 0.5, amount: 0.5, decks: [true, false, false, false] },
+        { kind: 'reverb', on: false, beats: 4, amount: 0.5, decks: [false, true, false, false] },
+      ],
       channels: (['a', 'b', 'thru', 'thru'] as const).map((side) => ({
         side,
         trimDb: 0,
@@ -144,6 +148,11 @@ describe('IPC contract', () => {
       { type: 'phonesOutput', output: 'outputs34' },
       { type: 'phonesMix', mix: 0.25 },
       { type: 'phonesLevel', db: -18 },
+      { type: 'fxKind', unit: 1, kind: 'crush' },
+      { type: 'fxOn', unit: 0, on: true },
+      { type: 'fxBeats', unit: 0, beats: 0.75 },
+      { type: 'fxAmount', unit: 1, amount: 0.25 },
+      { type: 'fxDeck', unit: 0, deck: 1, on: true },
     ] satisfies MixerControl[]);
   });
 

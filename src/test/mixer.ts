@@ -22,6 +22,10 @@ export function mixerSnapshot(): MixerSnapshot {
     masterPeak: 0,
     limiterDb: 0,
     phones: { output: 'off', mix: 0, levelDb: -12 },
+    fx: [
+      { kind: 'echo', on: false, beats: 0.5, amount: 0.5, decks: [true, false] },
+      { kind: 'reverb', on: false, beats: 4, amount: 0.5, decks: [false, true] },
+    ],
     channels: [mixerChannel('a'), mixerChannel('b')],
   };
 }

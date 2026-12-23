@@ -109,6 +109,7 @@ describe('DeckPanel', () => {
               masterPeak: 0,
               limiterDb: 0,
               phones: { output: 'off', mix: 0, levelDb: -12 },
+              fx: [],
               channels: [],
             },
             stats: null,

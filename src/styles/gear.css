@@ -27,7 +27,7 @@
 
 .gear-plinth {
   /* Everything above and below it on the page. In a low window the turntable gives way first. */
-  --around: 532px;
+  --around: 612px;
 
   align-self: center;
   width: min(100%, (100vh - var(--around)) * var(--aspect));
@@ -847,6 +847,113 @@
   justify-items: start;
 }
 
+/* Effects */
+.gear-fx {
+  display: grid;
+  height: 42px;
+  flex: none;
+  padding: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gear-fx-unit {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px;
+}
+
+.gear-fx-unit + .gear-fx-unit {
+  box-shadow:
+    inset 1px 0 0 #ffffff1c,
+    -1px 0 0 #0000008c;
+}
+
+.gear-fx-unit :is(button, select) {
+  height: 26px;
+  border-radius: 4px;
+  background: var(--gear-grain), linear-gradient(165deg, #4d4943, #302d29 55%, #23211e);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff33,
+    0 0 0 1px #0c0b0a,
+    0 2px 3px #0009;
+  color: var(--gear-print);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gear-fx-unit button {
+  min-width: 30px;
+  padding-inline: 8px;
+}
+
+.gear-fx-unit button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.gear-fx-unit button:disabled {
+  color: var(--gear-print-dim);
+}
+
+.gear-fx-unit select {
+  width: 92px;
+  padding-inline: 8px;
+}
+
+.gear-fx-unit option {
+  background: #23211e;
+}
+
+.gear-fx-unit [aria-pressed='true'] {
+  background: var(--strip-accent);
+  box-shadow:
+    inset 0.5px 1px 0 #ffffff66,
+    0 0 0 1px #0c0b0a,
+    0 0 8px -2px var(--strip-accent);
+  color: #0c0b0a;
+}
+
+.gear-fx-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gear-fx-group output {
+  width: 36px;
+  border-radius: 3px;
+  background: #0b0a09;
+  box-shadow:
+    inset 0 1px 3px #000,
+    0 1px 0 #ffffff1f;
+  color: var(--gear-print);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  text-align: center;
+}
+
+.gear-fx-unit .gear-knob {
+  width: 34px;
+}
+
+.gear-fx-unit .gear-knob-unit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gear-fx-unit .gear-knob-text {
+  min-width: 48px;
+  justify-items: start;
+}
+
+.gear-fx-decks {
+  margin-left: auto;
+}
+
 /* Crossfader */
 .gear-cross-panel {
   display: grid;
@@ -1192,6 +1299,33 @@
 /* Matches the tighter spacing in App.tsx and deck-panel.tsx. */
 @media (max-height: 820px) {
   .gear-plinth {
-    --around: 480px;
+    --around: 530px;
+  }
+
+  .gear-strip .gear-knob:not([data-size='large']) {
+    width: 40px;
+  }
+
+  .gear-strip .gear-kill {
+    height: 34px;
+    margin-top: 2px;
+  }
+
+  .gear-tone {
+    gap: 3px 2px;
+  }
+
+  .gear-strip {
+    gap: 6px;
+    padding-block: 8px;
+  }
+
+  .gear-phones {
+    padding-block: 3px;
+  }
+
+  .gear-cross-panel {
+    gap: 2px;
+    padding-block: 6px 4px;
   }
 }

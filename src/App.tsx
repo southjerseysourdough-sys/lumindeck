@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { DeckPanel } from '@/components/deck/deck-panel';
 import { DragGhost } from '@/components/library/drag-ghost';
 import { LibraryPanel } from '@/components/library/library-panel';
+import { FxBar } from '@/components/mixer/fx-bar';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { AudioSettings } from '@/components/shell/audio-settings';
 import { PlatterSettings } from '@/components/shell/platter-settings';
@@ -143,6 +144,7 @@ export function App() {
         >
           <OutputAlert onOpenSettings={openSettings} />
           {deckCount > 0 && <WaveformBand deckCount={deckCount} />}
+          {deckCount > 0 && !browsing && <FxBar deckCount={deckCount} />}
           {deckCount > 0 && (
             <div
               className={cn(

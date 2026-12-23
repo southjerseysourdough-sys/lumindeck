@@ -5,6 +5,7 @@
 //! out are the seqlock deck states, atomic counters and the garbage queue (which carries replaced
 //! tracks back to a normal thread to be freed).
 
+use lumindeck_dsp::fx::FxBeat;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -680,6 +681,15 @@ impl Deck {
         Some(grid.beat(self.position))
     }
 
+    /// The beat for the effects. `None` while there is none to follow, as in a scratch.
+    fn fx_beat(&self) -> Option<FxBeat> {
+        let beat = self.beat().filter(|&b| self.is_steady(b))?;
+        Some(FxBeat {
+            at: beat.at,
+            length: beat.length / (self.pitch * self.bend * self.steer),
+        })
+    }
+
     /// Plays for real, and not only while a cue is held.
     fn plays(&self) -> bool {
         self.intent && self.preview.is_none() && self.track.is_some()
@@ -1079,6 +1089,8 @@ pub struct Renderer {
     /// Kept apart from the decks, which are rebuilt on every load: these own large buffers.
     locks: [KeyLock; MAX_DECKS],
     mixer: Mixer,
+    /// One channel of the current block, on its way through the effects.
+    bus: Box<[[f32; 2]]>,
     /// Headphone sound of the current block, for outputs 3 and 4.
     phones: Box<[[f32; 2]]>,
     /// The master output of the current block, for a recording.
@@ -1126,6 +1138,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
         decks: std::array::from_fn(|_| Deck::new(sample_rate)),
         locks: std::array::from_fn(|_| KeyLock::new(sample_rate)),
         mixer,
+        bus: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
         phones: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
         master: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
         tape: tape_tx,
@@ -1481,7 +1494,15 @@ impl Renderer {
             .zip(&mut self.mixer.channels)
             .zip(&mut self.locks)
         {
-            deck.render_add(out, phones, channel, lock);
+            let bus = &mut self.bus[..frames];
+            bus.fill([0.0; 2]);
+            let beat = deck.fx_beat();
+            deck.render_add(bus, phones, channel, lock);
+            channel.effects(bus, beat);
+            for (out, bus) in out.iter_mut().zip(bus) {
+                out[0] += bus[0];
+                out[1] += bus[1];
+            }
         }
         let master = &mut self.master[..frames];
         self.mixer.finish(out, phones, master);
@@ -1577,6 +1598,7 @@ impl CallbackTimer {
 mod tests {
     use super::*;
     use crate::track::TrackWriter;
+    use lumindeck_dsp::fx::FxKind;
 
     const RATE: u32 = 48_000;
 
@@ -1594,6 +1616,89 @@ mod tests {
             r.process(block, 0);
         }
         out
+    }
+
+    /// A deck at 120 BPM with a click every `spacing` frames and an effect on it.
+    fn clicks(spacing: usize, kind: FxKind, beats: f32) -> (Renderer, EngineLink) {
+        let (mut r, mut link) = create(RATE);
+        let track = Arc::new(TrackBuffer::new(RATE, RATE as usize * 20));
+        let mut writer = TrackWriter::new(track.clone());
+        let sound: Vec<f32> = (0..RATE as usize * 40)
+            .map(|i| if (i / 2) % spacing < 64 { 0.5 } else { 0.0 })
+            .collect();
+        writer.push_interleaved(&sound);
+        writer.finish();
+        track.set_beats(&(0..40).map(|b| f64::from(b) * 0.5).collect::<Vec<_>>());
+        for command in [
+            EngineCommand::Load { deck: 0, track },
+            EngineCommand::Mixer(MixerControl::FxKind { unit: 0, kind }),
+            EngineCommand::Mixer(MixerControl::FxBeats { unit: 0, beats }),
+            EngineCommand::Mixer(MixerControl::FxAmount {
+                unit: 0,
+                amount: 1.0,
+            }),
+            EngineCommand::Mixer(MixerControl::FxOn { unit: 0, on: true }),
+            EngineCommand::Play { deck: 0 },
+        ] {
+            link.commands.push(command).unwrap();
+        }
+        render(&mut r, RATE as usize * 2);
+        (r, link)
+    }
+
+    /// Where sound starts in the left channel.
+    fn starts(out: &[f32]) -> Vec<usize> {
+        let left: Vec<f32> = out.iter().step_by(2).map(|s| s.abs()).collect();
+        (2000..left.len())
+            .filter(|&i| left[i] > 0.02 && left[i - 2000..i].iter().all(|&s| s <= 0.02))
+            .collect()
+    }
+
+    #[test]
+    fn an_echo_keeps_to_the_beat_of_its_deck_and_rings_on_after_a_cut() {
+        let (mut r, mut link) = clicks(24_000, FxKind::Echo, 0.5);
+        // Faster now: a beat is 20,000 frames.
+        link.commands
+            .push(EngineCommand::SetPitch {
+                deck: 0,
+                ratio: 1.2,
+            })
+            .unwrap();
+        render(&mut r, RATE as usize * 3);
+        let found = starts(&render(&mut r, RATE as usize * 2));
+        assert!(found.len() >= 8, "{found:?}");
+        for pair in found.windows(2) {
+            assert!((pair[1] - pair[0]).abs_diff(10_000) < 60, "{found:?}");
+        }
+        link.commands
+            .push(EngineCommand::Mixer(MixerControl::Fader {
+                deck: 0,
+                level: 0.0,
+            }))
+            .unwrap();
+        let found = starts(&render(&mut r, RATE as usize));
+        assert!(found.len() >= 3, "it rings on: {found:?}");
+        // Taken off the deck it ends, and then the deck is silent.
+        link.commands
+            .push(EngineCommand::Mixer(MixerControl::FxDeck {
+                unit: 0,
+                deck: 0,
+                on: false,
+            }))
+            .unwrap();
+        render(&mut r, RATE as usize * 60);
+        assert!(render(&mut r, 4096).iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
+    fn a_gate_opens_on_the_beat_of_the_track() {
+        let (mut r, _link) = clicks(12_000, FxKind::Gate, 1.0);
+        // Every other click is between two beats, where it is closed.
+        let found = starts(&render(&mut r, RATE as usize * 2));
+        assert!(found.len() >= 3, "{found:?}");
+        for pair in found.windows(2) {
+            assert_eq!(pair[1] - pair[0], 24_000, "{found:?}");
+        }
     }
 
     #[test]
