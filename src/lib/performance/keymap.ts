@@ -16,6 +16,7 @@ export type PerformanceAction =
   | { type: 'loopIn'; otherDeck: boolean }
   | { type: 'loopOut'; otherDeck: boolean }
   | { type: 'jump'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'scratch'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'cut' }
   | { type: 'toggleFaderMode' }
   | { type: 'snap' }
@@ -38,6 +39,7 @@ export const HELD_ACTIONS = new Set<PerformanceAction['type']>([
   'cue',
   'hotCue',
   'roll',
+  'scratch',
   'cut',
   'glide',
   'sweep',
@@ -112,6 +114,18 @@ export const COMMANDS = {
     keys: ['Backquote'],
     action: () => ({ type: 'swapFocus' }),
   },
+  scratchForward: {
+    group: 'Scratch, while held',
+    name: 'Push ahead',
+    keys: ['ArrowRight', 'ArrowUp', 'Numpad6', 'Numpad8'],
+    action: (otherDeck) => ({ type: 'scratch', direction: 1, otherDeck }),
+  },
+  scratchBack: {
+    group: 'Scratch, while held',
+    name: 'Pull back',
+    keys: ['ArrowLeft', 'ArrowDown', 'Numpad4', 'Numpad2'],
+    action: (otherDeck) => ({ type: 'scratch', direction: -1, otherDeck }),
+  },
   hotCue1: hotCue(0),
   hotCue2: hotCue(1),
   hotCue3: hotCue(2),
@@ -165,13 +179,13 @@ export const COMMANDS = {
   jumpBack: {
     group: 'Loops',
     name: 'Jump back',
-    keys: ['ArrowLeft'],
+    keys: ['Semicolon'],
     action: (otherDeck) => ({ type: 'jump', direction: -1, otherDeck }),
   },
   jumpAhead: {
     group: 'Loops',
     name: 'Jump ahead',
-    keys: ['ArrowRight'],
+    keys: ['Quote'],
     action: (otherDeck) => ({ type: 'jump', direction: 1, otherDeck }),
   },
   snap: {
@@ -249,13 +263,13 @@ export const COMMANDS = {
   faderUp: {
     group: 'Channel',
     name: 'Fader up',
-    keys: ['ArrowUp'],
+    keys: ['PageUp'],
     action: (otherDeck) => ({ type: 'level', direction: 1, otherDeck }),
   },
   faderDown: {
     group: 'Channel',
     name: 'Fader down',
-    keys: ['ArrowDown'],
+    keys: ['PageDown'],
     action: (otherDeck) => ({ type: 'level', direction: -1, otherDeck }),
   },
   fx1: {
@@ -366,6 +380,8 @@ const NAMES: Record<string, string> = {
   ArrowRight: '→',
   ArrowUp: '↑',
   ArrowDown: '↓',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
 };
 
 /** What is printed on the key: by the keyboard layout if that is known, or as on a US keyboard. */
@@ -376,6 +392,17 @@ export function keyName(code: string, layout: ReadonlyMap<string, string> = new 
     return upper.length === printed.length ? upper : printed;
   }
   return NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+}
+
+/**
+ * True if Shift is held. With Num Lock on, Windows hides it from the number pad: the key then gives
+ * its arrow in place of its digit.
+ */
+export function shiftHeld(event: KeyboardEvent): boolean {
+  return (
+    event.shiftKey ||
+    (/^Numpad\d$/.test(event.code) && /^[A-Z]/.test(event.key) && event.getModifierState('NumLock'))
+  );
 }
 
 /** True when the key press belongs to a text field and must not trigger performance actions. */
@@ -393,9 +420,13 @@ export function isTextEntry(target: EventTarget | null): boolean {
  * True when a control reached with Tab needs this arrow or paging key itself. After a mouse drag controls do
  * not keep focus (see `usePerformanceKeys`), so the arrows stay live keys while mixing.
  */
-export function controlUsesArrow(code: string, target: EventTarget | null): boolean {
+export function controlUsesArrow(
+  { code, key }: { code: string; key: string },
+  target: EventTarget | null,
+): boolean {
+  // The number pad has them too, by name only, while Num Lock is off.
   return (
-    /^(Arrow|Home|End|Page)/.test(code) &&
+    [code, key].some((name) => /^(Arrow|Home|End|Page)/.test(name)) &&
     target instanceof Element &&
     target.closest('[role="slider"], [role="radio"]') !== null
   );

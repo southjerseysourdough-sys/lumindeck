@@ -28,7 +28,12 @@ it('changes stroke and motor at once and resets them', async () => {
 
   fireEvent.click(screen.getByRole('radio', { name: /Left and right/ }));
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Sensitivity' }), { key: 'ArrowRight' });
-  expect(usePlatterStore.getState()).toMatchObject({ axis: 'horizontal', degrees: 50 });
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Scratch speed' }), { key: 'ArrowRight' });
+  expect(usePlatterStore.getState()).toMatchObject({
+    axis: 'horizontal',
+    degrees: 50,
+    keySpeed: 1.6,
+  });
   // Neither is any of the engine's business.
   expect(engine.setMotor).toHaveBeenCalledTimes(1);
 
@@ -44,7 +49,11 @@ it('changes stroke and motor at once and resets them', async () => {
   await waitFor(() => {
     expect(engine.setMotor).toHaveBeenLastCalledWith(0, 0.9);
   });
-  expect(usePlatterStore.getState()).toMatchObject({ axis: 'vertical', degrees: 45 });
+  expect(usePlatterStore.getState()).toMatchObject({
+    axis: 'vertical',
+    degrees: 45,
+    keySpeed: 1.5,
+  });
   stop();
 });
 

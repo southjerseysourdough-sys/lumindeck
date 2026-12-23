@@ -77,6 +77,12 @@ impl Platter {
         position + self.velocity / self.hand_k
     }
 
+    /// Where a hand that takes the record along should aim, so that it goes on at its speed until
+    /// the hand changes it: the follower trails a moving target by `2 v / k`.
+    pub fn carrying_target(&self, position: f64) -> f64 {
+        position + 2.0 * self.velocity / self.hand_k
+    }
+
     /// Advances `position` by one output frame and returns the speed used.
     #[inline]
     pub fn step(&mut self, position: &mut f64, drive: Drive) -> f64 {
@@ -153,6 +159,19 @@ mod tests {
         }
         assert!(p.velocity().abs() < 1e-3);
         assert!(furthest <= target + 0.5, "overshot: {furthest} > {target}");
+    }
+
+    #[test]
+    fn a_hand_that_takes_the_record_along_changes_its_speed_without_a_dip() {
+        let mut p = Platter::new(RATE);
+        let mut pos = 1000.0;
+        let mut target = p.carrying_target(pos);
+        for _ in 0..4800 {
+            target += 1.5;
+            let v = p.step(&mut pos, Drive::Hand(target));
+            assert!((1.0 - 1e-9..=1.5 + 1e-9).contains(&v), "{v}");
+        }
+        assert!((p.velocity() - 1.5).abs() < 1e-3);
     }
 
     #[test]

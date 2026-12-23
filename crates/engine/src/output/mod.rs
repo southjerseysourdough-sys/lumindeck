@@ -226,6 +226,7 @@ impl Engine {
             | EngineCommand::KeyShift { deck, .. }
             | EngineCommand::ScratchGrab { deck }
             | EngineCommand::ScratchMove { deck, .. }
+            | EngineCommand::ScratchPush { deck, .. }
             | EngineCommand::ScratchRelease { deck } => Some(*deck),
             EngineCommand::Mixer(change) => change.deck(),
             EngineCommand::Motor { .. }

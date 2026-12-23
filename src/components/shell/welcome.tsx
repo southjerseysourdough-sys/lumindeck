@@ -132,24 +132,29 @@ function MusicStep() {
   );
 }
 
-const FIRST_KEYS: { id: CommandId; what: string }[] = [
-  { id: 'library', what: 'Open the library, to load tracks' },
-  { id: 'play', what: 'Play or pause' },
-  { id: 'cue', what: 'Set the cue, or go back to it' },
-  { id: 'sync', what: 'Match tempo and beat to the other deck' },
-  { id: 'cut', what: 'Cut with the crossfader, while held' },
-  { id: 'swapFocus', what: 'Give the keys to the other deck' },
-  { id: 'help', what: 'See and change all keys' },
+/** Of several commands in one line, the first key of each. */
+const FIRST_KEYS: { ids: [CommandId, ...CommandId[]]; what: string }[] = [
+  { ids: ['library'], what: 'Open the library, to load tracks' },
+  { ids: ['play'], what: 'Play or pause' },
+  { ids: ['cue'], what: 'Set the cue, or go back to it' },
+  { ids: ['sync'], what: 'Match tempo and beat to the other deck' },
+  { ids: ['scratchBack', 'scratchForward'], what: 'Scratch: pull the record back, push it ahead' },
+  { ids: ['cut'], what: 'Cut with the crossfader, while held' },
+  { ids: ['swapFocus'], what: 'Give the keys to the other deck' },
+  { ids: ['help'], what: 'See and change all keys' },
 ];
 
 function KeysStep() {
   const keys = useKeyLabels();
   return (
     <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
-      {FIRST_KEYS.map(({ id, what }) => (
-        <div key={id} className="contents">
+      {FIRST_KEYS.map(({ ids, what }) => (
+        <div key={ids[0]} className="contents">
           <dt className="flex justify-end gap-1">
-            {keys(id).names.map((name) => (
+            {(ids.length > 1
+              ? ids.flatMap((id) => keys(id).names.slice(0, 1))
+              : keys(ids[0]).names
+            ).map((name) => (
               <kbd
                 key={name}
                 className="min-w-7 rounded border border-line-strong bg-surface-2 px-1.5 py-0.5 text-center font-sans text-xs font-semibold text-fg"

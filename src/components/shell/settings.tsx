@@ -13,7 +13,7 @@ import { PlatterSettings } from './platter-settings';
 const PAGES: { id: SettingsPage; name: string; icon: typeof Disc3; Page: ComponentType }[] = [
   { id: 'sound', name: 'Sound', icon: AudioLines, Page: AudioSettings },
   { id: 'platters', name: 'Platters', icon: Disc3, Page: PlatterSettings },
-  { id: 'keys', name: 'Keyboard', icon: Keyboard, Page: KeySettings },
+  { id: 'keys', name: 'Keybindings', icon: Keyboard, Page: KeySettings },
   { id: 'midi', name: 'MIDI controller', icon: SlidersVertical, Page: MidiSettings },
   { id: 'folders', name: 'Music folders', icon: Folder, Page: FolderSettings },
   { id: 'display', name: 'Display', icon: Palette, Page: DisplaySettings },

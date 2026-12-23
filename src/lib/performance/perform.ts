@@ -120,9 +120,13 @@ export function releaseKeys(): void {
   const state = store.getState();
   const held = [
     ...state.heldCuts,
-    ...[state.heldGlides, state.heldSweeps, state.heldBends, state.heldFaders].flatMap((list) =>
-      list.map(({ code }) => code),
-    ),
+    ...[
+      state.heldGlides,
+      state.heldSweeps,
+      state.heldBends,
+      state.heldScratches,
+      state.heldFaders,
+    ].flatMap((list) => list.map(({ code }) => code)),
     ...useCuesStore.getState().held.map(({ code }) => code),
     ...useLoopsStore.getState().rolls.map(({ code }) => code),
   ];
@@ -176,6 +180,13 @@ export const press = (action: PerformanceAction, code: string) => {
     case 'jump':
       beatJump(targetDeck(action.otherDeck), action.direction);
       break;
+    case 'scratch': {
+      const deck = targetDeck(action.otherDeck);
+      if ((deckSnapshot(deck)?.trackId ?? 0) !== 0) {
+        state.pressScratch(code, action.direction, deck);
+      }
+      break;
+    }
     case 'cut':
       state.pressCut(code);
       break;
@@ -253,5 +264,6 @@ export function release(code: string): void {
   if (state.heldGlides.some((held) => held.code === code)) state.releaseGlide(code);
   if (state.heldSweeps.some((held) => held.code === code)) state.releaseSweep(code);
   if (state.heldBends.some((held) => held.code === code)) state.releaseBend(code);
+  if (state.heldScratches.some((held) => held.code === code)) state.releaseScratch(code);
   if (state.heldFaders.some((held) => held.code === code)) state.releaseFader(code);
 }

@@ -142,6 +142,10 @@ fn render_and_commands_never_allocate() {
             deck: 0,
             frames: -2400.0,
         },
+        EngineCommand::ScratchPush {
+            deck: 0,
+            speed: -1.5,
+        },
         EngineCommand::ScratchRelease { deck: 0 },
     ] {
         link.commands.push(command).unwrap();

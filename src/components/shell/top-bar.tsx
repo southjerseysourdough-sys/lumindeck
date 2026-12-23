@@ -98,7 +98,7 @@ export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
             showSettings();
           }}
           aria-label="Settings"
-          title="Settings: sound, platters, keys, MIDI, music folders and display"
+          title="Settings: sound, platters, keybindings, MIDI, music folders and display"
           className="hit grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
         >
           <Settings className="size-4" aria-hidden />

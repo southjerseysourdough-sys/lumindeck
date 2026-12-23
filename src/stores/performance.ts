@@ -37,6 +37,8 @@ interface PerformanceState {
   heldSweeps: { code: string; direction: -1 | 1; deck: number }[];
   /** What is nudging a deck: held keys, the wheel or a hand on the platter. Most recent last. */
   heldBends: { code: string; direction: -1 | 1; deck: number; amount: number }[];
+  /** Held scratch keys, most recent last. The deck is fixed when the key goes down. */
+  heldScratches: { code: string; direction: -1 | 1; deck: number }[];
   /** Held pitch and channel fader keys. */
   heldFaders: HeldFader[];
   /** Deck whose record the mouse is holding, if any. */
@@ -54,6 +56,8 @@ interface PerformanceState {
   /** `amount` is the share the speed changes by. */
   pressBend: (code: string, direction: -1 | 1, deck: number, amount?: number) => void;
   releaseBend: (code: string) => void;
+  pressScratch: (code: string, direction: -1 | 1, deck: number) => void;
+  releaseScratch: (code: string) => void;
   pressFader: (fader: HeldFader) => void;
   releaseFader: (code: string) => void;
   /** The mouse lands on a deck's record; that deck takes focus. */
@@ -74,6 +78,7 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   heldGlides: [],
   heldSweeps: [],
   heldBends: [],
+  heldScratches: [],
   heldFaders: [],
   grabbedDeck: null,
   setFocus: (focusDeck) => {
@@ -116,6 +121,22 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
   releaseBend: (code) => {
     set((s) => ({ heldBends: s.heldBends.filter((b) => b.code !== code) }));
   },
+  pressScratch: (code, direction, deck) => {
+    // The mouse has the record already.
+    set((s) =>
+      s.grabbedDeck === deck
+        ? s
+        : {
+            heldScratches: [
+              ...s.heldScratches.filter((h) => h.code !== code),
+              { code, direction, deck },
+            ],
+          },
+    );
+  },
+  releaseScratch: (code) => {
+    set((s) => ({ heldScratches: s.heldScratches.filter((h) => h.code !== code) }));
+  },
   pressFader: (fader) => {
     set((s) => ({ heldFaders: [...s.heldFaders.filter((f) => f.code !== fader.code), fader] }));
   },
@@ -123,7 +144,11 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
     set((s) => ({ heldFaders: s.heldFaders.filter((f) => f.code !== code) }));
   },
   grab: (deck) => {
-    set({ grabbedDeck: deck, focusDeck: deck });
+    set((s) => ({
+      grabbedDeck: deck,
+      focusDeck: deck,
+      heldScratches: s.heldScratches.filter((h) => h.deck !== deck),
+    }));
   },
   letGo: () => {
     set({ grabbedDeck: null });
@@ -134,6 +159,7 @@ export const usePerformanceStore = create<PerformanceState>()((set) => ({
       heldGlides: [],
       heldSweeps: [],
       heldBends: [],
+      heldScratches: [],
       heldFaders: [],
       grabbedDeck: null,
     });

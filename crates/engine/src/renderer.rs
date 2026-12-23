@@ -28,6 +28,8 @@ const RAMP_FRAMES: f32 = 256.0;
 /// Fade-in when a cue starts, in frames (about 1 ms): cues sit right on a beat, and a slow fade
 /// would take the punch out of it.
 const CUE_RISE_FRAMES: f32 = 48.0;
+/// Fastest a hand can keep pushing the record, either way.
+const PUSH_LIMIT: f64 = 8.0;
 const COMMAND_CAPACITY: usize = 256;
 const GARBAGE_CAPACITY: usize = 64;
 
@@ -147,6 +149,12 @@ pub enum EngineCommand {
     ScratchMove {
         deck: usize,
         frames: f64,
+    },
+    /// The hand keeps the record going at this speed (1.0 = normal, negative = backwards, 0 = held
+    /// still) until the next push. It lands on the record first if it is not there yet.
+    ScratchPush {
+        deck: usize,
+        speed: f64,
     },
     /// Runs the motor faster or slower than the pitch fader says, to nudge a deck into time.
     /// `ratio` multiplies the pitch; 1.0 ends the bend.
@@ -272,6 +280,8 @@ struct Deck {
     bend: f64,
     /// Where the hand is pulling the record, while it is grabbed.
     hand: Option<f64>,
+    /// How far the hand goes on by itself per output frame, in track frames.
+    push: f64,
     /// Without a motor and still sliding.
     coasting: bool,
     slide: Slide,
@@ -311,6 +321,7 @@ impl Deck {
             pitch: 1.0,
             bend: 1.0,
             hand: None,
+            push: 0.0,
             coasting: false,
             slide: Slide::Free,
             reverse: false,
@@ -749,6 +760,7 @@ impl Deck {
     }
 
     fn grab(&mut self) {
+        self.push = 0.0;
         if self.track.is_none() || self.hand.is_some() {
             return;
         }
@@ -774,7 +786,21 @@ impl Deck {
         }
     }
 
+    fn push(&mut self, speed: f64) {
+        if !speed.is_finite() {
+            return;
+        }
+        if self.hand.is_none() {
+            self.grab();
+            if self.hand.is_some() {
+                self.hand = Some(self.platter.carrying_target(self.position));
+            }
+        }
+        self.push = speed.clamp(-PUSH_LIMIT, PUSH_LIMIT);
+    }
+
     fn release(&mut self) {
+        self.push = 0.0;
         if self.hand.take().is_some() && !self.intent {
             self.coasting = true;
             self.slide = Slide::Free;
@@ -873,6 +899,9 @@ impl Deck {
                 };
                 made += 1;
                 continue;
+            }
+            if let Some(target) = self.hand.as_mut() {
+                *target = (*target + self.push).max(0.0);
             }
             let drive = self.drive();
             let speed = self.platter.step(&mut self.position, drive);
@@ -1449,6 +1478,11 @@ impl Renderer {
                 EngineCommand::ScratchMove { deck, frames } => {
                     if let Some(d) = self.decks.get_mut(deck) {
                         d.scratch(frames);
+                    }
+                }
+                EngineCommand::ScratchPush { deck, speed } => {
+                    if let Some(d) = self.decks.get_mut(deck) {
+                        d.push(speed);
                     }
                 }
                 EngineCommand::ScratchRelease { deck } => {
@@ -2100,6 +2134,75 @@ mod tests {
     }
 
     #[test]
+    fn pushes_keep_the_record_going_both_ways_until_it_is_let_go() {
+        let (mut r, mut link) = create(RATE);
+        let track = constant_track(480_000, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        push(&mut link, EngineCommand::Play { deck: 0 });
+        render(&mut r, 48_000);
+        let mut stroke = |link: &mut EngineLink, speed: f64| {
+            push(link, EngineCommand::ScratchPush { deck: 0, speed });
+            render(&mut r, 9600);
+            link.shared.decks[0].snapshot()
+        };
+        let ahead = stroke(&mut link, 1.5);
+        assert!((ahead.rate - 1.5).abs() < 1e-3, "{}", ahead.rate);
+        assert!(ahead.playing, "the deck still means to play");
+        let back = stroke(&mut link, -1.5);
+        assert!((back.rate + 1.5).abs() < 1e-3, "{}", back.rate);
+        let held = stroke(&mut link, 0.0);
+        assert!(held.rate.abs() < 1e-3, "{}", held.rate);
+        // A mouse that lands on it takes over: nothing pushes any more.
+        stroke(&mut link, 1.0);
+        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
+        render(&mut r, 9600);
+        assert!(link.shared.decks[0].snapshot().rate.abs() < 1e-3);
+        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
+        render(&mut r, 4800);
+        assert!((link.shared.decks[0].snapshot().rate - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn equal_pushes_forward_and_back_end_where_they_began() {
+        let (mut r, mut link) = create(RATE);
+        let track = constant_track(480_000, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 96_000.0,
+            },
+        );
+        for speed in [1.5, -1.5, 1.5, -1.5, 0.0] {
+            push(&mut link, EngineCommand::ScratchPush { deck: 0, speed });
+            render(&mut r, 7200);
+        }
+        let s = link.shared.decks[0].snapshot();
+        assert!((s.position - 96_000.0).abs() < 1.0, "{}", s.position);
+        assert!(!s.playing);
+        // Backwards against the start of the track there is nothing to wind up.
+        push(
+            &mut link,
+            EngineCommand::ScratchPush {
+                deck: 0,
+                speed: -8.0,
+            },
+        );
+        render(&mut r, 48_000);
+        push(
+            &mut link,
+            EngineCommand::ScratchPush {
+                deck: 0,
+                speed: 1.0,
+            },
+        );
+        render(&mut r, 4800);
+        let s = link.shared.decks[0].snapshot();
+        assert!((s.rate - 1.0).abs() < 0.01, "{}", s.rate);
+    }
+
+    #[test]
     fn a_record_released_on_a_stopped_deck_coasts_to_a_stop() {
         let (mut r, mut link) = create(RATE);
         push(
@@ -2147,6 +2250,20 @@ mod tests {
             EngineCommand::ScratchMove {
                 deck: 0,
                 frames: f64::NAN,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::ScratchPush {
+                deck: 0,
+                speed: 1.0,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::ScratchPush {
+                deck: 0,
+                speed: f64::NAN,
             },
         );
         push(&mut link, EngineCommand::ScratchRelease { deck: 0 });

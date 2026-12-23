@@ -93,6 +93,7 @@ pub fn run() {
             commands::set_key_shift,
             commands::scratch_grab,
             commands::scratch_move,
+            commands::scratch_push,
             commands::scratch_release,
             commands::set_mixer,
             commands::midi_devices,

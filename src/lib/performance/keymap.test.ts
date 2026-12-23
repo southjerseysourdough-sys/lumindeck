@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isTextEntry, HELD_ACTIONS, resolveKey } from './keymap';
+import { describe, expect, it, vi } from 'vitest';
+import { isTextEntry, HELD_ACTIONS, resolveKey, shiftHeld } from './keymap';
 
 describe('resolveKey', () => {
   it('maps the left-hand live keys by physical position', () => {
@@ -36,7 +36,29 @@ describe('resolveKey', () => {
     expect(resolveKey('Digit9', false)).toBeNull();
   });
 
-  it('puts loops on the row above the live keys and jumps on the arrows', () => {
+  it('scratches with the arrows and those of the number pad: right and up are ahead', () => {
+    for (const code of ['ArrowRight', 'ArrowUp', 'Numpad6', 'Numpad8']) {
+      expect(resolveKey(code, false)).toEqual({ type: 'scratch', direction: 1, otherDeck: false });
+    }
+    for (const code of ['ArrowLeft', 'ArrowDown', 'Numpad4', 'Numpad2']) {
+      expect(resolveKey(code, true)).toEqual({ type: 'scratch', direction: -1, otherDeck: true });
+    }
+    expect(HELD_ACTIONS.has('scratch')).toBe(true);
+  });
+
+  it('knows that Shift is held on the number pad, where Windows hides it', () => {
+    const pad = (key: string, numLock: boolean, shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', { code: 'Numpad6', key, shiftKey });
+      vi.spyOn(event, 'getModifierState').mockReturnValue(numLock);
+      return shiftHeld(event);
+    };
+    expect(pad('6', true)).toBe(false);
+    expect(pad('ArrowRight', true)).toBe(true);
+    expect(pad('ArrowRight', false)).toBe(false);
+    expect(pad('6', false, true)).toBe(true);
+  });
+
+  it('puts loops on the row above the live keys', () => {
     expect(resolveKey('KeyP', false)).toEqual({ type: 'snap' });
     expect(resolveKey('KeyY', false)).toEqual({ type: 'reverse', otherDeck: false });
     expect(resolveKey('KeyB', true)).toEqual({ type: 'brake', otherDeck: true });
@@ -45,7 +67,7 @@ describe('resolveKey', () => {
     expect(resolveKey('KeyQ', false)).toEqual({ type: 'loop', otherDeck: false });
     expect(resolveKey('KeyW', true)).toEqual({ type: 'loopSize', direction: -1, otherDeck: true });
     expect(resolveKey('KeyT', false)).toEqual({ type: 'roll', otherDeck: false });
-    expect(resolveKey('ArrowRight', false)).toEqual({
+    expect(resolveKey('Quote', false)).toEqual({
       type: 'jump',
       direction: 1,
       otherDeck: false,

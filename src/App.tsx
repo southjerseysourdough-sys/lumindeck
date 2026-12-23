@@ -22,6 +22,7 @@ import { usePerformanceKeys } from '@/hooks/use-performance-keys';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { startBendSync, startCrossfaderSync } from '@/stores/performance';
+import { startScratchSync } from '@/stores/scratch';
 import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
@@ -60,6 +61,7 @@ export function App() {
   }, []);
   useEffect(() => startCrossfaderSync(), []);
   useEffect(() => startBendSync(), []);
+  useEffect(() => startScratchSync(), []);
   useEffect(() => startWaveformSync(), []);
   useEffect(() => startCueSync(), []);
   useEffect(() => startPitchFollow(), []);

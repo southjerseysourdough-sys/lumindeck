@@ -56,7 +56,7 @@ it('ends a change with Escape, and closes with the next one', () => {
 });
 
 it('shows what a pressed key does', () => {
-  fireEvent.keyDown(screen.getByRole('tab', { name: 'Keyboard' }), { code: 'KeyV', key: 'v' });
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'Keybindings' }), { code: 'KeyV', key: 'v' });
   const lit = document.querySelector<HTMLElement>('[data-pressed]');
   expect(lit && within(lit).getByText('Spinback')).toBeTruthy();
   press('Slash', '/');
@@ -66,9 +66,9 @@ it('shows what a pressed key does', () => {
 it('goes from page to page with the arrows, and opens where it was', async () => {
   const tab = (name: string) => screen.getByRole('tab', { name });
   act(() => {
-    tab('Keyboard').focus();
+    tab('Keybindings').focus();
   });
-  fireEvent.keyDown(tab('Keyboard'), { code: 'ArrowUp', key: 'ArrowUp' });
+  fireEvent.keyDown(tab('Keybindings'), { code: 'ArrowUp', key: 'ArrowUp' });
   expect(await screen.findByRole('heading', { name: 'Platters' })).toBeTruthy();
   act(() => {
     useSettingsStore.getState().close();

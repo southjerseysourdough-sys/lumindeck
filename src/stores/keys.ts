@@ -38,6 +38,25 @@ function readBindings(saved: unknown): Bindings {
   return next;
 }
 
+/** What these had until 1.0.1. The arrows scratch since then. */
+const OLD_ARROWS: Partial<Record<CommandId, string>> = {
+  jumpBack: 'ArrowLeft',
+  jumpAhead: 'ArrowRight',
+  faderUp: 'ArrowUp',
+  faderDown: 'ArrowDown',
+};
+
+/** Keys saved by 1.0.1 or before: a command that was never changed gets its new key. */
+function freeArrows(saved: unknown): unknown {
+  const found = (saved as { bindings?: unknown } | null)?.bindings;
+  if (typeof found !== 'object' || found === null) return saved;
+  const bindings = Object.entries(found).filter(([id, keys]) => {
+    const old = OLD_ARROWS[id as CommandId];
+    return !(old && Array.isArray(keys) && keys.length === 1 && keys[0] === old);
+  });
+  return { bindings: Object.fromEntries(bindings) };
+}
+
 export const useKeysStore = create<KeysState>()(
   persist(
     (set) => ({
@@ -55,6 +74,8 @@ export const useKeysStore = create<KeysState>()(
     }),
     {
       name: 'keys',
+      version: 1,
+      migrate: (saved, version) => (version < 1 ? freeArrows(saved) : saved) as KeysState,
       partialize: ({ bindings }) => ({ bindings }),
       merge: (saved, state) => ({ ...state, bindings: readBindings(saved) }),
     },

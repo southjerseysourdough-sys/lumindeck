@@ -105,11 +105,15 @@ function SliderRow({
 /** How the platters feel under the mouse, and how fast their motors start and stop. */
 export function PlatterSettings() {
   const close = useSettingsStore((s) => s.close);
-  const { axis, degrees, startSeconds, brakeSeconds, change, reset } = usePlatterStore();
-  const brakeKeys = useKeyLabels()('brake').hint;
+  const { axis, degrees, keySpeed, startSeconds, brakeSeconds, change, reset } = usePlatterStore();
+  const keys = useKeyLabels();
+  const brakeKeys = keys('brake').hint;
+  const back = keys('scratchBack').names[0];
+  const forward = keys('scratchForward').names[0];
   const changed =
     axis !== DEFAULT_PLATTER.axis ||
     degrees !== DEFAULT_PLATTER.degrees ||
+    keySpeed !== DEFAULT_PLATTER.keySpeed ||
     startSeconds !== DEFAULT_PLATTER.startSeconds ||
     brakeSeconds !== DEFAULT_PLATTER.brakeSeconds;
   return (
@@ -150,6 +154,20 @@ export function PlatterSettings() {
             />
             <TestPad />
           </div>
+        </ChoiceGroup>
+        <ChoiceGroup legend="Keys">
+          <SliderRow
+            label="Scratch speed"
+            detail={`How fast ${back && forward ? `${back} and ${forward}` : 'the scratch keys'} move the record. 1.0× is as fast as it plays; faster sounds higher.`}
+            value={keySpeed}
+            text={`${keySpeed.toFixed(1)}×`}
+            min={0.5}
+            max={4}
+            step={0.1}
+            onChange={(value) => {
+              change({ keySpeed: value });
+            }}
+          />
         </ChoiceGroup>
         <ChoiceGroup legend="Motor">
           <div className="flex flex-col gap-4">

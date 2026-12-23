@@ -106,10 +106,11 @@ export function KeySettings() {
 
   return (
     <>
-      <SettingsHeader title="Keyboard">
+      <SettingsHeader title="Keybindings">
         <p className="text-sm text-fg-muted">
-          They act on the deck named in the top bar, and with Shift on the other one. Ctrl and the
-          key of a hot cue clears it. Escape lets go of everything. Click a key to change it.
+          Click a key to change it, or the plus to add one. Keys act on the deck named in the top
+          bar, and with Shift on the other one. Ctrl and the key of a hot cue clears it. Escape lets
+          go of everything.
         </p>
       </SettingsHeader>
       <div className="min-h-0 overflow-auto p-4">

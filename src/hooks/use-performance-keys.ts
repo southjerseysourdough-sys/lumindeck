@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { controlUsesArrow, isTextEntry, resolveKey } from '@/lib/performance/keymap';
+import { controlUsesArrow, isTextEntry, resolveKey, shiftHeld } from '@/lib/performance/keymap';
 import {
   press,
   release,
@@ -26,7 +26,11 @@ function belongsElsewhere(target: EventTarget | null): boolean {
 export function usePerformanceKeys(): void {
   useEffect(() => {
     const resolve = (event: KeyboardEvent) =>
-      resolveKey(event.code, event.shiftKey, useKeysStore.getState().bindings);
+      resolveKey(event.code, shiftHeld(event), useKeysStore.getState().bindings);
+
+    // The mouse is on a control, which has the focus for that long.
+    let pulling = false;
+    const usedThere = (event: KeyboardEvent) => !pulling && controlUsesArrow(event, event.target);
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
@@ -37,7 +41,7 @@ export function usePerformanceKeys(): void {
         if (!event.repeat) clearHotCue(targetDeck(action.otherDeck), action.slot);
         return;
       }
-      if (!action || controlUsesArrow(event.code, event.target)) return;
+      if (!action || usedThere(event)) return;
       event.preventDefault();
       if (event.repeat) return;
       press(action, event.code);
@@ -46,15 +50,33 @@ export function usePerformanceKeys(): void {
     const onKeyUp = (event: KeyboardEvent) => {
       const action = resolve(event);
       if (!action) return;
-      if (!belongsElsewhere(event.target) && !controlUsesArrow(event.code, event.target)) {
+      if (!belongsElsewhere(event.target) && !usedThere(event)) {
         event.preventDefault();
       }
       release(event.code);
     };
 
+    // One hand on a fader and the other on the arrows: they go on scratching, and leave the fader
+    // to the mouse.
+    const onKeyDownFirst = (event: KeyboardEvent) => {
+      if (!pulling || belongsElsewhere(event.target)) return;
+      if (!controlUsesArrow(event, event.target)) return;
+      event.stopPropagation();
+      onKeyDown(event);
+    };
+    const onPointerDown = () => {
+      pulling = true;
+    };
+
+    const onBlur = () => {
+      pulling = false;
+      releaseKeys();
+    };
+
     // A mouse move is over when the button comes up: give the keyboard back to the live keys.
     // Controls reached with Tab keep their focus, and so does the track list, to browse on.
     const onPointerUp = () => {
+      pulling = false;
       const focused = document.activeElement;
       if (
         focused instanceof HTMLElement &&
@@ -64,14 +86,20 @@ export function usePerformanceKeys(): void {
       }
     };
 
+    window.addEventListener('keydown', onKeyDownFirst, true);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', releaseKeys);
+    window.addEventListener('blur', onBlur);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
+      window.removeEventListener('keydown', onKeyDownFirst, true);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', releaseKeys);
+      window.removeEventListener('blur', onBlur);
       window.removeEventListener('pointerup', onPointerUp);
       releaseEverything();
     };

@@ -467,6 +467,17 @@ pub fn scratch_move(state: State<'_, AppState>, deck: usize, seconds: f64) -> Cm
     })
 }
 
+/// Keeps the record going at `speed` (1 is normal, negative is backwards) as if by hand, until the
+/// next push or the release.
+#[tauri::command]
+pub fn scratch_push(state: State<'_, AppState>, deck: usize, speed: f64) -> CmdResult<()> {
+    check_deck(deck)?;
+    if !speed.is_finite() {
+        return Err("Invalid scratch speed".into());
+    }
+    state.send(EngineCommand::ScratchPush { deck, speed })
+}
+
 #[tauri::command]
 pub fn scratch_release(state: State<'_, AppState>, deck: usize) -> CmdResult<()> {
     check_deck(deck)?;

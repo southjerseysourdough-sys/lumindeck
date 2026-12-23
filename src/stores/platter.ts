@@ -9,6 +9,8 @@ import { DEFAULT_FEEL, type StrokeFeel } from '@/lib/performance/scratch';
 export type PlatterMode = 'vinyl' | 'cdj';
 
 interface PlatterSettings extends StrokeFeel {
+  /** How fast the scratch keys move the record. 1 is as fast as it plays. */
+  keySpeed: number;
   /** Seconds from a standstill to full speed on play, and from full speed to a stop. */
   startSeconds: number;
   brakeSeconds: number;
@@ -24,6 +26,7 @@ interface PlatterState extends PlatterSettings {
 
 export const DEFAULT_PLATTER: PlatterSettings = {
   ...DEFAULT_FEEL,
+  keySpeed: 1.5,
   startSeconds: 0,
   brakeSeconds: 0.9,
 };

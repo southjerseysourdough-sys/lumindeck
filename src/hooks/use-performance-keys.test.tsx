@@ -252,22 +252,22 @@ describe('usePerformanceKeys', () => {
     key('keyup', 'Equal');
     key('keydown', 'Minus', { shiftKey: true });
     key('keyup', 'Minus');
-    key('keydown', 'ArrowDown');
-    key('keyup', 'ArrowDown');
+    key('keydown', 'PageDown');
+    key('keyup', 'PageDown');
     expect([deckPitch(0).percent, deckPitch(1).percent]).toEqual([0.02, -0.02]);
     expect(faderLevel(0)).toBeCloseTo(0.98);
     unmount();
   });
 
-  it('moves the channel fader with the arrows, unless Tab put a slider in focus', async () => {
+  it('moves the channel fader with its keys, unless Tab put a slider in focus', async () => {
     const { unmount } = renderHook(() => {
       usePerformanceKeys();
     });
-    key('keydown', 'ArrowDown');
+    key('keydown', 'PageDown');
     await vi.waitFor(() => {
       expect(faderLevel(0)).toBeLessThan(0.95);
     });
-    key('keyup', 'ArrowDown');
+    key('keyup', 'PageDown');
     expect(usePerformanceStore.getState().heldFaders).toEqual([]);
 
     const main = document.createElement('main');
@@ -275,11 +275,63 @@ describe('usePerformanceKeys', () => {
     document.body.append(main);
     const slider = main.querySelector('span');
     slider?.focus();
-    slider?.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', bubbles: true }));
+    slider?.dispatchEvent(new KeyboardEvent('keydown', { code: 'PageDown', bubbles: true }));
     expect(usePerformanceStore.getState().heldFaders).toEqual([]);
     // After a mouse drag the keyboard goes back to the live keys.
     window.dispatchEvent(new Event('pointerup'));
     expect(document.activeElement).toBe(document.body);
+    main.remove();
+    unmount();
+  });
+
+  it('scratches the deck the key was pressed for, whatever comes up first', () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    const held = () => usePerformanceStore.getState().heldScratches;
+    key('keydown', 'ArrowRight');
+    key('keydown', 'ArrowLeft', { shiftKey: true });
+    expect(held()).toEqual([
+      { code: 'ArrowRight', direction: 1, deck: 0 },
+      { code: 'ArrowLeft', direction: -1, deck: 1 },
+    ]);
+    // The keys do not go along to the other deck.
+    expect(usePerformanceStore.getState().focusDeck).toBe(0);
+    key('keyup', 'ArrowLeft');
+    expect(held()).toHaveLength(1);
+    window.dispatchEvent(new Event('blur'));
+    expect(held()).toEqual([]);
+    useEngineStore.setState({ decks: [deck(0, false), deck(2, true)] });
+    key('keydown', 'ArrowRight');
+    expect(held()).toEqual([]);
+    unmount();
+  });
+
+  it('goes on scratching while the mouse holds a fader', () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    const main = document.createElement('main');
+    main.innerHTML = '<span role="slider" tabindex="0"></span>';
+    document.body.append(main);
+    const slider = main.querySelector('span');
+    const heard = vi.fn();
+    slider?.addEventListener('keydown', heard);
+    slider?.focus();
+    const arrow = () =>
+      slider?.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true }));
+    arrow();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(usePerformanceStore.getState().heldScratches).toEqual([]);
+
+    slider?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    arrow();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(usePerformanceStore.getState().heldScratches).toHaveLength(1);
+    window.dispatchEvent(new Event('pointerup'));
+    expect(usePerformanceStore.getState().heldScratches).toHaveLength(1);
+    key('keyup', 'ArrowRight');
+    expect(usePerformanceStore.getState().heldScratches).toEqual([]);
     main.remove();
     unmount();
   });
@@ -337,7 +389,7 @@ describe('usePerformanceKeys', () => {
     key('keydown', 'KeyT', { shiftKey: true });
     expect(vi.mocked(engine.setLoop).mock.lastCall?.[0]).toBe(1);
     expect(vi.mocked(engine.setLoop).mock.lastCall?.[3]).toBe(true);
-    key('keydown', 'ArrowRight');
+    key('keydown', 'Quote');
     expect(engine.beatJump).toHaveBeenCalledTimes(1);
     expect(engine.endRoll).not.toHaveBeenCalled();
     window.dispatchEvent(new Event('blur'));

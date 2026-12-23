@@ -7,8 +7,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const restore = async (bindings: unknown) => {
-  localStorage.setItem('keys', JSON.stringify({ state: { bindings }, version: 0 }));
+const restore = async (bindings: unknown, version = 1) => {
+  localStorage.setItem('keys', JSON.stringify({ state: { bindings }, version }));
   await useKeysStore.persist.rehydrate();
   return useKeysStore.getState().bindings;
 };
@@ -30,6 +30,26 @@ it('keeps changed keys, and a new command does not take one of them', async () =
   expect(bindings.help).toEqual([]);
   expect(resolveKey('Slash', false, bindings)).toEqual({ type: 'loop', otherDeck: false });
   expect(resolveKey('KeyQ', false, bindings)).toBeNull();
+});
+
+it('frees the arrows for scratching in keys that 1.0.1 saved, unless they were changed', async () => {
+  const old: Record<string, readonly string[]> = {
+    ...DEFAULT_BINDINGS,
+    jumpBack: ['ArrowLeft'],
+    jumpAhead: ['ArrowRight'],
+    faderUp: ['ArrowUp'],
+    faderDown: ['ArrowDown'],
+  };
+  delete old.scratchForward;
+  delete old.scratchBack;
+  expect(await restore(old, 0)).toEqual(DEFAULT_BINDINGS);
+
+  const own = await restore({ ...old, loop: ['Quote'], jumpBack: ['ArrowLeft', 'KeyU'] }, 0);
+  expect(own.loop).toEqual(['Quote']);
+  expect(own.jumpAhead).toEqual([]);
+  expect(own.jumpBack).toEqual(['ArrowLeft', 'KeyU']);
+  expect(own.scratchBack).toEqual(['ArrowDown', 'Numpad4', 'Numpad2']);
+  expect(await restore(null, 0)).toEqual(DEFAULT_BINDINGS);
 });
 
 it('starts with its own keys when the saved ones make no sense', async () => {

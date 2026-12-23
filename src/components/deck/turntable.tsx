@@ -44,7 +44,10 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   const layers = useRef<{ key: string; set: TurntableLayers } | null>(null);
   const motor = useRef({ angle: 0, at: 0 });
   const drawn = useRef('');
-  const playKeys = useKeyLabels()('play');
+  const keys = useKeyLabels();
+  const playKeys = keys('play');
+  const scratchKeys =
+    `${keys('scratchBack').names[0] ?? ''} ${keys('scratchForward').names[0] ?? ''}`.trim();
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
   const cdj = usePlatterStore((s) => s.modes[deck] === 'cdj');
   const across = usePlatterStore((s) => s.axis === 'horizontal');
@@ -92,8 +95,8 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
       recordAngle = platterAngle(position, snap.sampleRate);
       arm = armAngle(snap.framesTotal > 0 ? position / snap.framesTotal : 0);
     }
-    const { grabbedDeck, heldBends } = usePerformanceStore.getState();
-    const held = grabbedDeck === deck;
+    const { grabbedDeck, heldBends, heldScratches } = usePerformanceStore.getState();
+    const held = grabbedDeck === deck || heldScratches.some((h) => h.deck === deck);
     const nudged = heldBends.some((b) => b.deck === deck);
 
     // A still deck costs nothing: skip the frame when nothing visible moved.
@@ -132,7 +135,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
         aria-label={`Deck ${letter} record`}
         aria-description={
           loaded
-            ? `Hold the left mouse button and move the mouse ${pull} to ${cdj ? 'nudge' : 'scratch'}. Turn the wheel to nudge.`
+            ? `Hold the left mouse button and move the mouse ${pull} to ${cdj ? 'nudge' : 'scratch'}. Turn the wheel to nudge.${scratchKeys && ` Keys to scratch: ${scratchKeys}.`}`
             : undefined
         }
         onPointerDownCapture={(cdj ? nudge : scratch).onPointerDownCapture}

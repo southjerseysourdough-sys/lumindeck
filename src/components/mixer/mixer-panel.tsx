@@ -1,23 +1,20 @@
-import { Slider, ToggleGroup } from 'radix-ui';
+import { ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
 import type { CrossfadeCurve, MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { useKeyLabels } from '@/stores/keys';
-import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
+import { usePerformanceStore } from '@/stores/performance';
 import { setMaster, useMaster } from '@/stores/tone';
+import { Crossfader } from './crossfader';
 import { GearStrip } from './gear-strip';
 import { LedMeter } from './led-meter';
 import { LimitLamp } from './limit-lamp';
 import { PhonesPanel } from './phones-panel';
 
-const CROSS_MARKS = Array.from({ length: 11 }, (_, i) => i);
-
 function MixerControls({ initial }: { initial: MixerSnapshot }) {
   const a = initial.channels[0];
   const b = initial.channels[1];
-  const position = useCrossfaderPosition() ?? initial.crossfader;
-  const moveRest = usePerformanceStore((s) => s.moveRest);
   const faderMode = usePerformanceStore((s) => s.faderMode);
   const toggleFaderMode = usePerformanceStore((s) => s.toggleFaderMode);
   const cutHeld = usePerformanceStore((s) => s.heldCuts.length > 0);
@@ -28,10 +25,6 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
   const master = useMaster();
   const keys = useKeyLabels();
   if (!a || !b) return null;
-
-  const travel = Math.round(position * 100);
-  const faderReadout =
-    travel === 0 ? 'Center' : `${travel < 0 ? 'A' : 'B'} ${String(Math.abs(travel))}%`;
 
   return (
     <section className="gear-mixer" aria-labelledby="mixer-title">
@@ -117,29 +110,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
           <span className="gear-legend" data-deck-color="A">
             A
           </span>
-          <div className="gear-cross-slot">
-            <div className="gear-cross-marks" aria-hidden>
-              {CROSS_MARKS.map((mark) => (
-                <span key={mark} data-major={mark % 5 === 0 || undefined} />
-              ))}
-            </div>
-            <Slider.Root
-              min={-100}
-              max={100}
-              value={[travel]}
-              onValueChange={([value]) => {
-                if (value !== undefined) moveRest(value / 100);
-              }}
-              className="gear-cross"
-            >
-              <Slider.Track className="gear-cross-rail" />
-              <Slider.Thumb
-                className="gear-cross-cap"
-                aria-label="Crossfader"
-                aria-valuetext={faderReadout}
-              />
-            </Slider.Root>
-          </div>
+          <Crossfader initial={initial.crossfader} />
           <span className="gear-legend" data-deck-color="B">
             B
           </span>
