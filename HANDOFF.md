@@ -6,8 +6,8 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 6 (effects and recording) is released as v0.6.0; phase 7 (MIDI and keyboard) is next on
-`phase-7-midi`. The owner's listening checks and a test with real tracks are open. Windows is the
+**Phase:** Phase 6 (effects and recording) is released as v0.6.0; phase 7 (MIDI and keyboard) is built on
+`phase-7-midi` and waits for a try with a real controller before it becomes v0.7.0. The owner's listening checks and a test with real tracks are open. Windows is the
 sole target.
 
 **Built this session**
@@ -85,8 +85,9 @@ provides an inert stub for every Vitest run.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
 4. Owner: try a real MIDI controller. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** phase 7 (MIDI and keyboard) on `phase-7-midi`. Keys, learning, jog wheels,
-   mapping files and a general mapping are built; lights on the controller are open. See PLAN.md.
+5. **Next session starts here:** `phase-7-midi` has all the brief asks of phase 7: keys, learning, jog wheels, mapping
+   files, a general mapping and waveform colours. After step 4, release it as v0.7.0 and start phase 8 (design
+   polish). Lights on the controller are optional. See PLAN.md.
 
 ## Session log
 
@@ -116,4 +117,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Phase 5: mixing hints, filters, rating, crates, prepare, history, moved files, covers.                        |
 | 2026-12-22 | Claude Code | Released v0.5.0. Started phase 6: recording to WAV and FLAC, and the effects.                                 |
 | 2026-12-22 | Claude Code | Finished phase 6: effect keys and the stress test. Released v0.6.0.                                           |
-| 2026-12-22 | Claude Code | Started phase 7: changeable keys, MIDI learn, jog wheels, mapping files.                                      |
+| 2026-12-22 | Claude Code | Started phase 7: changeable keys, MIDI learn, jog wheels, mapping files, waveform colours, faster CI.         |
