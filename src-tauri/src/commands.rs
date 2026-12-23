@@ -497,6 +497,16 @@ pub fn midi_devices(state: State<'_, AppState>) -> Vec<MidiDeviceDto> {
     state.midi.devices().into_iter().map(Into::into).collect()
 }
 
+#[tauri::command(async)]
+pub fn save_mapping(path: PathBuf, mapping: serde_json::Value) -> CmdResult<()> {
+    crate::mapping::save(&path, &mapping)
+}
+
+#[tauri::command(async)]
+pub fn read_mapping(path: PathBuf) -> CmdResult<serde_json::Value> {
+    crate::mapping::read(&path)
+}
+
 #[tauri::command]
 pub fn reset_stats(state: State<'_, AppState>) -> CmdResult<()> {
     state.send(EngineCommand::ResetCounters)

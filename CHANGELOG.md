@@ -12,7 +12,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   on your keyboard, also when it is not an American one.
 - MIDI controllers: connect one, open the keys and choose "MIDI controller". Click what you want to control, then
   move the knob or press the button for it. Faders with fine steps and pitch bend work too. A knob or fader takes
-  over once it reaches the value on the screen, so nothing jumps. Each controller keeps its own settings.
+  over once it reaches the value on the screen, so nothing jumps. Each controller keeps its own settings, and you
+  can save them to a file and load them again.
+- Jog wheels: turn yours once while the app watches, and it knows how it counts. With a hand on top you scratch,
+  from the side you nudge, and on a stopped deck you find a cue in fine steps. In CDJ mode it only nudges.
 - Key lock and a channel in the headphones can have a key.
 
 ## [0.6.0] - 2026-12-22

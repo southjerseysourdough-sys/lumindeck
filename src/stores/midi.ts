@@ -3,11 +3,13 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { engine } from '@/lib/engine/client';
 import type { MidiDevice, MidiMessage } from '@/lib/engine/types';
+import { JogHand, measureTurn, wheelIn } from '@/lib/midi/jog';
 import { LEVELS } from '@/lib/midi/levels';
 import {
   assign,
   chooseControl,
   clear,
+  controlOf,
   createPlayer,
   readMapping,
   type Binding,
@@ -19,13 +21,20 @@ import { press, release, releaseEverything, targetDeck } from '@/lib/performance
 
 /** How long to listen once a control moves: long enough to see whether it has a fine half. */
 const LISTEN_MS = 250;
+/** A jog wheel that rests for this long has done its turn. */
+const TURN_REST_MS = 900;
+
+interface Learning {
+  device: string;
+  target: Target;
+}
 
 interface MidiState {
   devices: readonly MidiDevice[];
   /** What the controls do, for each controller by its name. Kept while it is not connected. */
   mappings: Readonly<Record<string, Mapping>>;
   /** Which target gets the next control that moves, and of which controller. */
-  learning: { device: string; target: Target } | null;
+  learning: Learning | null;
   learn: (device: string, target: Target | null) => void;
   change: (device: string, change: (mapping: Mapping) => Mapping) => void;
 }
@@ -81,11 +90,36 @@ export function clearTarget(device: string, target: Target): void {
 }
 
 let seen: MidiMessage[] = [];
+let turning: ReturnType<typeof setTimeout> | undefined;
+
+function give(device: string, control: string, binding: Binding): void {
+  const { change, learn } = useMidiStore.getState();
+  change(device, (mapping) => assign(mapping, control, binding));
+  learn(device, null);
+}
+
+/** Listens to one turn of a jog wheel, until it rests. */
+function listenToTurn(message: MidiMessage, learning: Learning): void {
+  seen.push(message);
+  clearTimeout(turning);
+  turning = setTimeout(() => {
+    if (useMidiStore.getState().learning !== learning) return;
+    const wheel = wheelIn(seen, controlOf);
+    const feel = wheel && measureTurn(wheel.values);
+    seen = [];
+    // Too little for a turn: it goes on listening.
+    if (feel) give(learning.device, wheel.control, { ...learning.target, feel });
+  }, TURN_REST_MS);
+}
 
 /** Notes what moves. The first control that suits ends it a moment later. */
 function listenTo(message: MidiMessage): void {
   const { learning } = useMidiStore.getState();
   if (learning?.device !== message.device) return;
+  if (learning.target.type === 'jog' && learning.target.id === 'turn') {
+    listenToTurn(message, learning);
+    return;
+  }
   const waiting = chooseControl(seen, learning.target.type) !== null;
   seen.push(message);
   if (waiting || !chooseControl(seen, learning.target.type)) return;
@@ -96,13 +130,15 @@ function listenTo(message: MidiMessage): void {
     const chosen = chooseControl(seen, learning.target.type);
     if (!chosen) return;
     const { control, fine } = chosen;
-    const binding: Binding = { ...learning.target, ...(fine && { fine }) };
-    state.change(learning.device, (mapping) => assign(mapping, control, binding));
-    state.learn(learning.device, null);
+    give(learning.device, control, { ...learning.target, ...(fine && { fine }) });
   }, LISTEN_MS);
 }
 
+const jogs = [new JogHand(0), new JogHand(1)];
+
 const player = createPlayer({
+  turn: (deck, seconds) => jogs[deck]?.turn(seconds),
+  touch: (deck, down) => jogs[deck]?.touch(down),
   press: (id, deck, code) => {
     // The commands know "this deck" and "the other one"; a button on a controller belongs to one deck.
     press(COMMANDS[id].action(deck !== undefined && deck !== targetDeck(false)), code);
@@ -117,6 +153,7 @@ const player = createPlayer({
 /** While nobody follows the controllers, nothing would tell that a button came up. */
 function letGo(): void {
   releaseEverything();
+  for (const jog of jogs) jog.letGo();
   player.forget();
 }
 

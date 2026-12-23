@@ -829,14 +829,25 @@ map, editable in settings, help overlay.
 - Rust opens every controller, looks for new ones every 2 s and passes on notes, controls and pitch bend in
   batches. One that another program holds is shown with the reason and tried again.
 - **Changed from section 2.1:** the messages go to the page, not straight into the command queue. The page has
-  what they need (focus, held keys, beats, ranges, what is shown), and keys and mouse go the same way. A jog
-  wheel for scratching has to be measured before the same is decided for it.
+  what they need (focus, held keys, beats, ranges, what is shown), and keys and mouse go the same way. Jog
+  wheels take the same way as scratching with the mouse.
 - Learning listens 250 ms, picks the control that moved most and finds the fine half (32 numbers further on).
 - Soft takeover: a fader is in charge once it meets the value on the screen, until something else changes that.
 - **Not tried with a real controller:** there is none here, and Windows has no MIDI loopback. The parsing is
   tested, and in the app the page got the same events the Rust side sends.
 
-Next: jog wheels, lights on the controller, saving a mapping to a file and a ready-made one.
+**Jog wheels and mapping files built (2026-12-22).** `src/lib/midi/jog.ts`, `src/lib/midi/files.ts`,
+`src-tauri/src/mapping.rs`.
+
+- Wheels differ in steps per turn and in how they count back. Learning asks for one turn to the right and
+  measures both. The mouse and the wheel share the nudging (`src/lib/performance/nudger.ts`).
+- In the app with a simulated wheel (720 steps a turn, 720 messages a second): one turn moved the held record
+  1.800 s, two turns back 3.600 s; 0 overruns.
+- A file ends in `.lumindeck-midi` and is JSON. The page can write nothing else. What this version does not know
+  is left out when it is read; loading can be undone.
+
+Next: a ready-made mapping, and lights on the controller. How long a real wheel takes until it is heard can only be
+measured with one.
 
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)
 

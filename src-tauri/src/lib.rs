@@ -4,6 +4,7 @@ mod analysis;
 mod commands;
 mod covers;
 mod ipc;
+mod mapping;
 mod queue;
 mod settings;
 mod state;
@@ -110,6 +111,8 @@ pub fn run() {
             commands::scratch_release,
             commands::set_mixer,
             commands::midi_devices,
+            commands::save_mapping,
+            commands::read_mapping,
             commands::reset_stats,
             commands::subscribe_engine,
             commands::start_recording,

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { exportMapping, importMapping } from '@/lib/midi/files';
 import { LEVEL_IDS, LEVELS } from '@/lib/midi/levels';
 import {
   perDeckCommand,
@@ -14,6 +15,13 @@ import { cn } from '@/lib/utils';
 import { useKeysStore } from '@/stores/keys';
 import { changeBinding, clearTarget, deviceMapping, useMidiStore } from '@/stores/midi';
 
+/** What to do with the control that is to be found. */
+function askFor(target: Target): string {
+  if (target.type === 'level') return 'Move it';
+  if (target.type === 'command') return 'Press it';
+  return target.id === 'turn' ? 'One turn right' : 'Touch it';
+}
+
 interface Row {
   group: string;
   name: string;
@@ -26,6 +34,16 @@ const each = (perDeck: boolean, target: (deck?: number) => Target) =>
   perDeck ? DECKS.map(target) : [target()];
 
 const ROWS: Row[] = [
+  {
+    group: 'Deck',
+    name: 'Jog wheel',
+    targets: each(true, (deck) => ({ type: 'jog', id: 'turn', deck })),
+  },
+  {
+    group: 'Deck',
+    name: 'Hand on the jog wheel',
+    targets: each(true, (deck) => ({ type: 'jog', id: 'touch', deck })),
+  },
   ...LEVEL_IDS.map((id) => ({
     group: LEVELS[id].group,
     name: LEVELS[id].name,
@@ -79,9 +97,7 @@ function Cell({
       }}
     >
       {active
-        ? target.type === 'level'
-          ? 'Move it'
-          : 'Press it'
+        ? askFor(target)
         : control
           ? `${binding?.inverted ? '↕ ' : ''}${controlName(control)}`
           : '–'}
@@ -212,6 +228,27 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
       <footer className="flex items-center gap-2 border-t border-line p-4">
+        {device && !learning && (
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                void importMapping(device.name);
+              }}
+            >
+              Load from a file
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={Object.keys(mapping).length === 0}
+              onClick={() => {
+                void exportMapping(device.name);
+              }}
+            >
+              Save to a file
+            </Button>
+          </>
+        )}
         {device && <Change device={device.name} mapping={mapping} />}
         <span className="flex-1" />
         <Button

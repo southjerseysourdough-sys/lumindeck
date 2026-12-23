@@ -67,6 +67,8 @@ it('leaves out saved targets it does not know', () => {
     d: { type: 'command', id: 'play', deck: 7 },
     e: { type: 'level', id: 'master', deck: 0 },
     f: null,
+    g: { type: 'jog', id: 'turn', deck: 0 },
+    h: { type: 'jog', id: 'turn', deck: 0, feel: { coding: 'offset', steps: 0 } },
   };
   expect(readMapping(saved)).toEqual({ a: good });
   expect(readMapping('nonsense')).toEqual({});
@@ -79,7 +81,8 @@ describe('playing', () => {
   });
   const press = vi.fn<Effects['press']>();
   const release = vi.fn<Effects['release']>();
-  const start = () => createPlayer({ press, release, get: () => value, set });
+  const start = () =>
+    createPlayer({ press, release, get: () => value, set, turn: vi.fn(), touch: vi.fn() });
   const fader: Mapping = { 'control:1:7': { type: 'level', id: 'fader', deck: 1 } };
 
   beforeEach(() => {

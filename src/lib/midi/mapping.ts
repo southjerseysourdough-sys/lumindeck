@@ -1,17 +1,23 @@
 import type { MidiMessage } from '@/lib/engine/types';
+import { SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { COMMAND_IDS, COMMANDS, type CommandId } from '@/lib/performance/keymap';
+import { jogSteps, type JogFeel } from './jog';
 import { LEVEL_IDS, LEVELS, type LevelId } from './levels';
 
 /** What a knob, fader or button of a controller is for. Without `deck` it is for the whole mixer. */
 export type Target =
   | { type: 'command'; id: CommandId; deck?: number | undefined }
-  | { type: 'level'; id: LevelId; deck?: number | undefined };
+  | { type: 'level'; id: LevelId; deck?: number | undefined }
+  /** The wheel itself, and the plate on top of it that feels a hand. */
+  | { type: 'jog'; id: 'turn' | 'touch'; deck?: number | undefined };
 
 export type Binding = Target & {
   /** A second control, 32 further on, sends 7 more bits. */
   fine?: boolean;
   /** Up is down. */
   inverted?: boolean;
+  /** How a jog wheel counts. */
+  feel?: JogFeel;
 };
 
 /** What the controls of one controller do, by the name of the control. */
@@ -56,6 +62,12 @@ export function readMapping(saved: unknown): Mapping {
     const binding = entry[1] as Partial<Binding> | null;
     if (typeof binding !== 'object' || binding === null) return false;
     const { type, id, deck } = binding;
+    if (type === 'jog') {
+      const { coding, steps } = binding.feel ?? {};
+      const known =
+        (coding === 'offset' || coding === 'wrapped') && Number.isFinite(steps) && steps !== 0;
+      return (deck === 0 || deck === 1) && (id === 'touch' || (id === 'turn' && known));
+    }
     const command = type === 'command' ? COMMAND_IDS.find((known) => known === id) : undefined;
     const level = type === 'level' ? LEVEL_IDS.find((known) => known === id) : undefined;
     if (!command && !level) return false;
@@ -95,7 +107,7 @@ export function chooseControl(
   const all = [...counts.entries()].sort(([, a], [, b]) => b.count - a.count);
   const first = all[0];
   if (!first) return null;
-  if (type === 'command') return { control: first[0], fine: false };
+  if (type !== 'level') return { control: first[0], fine: false };
   const { message } = first[1];
   const at = (number: number) => controlOf({ ...message, number });
   if (message.kind === 'control') {
@@ -133,6 +145,9 @@ export interface Effects {
   release: (code: string) => void;
   get: (id: LevelId, deck: number) => number;
   set: (id: LevelId, deck: number, share: number) => void;
+  /** A jog wheel turned by so much of the record. */
+  turn: (deck: number, seconds: number) => void;
+  touch: (deck: number, down: boolean) => void;
 }
 
 /**
@@ -177,11 +192,17 @@ export function createPlayer(effects: Effects) {
       state = { down: false, coarse: 0, share: null, set: null };
       states.set(code, state);
     }
-    if (binding.type === 'command') {
+    if (binding.type === 'jog' && binding.id === 'turn') {
+      const { feel, deck = 0 } = binding;
+      if (feel) effects.turn(deck, (jogSteps(value, feel.coding) / feel.steps) * SECONDS_PER_TURN);
+      return;
+    }
+    if (binding.type !== 'level') {
       const down = kind === 'note' ? value > 0 : value >= HALF;
       if (down === state.down) return;
       state.down = down;
-      if (down) effects.press(binding.id, binding.deck, code);
+      if (binding.type === 'jog') effects.touch(binding.deck ?? 0, down);
+      else if (down) effects.press(binding.id, binding.deck, code);
       else effects.release(code);
       return;
     }

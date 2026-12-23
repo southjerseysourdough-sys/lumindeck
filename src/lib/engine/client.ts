@@ -72,6 +72,8 @@ export const engine = {
   /** Goes back to the last loop. */
   reloop: (deck: number) => invoke<null>('reloop', { deck }),
   sync: (deck: number, on: boolean) => invoke<null>('sync', { deck, on }),
+  saveMapping: (path: string, mapping: unknown) => invoke<null>('save_mapping', { path, mapping }),
+  readMapping: (path: string) => invoke<unknown>('read_mapping', { path }),
   midiDevices: () => invoke<MidiDevice[]>('midi_devices'),
   reverse: (deck: number, on: boolean) => invoke<null>('reverse', { deck, on }),
   brake: (deck: number) => invoke<null>('brake', { deck }),
