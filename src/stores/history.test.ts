@@ -55,6 +55,7 @@ afterEach(() => {
 it('notes a track once it was heard for a while, and takes it off the list of what is next', async () => {
   load('a', 200, 1);
   run(40, { crossfader: 1 });
+  run(40, { masterDb: -60 });
   run(40, { channels: [{ ...channel, fader: 0, side: 'a' }] });
   run(40, {}, { previewing: true });
   run(29);

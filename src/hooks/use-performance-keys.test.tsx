@@ -138,6 +138,25 @@ describe('usePerformanceKeys', () => {
     unmount();
   });
 
+  it('turns the effect units on and off', () => {
+    const mixer = mixerSnapshot();
+    useEngineStore.setState({
+      mixer: { ...mixer, fx: mixer.fx.map((fx, unit) => ({ ...fx, on: unit === 1 })) },
+    });
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    vi.mocked(engine.setMixer).mockClear();
+    key('keydown', 'Comma');
+    key('keydown', 'Comma', { repeat: true });
+    key('keydown', 'Period');
+    expect(vi.mocked(engine.setMixer).mock.calls).toEqual([
+      [{ type: 'fxOn', unit: 0, on: true }],
+      [{ type: 'fxOn', unit: 1, on: false }],
+    ]);
+    unmount();
+  });
+
   it('sweeps the filter while a key is held and stops on the centre coming back', async () => {
     const { unmount } = renderHook(() => {
       usePerformanceKeys();

@@ -23,6 +23,7 @@ export type PerformanceAction =
   | { type: 'centre' }
   | { type: 'kill'; band: EqBand; otherDeck: boolean }
   | { type: 'sweep'; direction: -1 | 1; otherDeck: boolean }
+  | { type: 'fx'; unit: number }
   | { type: 'bend'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'pitch'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'level'; direction: -1 | 1; otherDeck: boolean }
@@ -111,6 +112,10 @@ export function resolveKey(code: string, shift: boolean): PerformanceAction | nu
       return { type: 'sweep', direction: -1, otherDeck: shift };
     case 'KeyM':
       return { type: 'sweep', direction: 1, otherDeck: shift };
+    case 'Comma':
+      return { type: 'fx', unit: 0 };
+    case 'Period':
+      return { type: 'fx', unit: 1 };
     case 'BracketLeft':
       return { type: 'bend', direction: -1, otherDeck: shift };
     case 'BracketRight':

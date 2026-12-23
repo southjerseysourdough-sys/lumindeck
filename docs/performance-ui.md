@@ -142,6 +142,7 @@ but never click.
 | `-` / `=`     | Pitch fader step down / up; hold to run                                     |
 | `H`, `J`, `K` | Low, mid, high kill (toggle)                                                |
 | `N` / `M`     | Filter toward low pass / high pass while held; stops at off on the way back |
+| `,` / `.`     | Effect unit 1 / 2 on or off                                                 |
 | `?`           | Shortcut overlay (shows live key state)                                     |
 
 Full remapping, saved profiles and MIDI learn come in phase 7. Until then this map is fixed and

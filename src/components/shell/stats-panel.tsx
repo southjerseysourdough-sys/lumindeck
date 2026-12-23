@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { cn } from '@/lib/utils';
 import { gapExceededQueue } from '@/lib/engine/health';
+import { StressTest } from '@/components/shell/stress-test';
 import { useEngineStore } from '@/stores/engine';
 
 function Metric({
@@ -75,6 +76,7 @@ export function StatsPanel() {
         <Metric label="Channels" value={String(stats.channels)} />
         <Metric label="Driver" value={`${output.host} ${output.mode} · ${output.sampleFormat}`} />
       </dl>
+      <StressTest />
     </section>
   );
 }

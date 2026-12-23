@@ -26,6 +26,11 @@ describe('resolveKey', () => {
     expect(resolveKey('KeyM', true)).toEqual({ type: 'sweep', direction: 1, otherDeck: true });
   });
 
+  it('puts the effect units next to the filter keys', () => {
+    expect(resolveKey('Comma', false)).toEqual({ type: 'fx', unit: 0 });
+    expect(resolveKey('Period', true)).toEqual({ type: 'fx', unit: 1 });
+  });
+
   it('ignores keys that have no action yet', () => {
     expect(resolveKey('KeyU', false)).toBeNull();
     expect(resolveKey('Digit9', false)).toBeNull();

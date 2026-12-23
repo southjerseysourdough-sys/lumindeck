@@ -1,10 +1,9 @@
-import { toast } from 'sonner';
 import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
-import { engine, errorMessage } from '@/lib/engine/client';
-import type { FxKind, FxSnapshot, MixerControl } from '@/lib/engine/types';
+import type { FxKind, FxSnapshot } from '@/lib/engine/types';
 import { formatBeats } from '@/lib/performance/beats';
 import { useEngineStore } from '@/stores/engine';
+import { changeFx, toggleFx } from '@/stores/fx';
 
 const KINDS: { kind: FxKind; name: string; title: string; longest: number }[] = [
   { kind: 'echo', name: 'Echo', title: 'Repeats after each length', longest: 4 },
@@ -20,11 +19,7 @@ const LENGTHS = [1 / 8, 1 / 4, 1 / 2, 3 / 4, 1, 2, 4, 8, 16];
 const formatLength = (beats: number) => (beats === 3 / 4 ? '3/4' : formatBeats(beats));
 const formatAmount = (amount: number) => `${String(Math.round(amount * 100))}%`;
 
-function send(control: MixerControl) {
-  engine.setMixer(control).catch((error: unknown) => {
-    toast.error('Could not change the effect', { description: errorMessage(error) });
-  });
-}
+const SHORTCUTS = [',', '.'];
 
 /** One effect unit. Except for the knob it shows what the engine is doing. */
 function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; decks: number }) {
@@ -49,9 +44,10 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
       <button
         type="button"
         aria-pressed={on}
-        title={`Turn ${name} ${on ? 'off' : 'on'}`}
+        aria-keyshortcuts={SHORTCUTS[unit]}
+        title={`Turn ${name} ${on ? 'off' : 'on'} (${SHORTCUTS[unit] ?? ''})`}
         onClick={() => {
-          send({ type: 'fxOn', unit, on: !on });
+          toggleFx(unit);
         }}
       >
         {name}
@@ -62,7 +58,7 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
         value={kind}
         onChange={(event) => {
           const next = KINDS.find((k) => k.kind === event.target.value);
-          if (next) send({ type: 'fxKind', unit, kind: next.kind });
+          if (next) changeFx({ type: 'fxKind', unit, kind: next.kind });
           // The keyboard belongs to the decks again.
           event.target.blur();
         }}
@@ -80,7 +76,7 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
           title="Shorter"
           disabled={shorter === undefined}
           onClick={() => {
-            if (shorter !== undefined) send({ type: 'fxBeats', unit, beats: shorter });
+            if (shorter !== undefined) changeFx({ type: 'fxBeats', unit, beats: shorter });
           }}
         >
           −
@@ -94,7 +90,7 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
           title="Longer"
           disabled={longer === undefined}
           onClick={() => {
-            if (longer !== undefined) send({ type: 'fxBeats', unit, beats: longer });
+            if (longer !== undefined) changeFx({ type: 'fxBeats', unit, beats: longer });
           }}
         >
           +
@@ -124,7 +120,7 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
               aria-pressed={here}
               title={`${here ? 'Take' : 'Put'} ${name} ${here ? 'off' : 'on'} deck ${letter}`}
               onClick={() => {
-                send({ type: 'fxDeck', unit, deck, on: !here });
+                changeFx({ type: 'fxDeck', unit, deck, on: !here });
               }}
             >
               {letter}

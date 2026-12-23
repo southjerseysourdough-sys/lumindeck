@@ -23,6 +23,7 @@ import {
   resizeLoop,
   toggleLoop,
 } from '@/stores/loops';
+import { toggleFx } from '@/stores/fx';
 import { useLibraryStore } from '@/stores/library';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
@@ -178,6 +179,9 @@ export function usePerformanceKeys(): void {
         case 'sweep':
           state.pressSweep(code, action.direction, targetDeck(action.otherDeck));
           startHoldLoop();
+          break;
+        case 'fx':
+          toggleFx(action.unit);
           break;
         case 'bend':
           state.pressBend(code, action.direction, targetDeck(action.otherDeck));

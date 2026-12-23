@@ -8,11 +8,15 @@ export function heardEnough(seconds: number, length: number | null): boolean {
   return seconds >= Math.min(HEARD_S, (length ?? Infinity) / 2);
 }
 
-/** Whether a deck comes out of the speakers, as far as the faders go. Headphones do not count. */
+/** The bottom stop of the master knob. */
+export const MASTER_MIN_DB = -60;
+
+/** Whether a deck comes out of the speakers, as far as the mixer goes. Headphones do not count. */
 export function isAudible(mixer: MixerSnapshot | null, deck: number): boolean {
   const channel = mixer?.channels[deck];
   if (!mixer || !channel) return false;
   const end = sideEnd(channel.side);
+  if (mixer.masterDb <= MASTER_MIN_DB) return false;
   return channel.fader > 0 && (end === null || mixer.crossfader !== -end);
 }
 
