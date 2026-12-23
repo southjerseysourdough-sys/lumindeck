@@ -9,18 +9,9 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 **Phase:** v1.0.1. All nine phases are built. The repository is public. Now the owner tests it for the first time,
 with real music. MIDI is untested on hardware. Windows is the sole target.
 
-**New in 1.0.1:** songs with a clear beat but no BPM are fixed (`crates/analysis/src/grid.rs`, details
-at the end of phase 3 in PLAN.md).
-
-**Built this session**
-
-- Phase 2: real-gear look, EQ with kills, filter, limiter, exclusive output, bend, key lock and
-  shift, headphone cue, a check of every audio format.
-- Phase 3: `crates/analysis`, coloured overview and scrolling waveforms with zoom, BPM, beat grid,
-  bars, key, loudness with a trim to match, and a
-  library file so each track is analysed once.
-
-Details are in PLAN.md under phases 2 and 3, one "slice built" block each.
+**Built this session:** v1.0.1. Songs with a clear beat but no BPM are fixed (`crates/analysis/src/grid.rs`, details
+at the end of phase 3 in PLAN.md). It was measured on the owner's 101 files: 12 of the 20 without a BPM have one now,
+and none of the other songs changed its BPM. Nobody has checked the beats by ear yet.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -82,12 +73,12 @@ provides an inert stub for every Vitest run.
    `MID_HIGH_HZ` (`eq.rs`), `STAGE_Q` (`filter.rs`), `HAND_HZ`, `MOTOR_TAU_S`,
    `DEFAULT_FEEL` (`scratch.ts`), `NUDGE_SHARE` and `SEARCH_SHARE` (`nudge.ts`), `DEFAULT_PLATTER`
    (`stores/platter.ts`) and `BEND` (`pitch.ts`).
-2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
-   been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
+2. Owner: load real tracks and compare BPM, grid and key with what you know. Since 1.0.1 the BPM
+   is measured on real songs too, grid and key only on synthetic ones. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
 4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** what the owner finds in v1.0.1. How to release is in `docs/RELEASING.md`.
+5. **Next session starts here:** what the owner finds in v1.0.1, which is installed on their computer. How to release is in `docs/RELEASING.md`.
 6. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
 ## Session log

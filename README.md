@@ -8,8 +8,7 @@ and runs apart from the screen, so the music does not depend on what the screen 
 You need Windows 10 or 11 (64 bit).
 
 1. Download `Lumindeck_<version>_x64-setup.exe` from the [release page](https://github.com/southjerseysourdough-sys/lumindeck/releases)
-   and run it. It installs for you only and
-   needs no administrator.
+   and run it. It installs for you only and needs no administrator.
 2. The app is not signed yet, so Windows may say that it protected your PC. "More info" and then "Run anyway"
    goes on. To be sure the file is the right one, compare it with the `.sha256` file next to it:
    `Get-FileHash <file>`.
@@ -40,7 +39,7 @@ asks whether to delete the library and the settings too. Your music and your rec
 Not in it: Spotify and other streaming services, whose terms do not allow DJ apps.
 
 Known limits: the effects are not heard on the headphones, and with key lock off the shown key stays that of the
-file when the pitch moves.
+file when the pitch moves. Clips of a few seconds and songs without a steady tempo may show no BPM.
 
 ## Where it keeps things
 
