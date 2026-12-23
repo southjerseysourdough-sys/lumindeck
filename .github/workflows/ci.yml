@@ -13,6 +13,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # Nobody debugs here. It makes the builds and above all the cache much smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   licenses:
@@ -24,8 +26,9 @@ jobs:
         with:
           command: check
 
-  build:
-    name: windows-latest
+  # Three parts that do not need each other, so they run at the same time.
+  lint:
+    name: Frontend and lint
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,7 +44,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: windows-latest
+          key: lint
 
       - name: Install npm dependencies
         run: npm ci
@@ -64,6 +67,17 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
+  test:
+    name: Rust tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test
+
       # Only the format test uses it, to make its files. It is not part of the app.
       - name: Install ffmpeg
         shell: pwsh
@@ -75,6 +89,26 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace --all-features
 
+  release:
+    name: Release build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # Before the build, so that nothing else runs on the computer.
       - name: Engine deadline test (release)
         run: cargo test --release -p lumindeck-engine --test deadline -- --nocapture
 
