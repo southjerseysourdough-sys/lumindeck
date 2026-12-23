@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Lumindeck is open source under the MIT License.
+
 ## [1.0.1] - 2026-12-23
 
 ### Fixed

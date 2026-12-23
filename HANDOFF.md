@@ -79,7 +79,8 @@ provides an inert stub for every Vitest run.
 4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
 5. **Next session starts here:** what the owner finds in v1.0.1, which is installed on their computer. How to release is in `docs/RELEASING.md`.
-6. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
+6. Signing: the owner chose SignPath Foundation. What is missing is ticked off in `docs/RELEASING.md`. Lumindeck is MIT.
+7. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
 ## Session log
 
@@ -116,3 +117,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Built phase 9: installer, release workflow, updater without a key, README, close question, crash log.         |
 | 2026-12-22 | Claude Code | Made the repository public with a clean history. Released v0.9.0 and v1.0.0.                                  |
 | 2026-12-23 | Claude Code | Fixed songs without a BPM, found with the owner's own library. Released v1.0.1.                               |
+| 2026-12-23 | Claude Code | Made Lumindeck open source (MIT) and wrote the code signing policy for SignPath.                              |

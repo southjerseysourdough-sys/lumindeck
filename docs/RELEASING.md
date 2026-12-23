@@ -19,6 +19,20 @@ Not done yet, because it needs a certificate. Without one, Windows warns before 
 There are two separate signatures. This one tells Windows who made the app. The one for updates, below, tells the
 app that an update is from you. One does not replace the other.
 
+**Chosen on 2026-12-23: SignPath Foundation**, free for open source. Its
+[conditions](https://signpath.org/terms) and where Lumindeck stands:
+
+- [x] An open source license for everything, and no paid second license: MIT since 2026-12-23.
+- [x] Built automatically from the public source, with an uninstaller.
+- [x] A page called [code signing policy](CODE_SIGNING.md), linked from the README.
+- [ ] Two-step login for everybody with write access to the repository.
+- [ ] A reputation they can check. A new project is probably turned down, so apply once others use it.
+- [ ] Ask them about `notify`: CC0-1.0 is free to use but not on the list of approved open source licenses.
+
+Once accepted, and not before: put their sentence "Free code signing provided by SignPath.io, certificate by SignPath
+Foundation" into the policy and link the policy from the release notes. Windows then names SignPath Foundation as the
+publisher. If it does not work out, these are left:
+
 - **A signing service**, such as Azure Artifact Signing: the key stays with the service. Set
   `bundle.windows.signCommand` in `src-tauri/tauri.conf.json` to its command line tool, with `%1` for the file, and
   put the login in GitHub secrets. Check first who may sign up and what it costs: it is billed by the month.

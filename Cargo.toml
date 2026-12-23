@@ -6,6 +6,7 @@ members = ["src-tauri", "crates/analysis", "crates/dsp", "crates/engine", "crate
 version = "1.0.1"
 edition = "2024"
 rust-version = "1.94"
+license = "MIT"
 publish = false
 
 [workspace.dependencies]

@@ -88,8 +88,13 @@ cargo deny check
 More: [PLAN.md](PLAN.md) for decisions, [DESIGN.md](DESIGN.md) for the look, [CHANGELOG.md](CHANGELOG.md) for
 what is new, and [docs/RELEASING.md](docs/RELEASING.md) for releases, signing and updates.
 
+## Code signing policy
+
+Lumindeck is not signed yet. Who may change it, who approves a release and what it does with your data is in the
+[code signing policy](docs/CODE_SIGNING.md).
+
 ## Licenses
 
-Lumindeck itself has no license yet, so all rights are reserved. The open source software in it is listed in
+Lumindeck is open source under the [MIT License](LICENSE). The software of others in it is listed in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md), which is also installed with the app: Settings > Display >
 "Open source licenses".

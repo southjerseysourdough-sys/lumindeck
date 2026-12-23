@@ -30,7 +30,7 @@ crate = "notify"
 allow = ["CC0-1.0"]
 
 [licenses.private]
-# Lumindeck's own crates are unpublished and have no license yet (decision deferred).
+# Lumindeck's own crates are MIT and unpublished: this list is about the software of others.
 ignore = true
 
 [bans]

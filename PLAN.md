@@ -339,6 +339,9 @@ libraries has a turntable, tonearm or DJ fader. Findings:
 (assert_no_alloc) and `Unicode-3.0` (ICU and unicode-ident, required by Tauri). The owner approved
 Unicode-3.0 on 2026-12-20.
 
+**Lumindeck itself is MIT** (owner's decision, 2026-12-23), to be signed by SignPath Foundation, see
+`docs/RELEASING.md`. SignPath allows no paid second license. The rule for dependencies stays as it is.
+
 License enforcement: `cargo-deny` with an explicit allowlist runs in CI from phase 1, and the npm
 side is checked with `generate-license-file` output review. Any new license string fails CI.
 
