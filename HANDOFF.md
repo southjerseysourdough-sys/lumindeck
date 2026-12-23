@@ -12,7 +12,7 @@ untested on hardware. Windows is the sole target.
 **Built this session:** v1.1.0. The arrows and the number pad scratch, the crossfader is precise under the mouse, and the
 key settings are called Keybindings. Measured in the real app: 1.5 times speed both ways, back to the same place. Nobody
 has judged the feel by hand yet; tunables are `keySpeed` (`stores/platter.ts`) and `HAND_OFF_MS` (`stores/scratch.ts`).
-It is on `main` and on the owner's computer, but has no tag and no release page yet: the owner decides that.
+It is published and installed on the owner's computer.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
