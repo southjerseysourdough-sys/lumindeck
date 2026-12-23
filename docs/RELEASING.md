@@ -44,10 +44,11 @@ server for anything and shows nothing about updates. To switch it on:
 
 2. Put the **public** key, as text, in `plugins.updater.pubkey`, and set `bundle.createUpdaterArtifacts` to `true`.
 3. Decide where updates are kept, and put the address of `latest.json` in `plugins.updater.endpoints`. It has to be
-   `https` and open to everybody. **The release page of a private repository is not**, so it needs another place.
+   `https` and open to everybody. The release page is, as long as the repository is public:
+   `https://github.com/southjerseysourdough-sys/lumindeck/releases/latest/download/latest.json`.
 4. Add the private key and its password as the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and give them to the step "Build the installer" as `env`.
-5. After each release, upload the installer there together with a `latest.json`:
+5. With each release, publish the installer there together with a `latest.json`:
 
    ```json
    {

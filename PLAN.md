@@ -389,7 +389,7 @@ CI green, CHANGELOG.md entry, THIRD_PARTY_LICENSES.md regenerated, merge to main
   required phase gate or a change that could affect dropout behavior on the device.
 - Windows Tauri smoke test with the allocation guard verified fixture load, play, pause, seek,
   eject and the engine stats panel.
-- The owner approved the release. Windows CI passed at `5e58553`, then `main` fast-forwarded
+- The owner approved the release. Windows CI passed at `03d511b`, then `main` fast-forwarded
   to that commit and received the annotated `v0.1.0` tag.
   [Release CI](https://github.com/southjerseysourdough-sys/lumindeck/actions/runs/50699372451)
 
@@ -527,7 +527,7 @@ and compares length, timing, channels and level.
 The first CI run with ffmpeg 9.1.0 found one frame too many in AAC: files whose edit list counts
 single samples got a tick of slack meant for millisecond clocks. Fixed in `mp4.rs`.
 
-**Released as v0.2.0 on 2026-12-22.** CI passed in full on `c3021e3` (run 51136664316), including the
+**Released as v0.2.0 on 2026-12-22.** CI passed in full on `4f7377b` (run 51136664316), including the
 deadline test and the Tauri build. Listening and feel checks by the owner are still open.
 
 ### Phase 3: Waveforms and analysis (`phase-3-analysis`, v0.3.0)
@@ -901,11 +901,13 @@ notes, updater configured but disabled until a signing key exists, README.
   the versions differ or CI has not passed on the commit. `scripts/check-installer.ps1`, `release-notes.mjs`.
 - **Updater:** `updates.rs`, off while `plugins.updater.pubkey` is empty. Tried with a throwaway key and two real
   installers: found, refused while a deck played, installed, started again. It uses the encryption of Windows
-  (`native-tls`). How to switch it on is in `docs/RELEASING.md`. Open for the owner: a key, and a public place
-  for the files, because the repository is private.
+  (`native-tls`). How to switch it on is in `docs/RELEASING.md`. Open for the owner: a key to sign with.
 - **For real use:** asks before closing, one copy at a time, crash log, error screen, no browser keys.
 - **Damaged files:** `formats.rs` damages every format in many ways and wants reading to end. It found the one fault
   in the changelog. 6,800 files here, and 3,600 with damaged tags and covers, had no other.
+- **Public (2026-12-22):** the owner made the repository public, so that CI is free. The history was rewritten first
+  to leave out a private address and folder names, so commits have new hashes, and runs from before are not linked
+  any more. The old repository stays private as `lumindeck-private`.
 - **CI minutes:** on 2026-12-22 GitHub stopped starting jobs because of the account's payments or spending limit.
   CI now runs once for each commit, on its branch, and not again on `main` and the tag.
 - **Build folder:** it had grown to 154 GB. With `debug = "line-tables-only"` a full build with all tests takes

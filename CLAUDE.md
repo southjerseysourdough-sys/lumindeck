@@ -14,7 +14,7 @@ Professional desktop DJ app: Tauri 2, a Rust real time audio engine, and a React
 ## Git workflow
 
 * Branch per phase (`phase-N-name`), small Conventional Commits, merge into main only when tests pass and CI is green, then tag the version.
-* Ask before creating a GitHub repo, pushing, force pushing, rewriting history or deleting branches. The GitHub repo must stay private.
+* Ask before creating a GitHub repo, pushing, force pushing, rewriting history or deleting branches. The GitHub repo is public since 2026-12-22 (owner's decision): never commit an email address, a personal path or a key. Commits use GitHub's no-reply address.
 
 ## Environment
 

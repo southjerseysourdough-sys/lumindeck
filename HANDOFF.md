@@ -7,7 +7,7 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 ## Current state (2026-12-22, written by Claude Code)
 
 **Phase:** Phase 9 (ship) is built on `phase-9-ship`: installer, release workflow, updater (off), README. v0.9.0
-tries the release workflow, then comes v1.0.0. The owner tests from 1.0 on, so do not ask for checks before. MIDI is
+tries the release workflow, then comes v1.0.0. The repository is public now. The owner tests from 1.0 on, so do not ask for checks before. MIDI is
 untested on hardware. Windows is the sole target.
 
 **Built this session**

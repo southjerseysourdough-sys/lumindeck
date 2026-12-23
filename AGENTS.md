@@ -42,7 +42,8 @@ React 19 + TypeScript + Tailwind v4 + shadcn/ui frontend.
 - Merge into `main` only when the phase is complete, tests pass and CI is green; then tag
   `v0.N.0`.
 - Ask the owner before creating a GitHub repo, pushing, force pushing, rewriting history or
-  deleting branches. The GitHub repo must stay private.
+  deleting branches. The GitHub repo is public since 2026-12-22 (owner's
+  decision): never commit an email address, a personal path or a key. Commits use GitHub's no-reply address.
 - A lefthook pre-commit hook runs Prettier, ESLint and rustfmt on staged files. Do not bypass it
   with `--no-verify`.
 
