@@ -29,6 +29,7 @@ export type PerformanceAction =
   | { type: 'level'; direction: -1 | 1; otherDeck: boolean }
   | { type: 'swapFocus' }
   | { type: 'library' }
+  | { type: 'help' }
   | { type: 'releaseAll' };
 
 /** Keys that act only while held; their keyup ends the action. */
@@ -44,99 +45,324 @@ export const HELD_ACTIONS = new Set<PerformanceAction['type']>([
   'level',
 ]);
 
-/**
- * Maps a physical key (`KeyboardEvent.code`, so AZERTY and other layouts keep the same
- * positions) to an action. Shift selects the other deck for deck actions.
- */
-export function resolveKey(code: string, shift: boolean): PerformanceAction | null {
-  switch (code) {
-    case 'Space':
-      return { type: 'playPause', otherDeck: shift };
-    case 'KeyA':
-      return { type: 'cue', otherDeck: shift };
-    case 'Digit1':
-    case 'Digit2':
-    case 'Digit3':
-    case 'Digit4':
-    case 'Digit5':
-    case 'Digit6':
-    case 'Digit7':
-    case 'Digit8':
-      return { type: 'hotCue', slot: Number(code.slice(-1)) - 1, otherDeck: shift };
-    case 'KeyS':
-      return { type: 'sync', otherDeck: shift };
-    case 'KeyQ':
-      return { type: 'loop', otherDeck: shift };
-    case 'KeyW':
-      return { type: 'loopSize', direction: -1, otherDeck: shift };
-    case 'KeyE':
-      return { type: 'loopSize', direction: 1, otherDeck: shift };
-    case 'KeyR':
-      return { type: 'reloop', otherDeck: shift };
-    case 'KeyT':
-      return { type: 'roll', otherDeck: shift };
-    case 'KeyI':
-      return { type: 'loopIn', otherDeck: shift };
-    case 'KeyO':
-      return { type: 'loopOut', otherDeck: shift };
-    case 'ArrowLeft':
-      return { type: 'jump', direction: -1, otherDeck: shift };
-    case 'ArrowRight':
-      return { type: 'jump', direction: 1, otherDeck: shift };
-    case 'KeyD':
-    case 'KeyF':
-      return { type: 'cut' };
-    case 'KeyY':
-      return { type: 'reverse', otherDeck: shift };
-    case 'KeyB':
-      return { type: 'brake', otherDeck: shift };
-    case 'KeyV':
-      return { type: 'spinback', otherDeck: shift };
-    case 'KeyP':
-      return { type: 'snap' };
-    case 'KeyG':
-      return { type: 'toggleFaderMode' };
-    case 'KeyZ':
-      return { type: 'glide', direction: -1 };
-    case 'KeyX':
-      return { type: 'glide', direction: 1 };
-    case 'KeyC':
-      return { type: 'centre' };
-    case 'KeyH':
-      return { type: 'kill', band: 'low', otherDeck: shift };
-    case 'KeyJ':
-      return { type: 'kill', band: 'mid', otherDeck: shift };
-    case 'KeyK':
-      return { type: 'kill', band: 'high', otherDeck: shift };
-    case 'KeyN':
-      return { type: 'sweep', direction: -1, otherDeck: shift };
-    case 'KeyM':
-      return { type: 'sweep', direction: 1, otherDeck: shift };
-    case 'Comma':
-      return { type: 'fx', unit: 0 };
-    case 'Period':
-      return { type: 'fx', unit: 1 };
-    case 'BracketLeft':
-      return { type: 'bend', direction: -1, otherDeck: shift };
-    case 'BracketRight':
-      return { type: 'bend', direction: 1, otherDeck: shift };
-    case 'Minus':
-      return { type: 'pitch', direction: -1, otherDeck: shift };
-    case 'Equal':
-      return { type: 'pitch', direction: 1, otherDeck: shift };
-    case 'ArrowDown':
-      return { type: 'level', direction: -1, otherDeck: shift };
-    case 'ArrowUp':
-      return { type: 'level', direction: 1, otherDeck: shift };
-    case 'KeyL':
-      return { type: 'library' };
-    case 'Backquote':
-      return { type: 'swapFocus' };
-    case 'Escape':
-      return { type: 'releaseAll' };
-    default:
-      return null;
+interface Command {
+  group: string;
+  name: string;
+  /** Physical keys (`KeyboardEvent.code`, so AZERTY and other layouts keep the same places). */
+  keys: readonly string[];
+  /** The other deck is meant while Shift is held. Not every action has one. */
+  action: (otherDeck: boolean) => PerformanceAction;
+}
+
+const hotCue = (slot: number): Command => ({
+  group: 'Hot cues',
+  name: `Hot cue ${String(slot + 1)}`,
+  keys: [`Digit${String(slot + 1)}`],
+  action: (otherDeck) => ({ type: 'hotCue', slot, otherDeck }),
+});
+
+/** Everything a key can do, with the keys it has unless they are changed. */
+export const COMMANDS = {
+  play: {
+    group: 'Deck',
+    name: 'Play or pause',
+    keys: ['Space'],
+    action: (otherDeck) => ({ type: 'playPause', otherDeck }),
+  },
+  cue: {
+    group: 'Deck',
+    name: 'Cue',
+    keys: ['KeyA'],
+    action: (otherDeck) => ({ type: 'cue', otherDeck }),
+  },
+  sync: {
+    group: 'Deck',
+    name: 'Sync',
+    keys: ['KeyS'],
+    action: (otherDeck) => ({ type: 'sync', otherDeck }),
+  },
+  reverse: {
+    group: 'Deck',
+    name: 'Reverse',
+    keys: ['KeyY'],
+    action: (otherDeck) => ({ type: 'reverse', otherDeck }),
+  },
+  brake: {
+    group: 'Deck',
+    name: 'Brake',
+    keys: ['KeyB'],
+    action: (otherDeck) => ({ type: 'brake', otherDeck }),
+  },
+  spinback: {
+    group: 'Deck',
+    name: 'Spinback',
+    keys: ['KeyV'],
+    action: (otherDeck) => ({ type: 'spinback', otherDeck }),
+  },
+  swapFocus: {
+    group: 'Deck',
+    name: 'Keys to the other deck',
+    keys: ['Backquote'],
+    action: () => ({ type: 'swapFocus' }),
+  },
+  hotCue1: hotCue(0),
+  hotCue2: hotCue(1),
+  hotCue3: hotCue(2),
+  hotCue4: hotCue(3),
+  hotCue5: hotCue(4),
+  hotCue6: hotCue(5),
+  hotCue7: hotCue(6),
+  hotCue8: hotCue(7),
+  loop: {
+    group: 'Loops',
+    name: 'Loop on or off',
+    keys: ['KeyQ'],
+    action: (otherDeck) => ({ type: 'loop', otherDeck }),
+  },
+  loopHalf: {
+    group: 'Loops',
+    name: 'Half as long',
+    keys: ['KeyW'],
+    action: (otherDeck) => ({ type: 'loopSize', direction: -1, otherDeck }),
+  },
+  loopDouble: {
+    group: 'Loops',
+    name: 'Twice as long',
+    keys: ['KeyE'],
+    action: (otherDeck) => ({ type: 'loopSize', direction: 1, otherDeck }),
+  },
+  reloop: {
+    group: 'Loops',
+    name: 'Back into the last loop',
+    keys: ['KeyR'],
+    action: (otherDeck) => ({ type: 'reloop', otherDeck }),
+  },
+  roll: {
+    group: 'Loops',
+    name: 'Roll, while held',
+    keys: ['KeyT'],
+    action: (otherDeck) => ({ type: 'roll', otherDeck }),
+  },
+  loopIn: {
+    group: 'Loops',
+    name: 'Loop in',
+    keys: ['KeyI'],
+    action: (otherDeck) => ({ type: 'loopIn', otherDeck }),
+  },
+  loopOut: {
+    group: 'Loops',
+    name: 'Loop out',
+    keys: ['KeyO'],
+    action: (otherDeck) => ({ type: 'loopOut', otherDeck }),
+  },
+  jumpBack: {
+    group: 'Loops',
+    name: 'Jump back',
+    keys: ['ArrowLeft'],
+    action: (otherDeck) => ({ type: 'jump', direction: -1, otherDeck }),
+  },
+  jumpAhead: {
+    group: 'Loops',
+    name: 'Jump ahead',
+    keys: ['ArrowRight'],
+    action: (otherDeck) => ({ type: 'jump', direction: 1, otherDeck }),
+  },
+  snap: {
+    group: 'Loops',
+    name: 'Snap to the beat',
+    keys: ['KeyP'],
+    action: () => ({ type: 'snap' }),
+  },
+  cut: {
+    group: 'Crossfader',
+    name: 'Cut, while held',
+    keys: ['KeyD', 'KeyF'],
+    action: () => ({ type: 'cut' }),
+  },
+  faderMode: {
+    group: 'Crossfader',
+    name: 'Rest open or closed',
+    keys: ['KeyG'],
+    action: () => ({ type: 'toggleFaderMode' }),
+  },
+  glideA: {
+    group: 'Crossfader',
+    name: 'Toward A, while held',
+    keys: ['KeyZ'],
+    action: () => ({ type: 'glide', direction: -1 }),
+  },
+  glideB: {
+    group: 'Crossfader',
+    name: 'Toward B, while held',
+    keys: ['KeyX'],
+    action: () => ({ type: 'glide', direction: 1 }),
+  },
+  centre: {
+    group: 'Crossfader',
+    name: 'To the centre',
+    keys: ['KeyC'],
+    action: () => ({ type: 'centre' }),
+  },
+  killLow: {
+    group: 'Channel',
+    name: 'Kill low',
+    keys: ['KeyH'],
+    action: (otherDeck) => ({ type: 'kill', band: 'low', otherDeck }),
+  },
+  killMid: {
+    group: 'Channel',
+    name: 'Kill mid',
+    keys: ['KeyJ'],
+    action: (otherDeck) => ({ type: 'kill', band: 'mid', otherDeck }),
+  },
+  killHigh: {
+    group: 'Channel',
+    name: 'Kill high',
+    keys: ['KeyK'],
+    action: (otherDeck) => ({ type: 'kill', band: 'high', otherDeck }),
+  },
+  filterLow: {
+    group: 'Channel',
+    name: 'Filter toward low pass',
+    keys: ['KeyN'],
+    action: (otherDeck) => ({ type: 'sweep', direction: -1, otherDeck }),
+  },
+  filterHigh: {
+    group: 'Channel',
+    name: 'Filter toward high pass',
+    keys: ['KeyM'],
+    action: (otherDeck) => ({ type: 'sweep', direction: 1, otherDeck }),
+  },
+  faderUp: {
+    group: 'Channel',
+    name: 'Fader up',
+    keys: ['ArrowUp'],
+    action: (otherDeck) => ({ type: 'level', direction: 1, otherDeck }),
+  },
+  faderDown: {
+    group: 'Channel',
+    name: 'Fader down',
+    keys: ['ArrowDown'],
+    action: (otherDeck) => ({ type: 'level', direction: -1, otherDeck }),
+  },
+  fx1: {
+    group: 'Channel',
+    name: 'Effect unit 1',
+    keys: ['Comma'],
+    action: () => ({ type: 'fx', unit: 0 }),
+  },
+  fx2: {
+    group: 'Channel',
+    name: 'Effect unit 2',
+    keys: ['Period'],
+    action: () => ({ type: 'fx', unit: 1 }),
+  },
+  bendDown: {
+    group: 'Tempo',
+    name: 'Bend down, while held',
+    keys: ['BracketLeft'],
+    action: (otherDeck) => ({ type: 'bend', direction: -1, otherDeck }),
+  },
+  bendUp: {
+    group: 'Tempo',
+    name: 'Bend up, while held',
+    keys: ['BracketRight'],
+    action: (otherDeck) => ({ type: 'bend', direction: 1, otherDeck }),
+  },
+  pitchDown: {
+    group: 'Tempo',
+    name: 'Pitch down',
+    keys: ['Minus'],
+    action: (otherDeck) => ({ type: 'pitch', direction: -1, otherDeck }),
+  },
+  pitchUp: {
+    group: 'Tempo',
+    name: 'Pitch up',
+    keys: ['Equal'],
+    action: (otherDeck) => ({ type: 'pitch', direction: 1, otherDeck }),
+  },
+  library: {
+    group: 'Screen',
+    name: 'Library',
+    keys: ['KeyL'],
+    action: () => ({ type: 'library' }),
+  },
+  help: {
+    group: 'Screen',
+    name: 'These keys',
+    keys: ['Slash'],
+    action: () => ({ type: 'help' }),
+  },
+} satisfies Record<string, Command>;
+
+export type CommandId = keyof typeof COMMANDS;
+export const COMMAND_IDS = Object.keys(COMMANDS) as CommandId[];
+export type Bindings = Readonly<Record<CommandId, readonly string[]>>;
+
+export const DEFAULT_BINDINGS = Object.fromEntries(
+  COMMAND_IDS.map((id) => [id, COMMANDS[id].keys]),
+) as Bindings;
+
+/** The action of a key. Escape always lets go of everything. */
+export function resolveKey(
+  code: string,
+  shift: boolean,
+  bindings: Bindings = DEFAULT_BINDINGS,
+): PerformanceAction | null {
+  if (code === 'Escape') return { type: 'releaseAll' };
+  const id = COMMAND_IDS.find((command) => bindings[command].includes(code));
+  return id ? COMMANDS[id].action(shift) : null;
+}
+
+/** Keys the rest of the screen cannot do without. */
+export function canBind(code: string): boolean {
+  return (
+    code !== '' && !/^(Escape|Tab|Enter|NumpadEnter|(Shift|Control|Alt|Meta).*|.*Lock)$/.test(code)
+  );
+}
+
+/** Gives a key to a command, in place of `old` if that is one of its keys. No other one keeps it. */
+export function bind(bindings: Bindings, id: CommandId, code: string, old?: string): Bindings {
+  const next = Object.fromEntries(
+    COMMAND_IDS.map((command) => [command, bindings[command].filter((key) => key !== code)]),
+  ) as Record<CommandId, string[]>;
+  const at = old === undefined ? -1 : next[id].indexOf(old);
+  if (at >= 0) next[id].splice(at, 1, code);
+  else next[id].push(code);
+  return next;
+}
+
+export function unbind(bindings: Bindings, id: CommandId, code: string): Bindings {
+  return { ...bindings, [id]: bindings[id].filter((key) => key !== code) };
+}
+
+const NAMES: Record<string, string> = {
+  Space: 'Space',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+};
+
+/** What is printed on the key: by the keyboard layout if that is known, or as on a US keyboard. */
+export function keyName(code: string, layout: ReadonlyMap<string, string> = new Map()): string {
+  const printed = layout.get(code);
+  if (printed !== undefined && printed.trim() !== '') {
+    const upper = printed.toUpperCase();
+    return upper.length === printed.length ? upper : printed;
   }
+  return NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 }
 
 /** True when the key press belongs to a text field and must not trigger performance actions. */
@@ -151,12 +377,12 @@ export function isTextEntry(target: EventTarget | null): boolean {
 }
 
 /**
- * True when a control reached with Tab needs this arrow key itself. After a mouse drag controls do
+ * True when a control reached with Tab needs this arrow or paging key itself. After a mouse drag controls do
  * not keep focus (see `usePerformanceKeys`), so the arrows stay live keys while mixing.
  */
 export function controlUsesArrow(code: string, target: EventTarget | null): boolean {
   return (
-    code.startsWith('Arrow') &&
+    /^(Arrow|Home|End|Page)/.test(code) &&
     target instanceof Element &&
     target.closest('[role="slider"], [role="radio"]') !== null
   );

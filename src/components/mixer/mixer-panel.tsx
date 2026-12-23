@@ -3,6 +3,7 @@ import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
 import type { CrossfadeCurve, MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
 import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
 import { GearStrip } from './gear-strip';
 import { LedMeter } from './led-meter';
@@ -24,6 +25,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
     curve: next,
   }));
   const [master, setMaster] = useMixerControl(initial.masterDb, (db) => ({ type: 'master', db }));
+  const keys = useKeyLabels();
   if (!a || !b) return null;
 
   const travel = Math.round(position * 100);
@@ -83,7 +85,12 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
             </ToggleGroup.Item>
           </ToggleGroup.Root>
           <span className="gear-cut-hint" data-lit={cutHeld || undefined}>
-            <kbd>D</kbd> <kbd>F</kbd> {faderMode === 'open' ? 'cut' : 'open'}
+            {keys('cut')
+              .names.slice(0, 2)
+              .map((name) => (
+                <kbd key={name}>{name} </kbd>
+              ))}
+            {faderMode === 'open' ? 'cut' : 'open'}
           </span>
           <ToggleGroup.Root
             type="single"
@@ -92,7 +99,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
               if ((value === 'open' || value === 'closed') && value !== faderMode)
                 toggleFaderMode();
             }}
-            aria-label="Fader mode (G)"
+            aria-label={`Fader mode${keys('faderMode').hint}`}
             className="gear-assign"
           >
             <ToggleGroup.Item value="open" className="gear-assign-key">

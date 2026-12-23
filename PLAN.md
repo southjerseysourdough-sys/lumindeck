@@ -816,6 +816,15 @@ midir on its own thread feeding the same command queue, MIDI learn for any contr
 import/export, generic mapping, structure for controller specific mappings. Full keyboard shortcut
 map, editable in settings, help overlay.
 
+**Keys built (2026-12-22).** `COMMANDS` in `src/lib/performance/keymap.ts` is the one table of what a key can do;
+`src/stores/keys.ts` keeps the changes on top of it, `src/components/shell/key-map.tsx` is the overlay.
+
+- Keys are places on the keyboard; their names come from the layout Windows uses (`navigator.keyboard`).
+- A key has one command. Giving it another one takes it from the first, and the overlay says so. A command that
+  is new in a later version gets its own key only if that is still free.
+
+Next: MIDI.
+
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)
 
 Full pass against DESIGN.md, Anime.js motion, React Bits (only if approved) and VengeanceUI (only

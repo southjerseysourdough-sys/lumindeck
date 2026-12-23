@@ -4,6 +4,7 @@ import { engine } from '@/lib/engine/client';
 import type { AppInfo, DeckSnapshot } from '@/lib/engine/types';
 import { useCuesStore } from '@/stores/cues';
 import { useEngineStore } from '@/stores/engine';
+import { useKeysStore } from '@/stores/keys';
 import { startBendSync, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, usePitchStore } from '@/stores/pitch';
 import { useFactsStore } from '@/stores/waveforms';
@@ -135,6 +136,26 @@ describe('usePerformanceKeys', () => {
       [{ type: 'kill', deck: 0, band: 'low', on: true }],
       [{ type: 'kill', deck: 1, band: 'high', on: true }],
     ]);
+    unmount();
+  });
+
+  it('follows changed keys', () => {
+    useEngineStore.setState({ mixer: mixerSnapshot() });
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    vi.mocked(engine.setMixer).mockClear();
+    useKeysStore.getState().bind('fx1', 'F9', 'Comma');
+    key('keydown', 'Comma');
+    expect(engine.setMixer).not.toHaveBeenCalled();
+    key('keydown', 'F9');
+    expect(engine.setMixer).toHaveBeenCalledTimes(1);
+    key('keydown', 'KeyD');
+    key('keydown', 'Slash');
+    expect(useKeysStore.getState().open).toBe(true);
+    expect(usePerformanceStore.getState().heldCuts).toEqual([]);
+    useKeysStore.getState().setOpen(false);
+    useKeysStore.getState().reset();
     unmount();
   });
 

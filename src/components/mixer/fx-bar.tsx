@@ -4,6 +4,7 @@ import type { FxKind, FxSnapshot } from '@/lib/engine/types';
 import { formatBeats } from '@/lib/performance/beats';
 import { useEngineStore } from '@/stores/engine';
 import { changeFx, toggleFx } from '@/stores/fx';
+import { useKeyLabels } from '@/stores/keys';
 
 const KINDS: { kind: FxKind; name: string; title: string; longest: number }[] = [
   { kind: 'echo', name: 'Echo', title: 'Repeats after each length', longest: 4 },
@@ -19,11 +20,14 @@ const LENGTHS = [1 / 8, 1 / 4, 1 / 2, 3 / 4, 1, 2, 4, 8, 16];
 const formatLength = (beats: number) => (beats === 3 / 4 ? '3/4' : formatBeats(beats));
 const formatAmount = (amount: number) => `${String(Math.round(amount * 100))}%`;
 
-const SHORTCUTS = [',', '.'];
+const COMMANDS = ['fx1', 'fx2'] as const;
 
 /** One effect unit. Except for the knob it shows what the engine is doing. */
 function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; decks: number }) {
   const name = `FX ${String(unit + 1)}`;
+  const keys = useKeyLabels();
+  const command = COMMANDS[unit];
+  const shortcut = command && keys(command);
   const kind = useEngineStore((s) => s.mixer?.fx[unit]?.kind ?? initial.kind);
   const on = useEngineStore((s) => s.mixer?.fx[unit]?.on ?? false);
   const beats = useEngineStore((s) => s.mixer?.fx[unit]?.beats ?? initial.beats);
@@ -44,8 +48,8 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
       <button
         type="button"
         aria-pressed={on}
-        aria-keyshortcuts={SHORTCUTS[unit]}
-        title={`Turn ${name} ${on ? 'off' : 'on'} (${SHORTCUTS[unit] ?? ''})`}
+        aria-keyshortcuts={shortcut?.aria}
+        title={`Turn ${name} ${on ? 'off' : 'on'}${shortcut?.hint ?? ''}`}
         onClick={() => {
           toggleFx(unit);
         }}

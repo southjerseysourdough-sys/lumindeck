@@ -8,6 +8,7 @@ import { ARM, armAngle, DECK, PLATTER } from '@/lib/gear/geometry';
 import { drawTurntable, paintTurntable, type TurntableLayers } from '@/lib/gear/paint';
 import { platterAngle, SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { deckSnapshot, engineClock, useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
 import { usePerformanceStore } from '@/stores/performance';
 import { usePlatterStore } from '@/stores/platter';
 import { PitchControls } from './pitch-controls';
@@ -43,6 +44,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
   const layers = useRef<{ key: string; set: TurntableLayers } | null>(null);
   const motor = useRef({ angle: 0, at: 0 });
   const drawn = useRef('');
+  const playKeys = useKeyLabels()('play');
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
   const cdj = usePlatterStore((s) => s.modes[deck] === 'cdj');
   const across = usePlatterStore((s) => s.axis === 'horizontal');
@@ -157,6 +159,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
       <button
         type="button"
         aria-label={playing ? 'Pause' : 'Play'}
+        aria-keyshortcuts={playKeys.aria}
         aria-pressed={playing}
         disabled={!loaded}
         onClick={onTogglePlay}
@@ -164,7 +167,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
       >
         <span>Start</span>
         <span>Stop</span>
-        <kbd>Space</kbd>
+        <kbd>{playKeys.names[0]}</kbd>
       </button>
       <PitchControls deck={deck} letter={letter} />
     </div>

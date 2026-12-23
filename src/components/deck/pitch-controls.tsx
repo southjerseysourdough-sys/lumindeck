@@ -3,6 +3,7 @@ import { Slider, ToggleGroup } from 'radix-ui';
 import { formatPercent, PITCH_STEP } from '@/lib/performance/pitch';
 import { bendRatio, usePerformanceStore } from '@/stores/performance';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
 import { nextPitchRange, setPitchPercent, setPlatterSpeed, useDeckPitch } from '@/stores/pitch';
 
 /** Fader scale marks, as a share of the range from full slow (top) to full fast (bottom). */
@@ -19,6 +20,7 @@ export function PitchControls({ deck, letter }: PitchControlsProps) {
   const { speed, range, percent } = useDeckPitch(deck);
   // Only which way: a hand on the platter changes the amount many times a second.
   const bend = usePerformanceStore((s) => Math.sign(bendRatio(s, deck) - 1));
+  const keys = useKeyLabels();
   if (!ready) return null;
   const step = PITCH_STEP[range];
   const steps = Math.round(range / step);
@@ -53,13 +55,14 @@ export function PitchControls({ deck, letter }: PitchControlsProps) {
       <div className="gear-pitch">
         <output
           className="gear-pitch-value"
-          title="[ and ] nudge while held, - and = step the pitch"
+          title={`Bend while held: slower${keys('bendDown').hint}, faster${keys('bendUp').hint}. Step the pitch: down${keys('pitchDown').hint}, up${keys('pitchUp').hint}.`}
           aria-label={`Deck ${letter} pitch percent`}
         >
           {formatPercent(percent)}
         </output>
         <span className="gear-key-hint" aria-hidden>
-          <b data-lit={bend < 0 || undefined}>[</b> bend <b data-lit={bend > 0 || undefined}>]</b>
+          <b data-lit={bend < 0 || undefined}>{keys('bendDown').names[0]}</b> bend{' '}
+          <b data-lit={bend > 0 || undefined}>{keys('bendUp').names[0]}</b>
         </span>
         <div className="gear-pitch-slot">
           <div className="gear-pitch-marks" aria-hidden>

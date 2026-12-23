@@ -6,6 +6,7 @@ import { Slider } from '@/components/ui/slider';
 import { useLockedDrag } from '@/hooks/use-locked-drag';
 import { SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { strokeSeconds, type StrokeAxis } from '@/lib/performance/scratch';
+import { useKeyLabels } from '@/stores/keys';
 import { DEFAULT_PLATTER, usePlatterStore } from '@/stores/platter';
 
 const AXES: { axis: StrokeAxis; title: string; detail: string }[] = [
@@ -102,6 +103,7 @@ function SliderRow({
 
 function SettingsForm({ onClose }: { onClose: () => void }) {
   const { axis, degrees, startSeconds, brakeSeconds, change, reset } = usePlatterStore();
+  const brakeKeys = useKeyLabels()('brake').hint;
   const changed =
     axis !== DEFAULT_PLATTER.axis ||
     degrees !== DEFAULT_PLATTER.degrees ||
@@ -163,7 +165,7 @@ function SettingsForm({ onClose }: { onClose: () => void }) {
             />
             <SliderRow
               label="Brake time"
-              detail="From full speed to a stop when you press brake (B)."
+              detail={`From full speed to a stop when you press brake${brakeKeys}.`}
               value={brakeSeconds}
               text={seconds(brakeSeconds)}
               min={0.1}

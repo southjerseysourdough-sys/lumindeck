@@ -1,6 +1,7 @@
 import { Activity, Disc3, LibraryBig } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels, useKeysStore } from '@/stores/keys';
 import { useLibraryStore } from '@/stores/library';
 import { usePerformanceStore } from '@/stores/performance';
 import { useSnapStore } from '@/stores/snap';
@@ -23,6 +24,8 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
   const faderMode = usePerformanceStore((s) => s.faderMode);
   const libraryOpen = useLibraryStore((s) => s.open);
   const toggleLibrary = useLibraryStore((s) => s.toggle);
+  const keys = useKeyLabels();
+  const openKeys = useKeysStore((s) => s.setOpen);
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4 whitespace-nowrap max-[1250px]:gap-2.5">
       <div className="flex items-center gap-2">
@@ -33,8 +36,8 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
         <button
           type="button"
           aria-pressed={libraryOpen}
-          aria-keyshortcuts="L"
-          title="Library (L): find tracks and load them"
+          aria-keyshortcuts={keys('library').aria}
+          title={`Library${keys('library').hint}: find tracks and load them`}
           onClick={toggleLibrary}
           className={cn(
             'flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120',
@@ -51,29 +54,35 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
       <div className="flex-1" />
       {deckCount > 0 && (
         <div className="flex items-center gap-2 text-xs text-fg-muted" aria-live="polite">
-          <span
-            className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3"
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-keyshortcuts={keys('help').aria}
+            onClick={() => {
+              openKeys(true);
+            }}
+            className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
             data-deck-color={focusDeck === 1 ? 'B' : 'A'}
-            title="Keys act on this deck. ` swaps, Shift acts on the other deck."
+            title={`Show and change the keys${keys('help').hint}. They act on this deck, and with Shift on the other one.`}
           >
             Keys
             <span className="font-semibold text-[var(--strip-accent)]">
               Deck {focusDeck === 1 ? 'B' : 'A'}
             </span>
-          </span>
+          </button>
           <span
             className="flex h-7 items-center rounded-full border border-line bg-surface-2 px-3"
-            title="G switches the fader mode"
+            title={`Where the crossfader rests${keys('faderMode').hint}`}
           >
             Fader&nbsp;<span className="font-semibold text-fg">rest {faderMode}</span>
           </span>
           <button
             type="button"
             aria-pressed={snap}
-            aria-keyshortcuts="P"
+            aria-keyshortcuts={keys('snap').aria}
             onClick={toggleSnap}
             className="flex h-7 items-center rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
-            title="Snap (P). On: new cues and loops land on the beat, and hot cues keep it. Off: everything is exact."
+            title={`Snap${keys('snap').hint}. On: new cues and loops land on the beat, and hot cues keep it. Off: everything is exact.`}
           >
             Snap&nbsp;
             <span className={cn('font-semibold', snap ? 'text-fg' : 'text-fg-subtle')}>

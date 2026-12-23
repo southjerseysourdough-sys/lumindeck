@@ -24,6 +24,7 @@ import {
   toggleLoop,
 } from '@/stores/loops';
 import { toggleFx } from '@/stores/fx';
+import { useKeysStore } from '@/stores/keys';
 import { useLibraryStore } from '@/stores/library';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
@@ -114,6 +115,15 @@ export function usePerformanceKeys(): void {
       lastFrame = 0;
       frame = requestAnimationFrame(holdLoop);
     };
+
+    const releaseEverything = () => {
+      store.getState().releaseAll();
+      releaseCues();
+      releaseRolls();
+    };
+
+    const resolve = (event: KeyboardEvent) =>
+      resolveKey(event.code, event.shiftKey, useKeysStore.getState().bindings);
 
     const perform = (action: PerformanceAction, code: string) => {
       const state = store.getState();
@@ -212,17 +222,19 @@ export function usePerformanceKeys(): void {
         case 'library':
           useLibraryStore.getState().toggle();
           break;
+        case 'help':
+          releaseEverything();
+          useKeysStore.getState().setOpen(true);
+          break;
         case 'releaseAll':
-          state.releaseAll();
-          releaseCues();
-          releaseRolls();
+          releaseEverything();
           break;
       }
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.metaKey || belongsElsewhere(event.target)) return;
-      const action = resolveKey(event.code, event.shiftKey);
+      const action = resolve(event);
       if (event.ctrlKey) {
         if (action?.type !== 'hotCue') return;
         event.preventDefault();
@@ -236,7 +248,7 @@ export function usePerformanceKeys(): void {
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      const action = resolveKey(event.code, event.shiftKey);
+      const action = resolve(event);
       if (!action) return;
       if (!belongsElsewhere(event.target) && !controlUsesArrow(event.code, event.target)) {
         event.preventDefault();
@@ -263,25 +275,17 @@ export function usePerformanceKeys(): void {
       }
     };
 
-    const onBlur = () => {
-      store.getState().releaseAll();
-      releaseCues();
-      releaseRolls();
-    };
-
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
+    window.addEventListener('blur', releaseEverything);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', releaseEverything);
       window.removeEventListener('pointerup', onPointerUp);
       if (frame !== 0) cancelAnimationFrame(frame);
-      store.getState().releaseAll();
-      releaseCues();
-      releaseRolls();
+      releaseEverything();
     };
   }, []);
 }

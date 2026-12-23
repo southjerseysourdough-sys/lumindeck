@@ -143,10 +143,10 @@ but never click.
 | `H`, `J`, `K` | Low, mid, high kill (toggle)                                                |
 | `N` / `M`     | Filter toward low pass / high pass while held; stops at off on the way back |
 | `,` / `.`     | Effect unit 1 / 2 on or off                                                 |
-| `?`           | Shortcut overlay (shows live key state)                                     |
+| `/`           | All keys: see what each one does, and change it                             |
 
-Full remapping, saved profiles and MIDI learn come in phase 7. Until then this map is fixed and
-the overlay is the reference.
+This is the map as delivered. Every key except `Esc` can be changed in the overlay; the table is
+`COMMANDS` in `src/lib/performance/keymap.ts`. `Enter`, `Tab` and the modifier keys stay with the screen.
 
 ## 4. Engine and timing requirements
 

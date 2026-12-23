@@ -1,6 +1,8 @@
 import { Repeat } from 'lucide-react';
 import { formatTime } from '@/lib/format';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
+import type { CommandId } from '@/lib/performance/keymap';
 import { clearHotCue, pressCue, pressHotCue, releaseCue, useCuesStore } from '@/stores/cues';
 import { holdHandlers } from './hold';
 
@@ -13,6 +15,8 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
   const cue = useCuesStore((s) => s.decks[deck]?.cues[slot] ?? null);
   const ready = useCuesStore((s) => s.decks[deck] !== undefined);
   const number = String(slot + 1);
+  const { names, hint, aria } = useKeyLabels()(`hotCue${number}` as CommandId);
+  const clearKeys = names[0] === undefined ? 'Right-click' : `Ctrl+${names[0]} or right-click`;
   const what = cue?.end == null ? 'hot cue' : 'loop';
   const at = cue ? formatTime(cue.seconds) : '';
   const clear = () => {
@@ -38,11 +42,11 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
       aria-label={
         cue ? `Deck ${letter}: ${what} ${number} at ${at}` : `Deck ${letter}: set hot cue ${number}`
       }
-      aria-keyshortcuts={number}
+      aria-keyshortcuts={aria}
       title={
         cue
-          ? `${what === 'loop' ? 'Loop' : 'Hot cue'} ${number} at ${at} (${number}). Ctrl+${number} or right-click clears it.`
-          : `Set hot cue ${number} here, or save the loop that is on (${number})`
+          ? `${what === 'loop' ? 'Loop' : 'Hot cue'} ${number} at ${at}${hint}. ${clearKeys} clears it.`
+          : `Set hot cue ${number} here, or save the loop that is on${hint}`
       }
       {...hold}
       onKeyDown={(event) => {
@@ -64,6 +68,7 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
 export function CuePads({ deck, letter }: CuePadsProps) {
   const loaded = useEngineStore((s) => (s.decks[deck]?.trackId ?? 0) !== 0);
   const previewing = useEngineStore((s) => s.decks[deck]?.previewing ?? false);
+  const { hint, aria } = useKeyLabels()('cue');
   const code = `cue-${String(deck)}`;
   const hold = holdHandlers(
     () => {
@@ -81,8 +86,8 @@ export function CuePads({ deck, letter }: CuePadsProps) {
         data-set={previewing || undefined}
         disabled={!loaded}
         aria-label={`Deck ${letter} cue`}
-        aria-keyshortcuts="A"
-        title="Cue (A). Stopped: puts the cue here, or plays from it while held. Playing: goes back to it."
+        aria-keyshortcuts={aria}
+        title={`Cue${hint}. Stopped: puts the cue here, or plays from it while held. Playing: goes back to it.`}
         {...hold}
       >
         Cue

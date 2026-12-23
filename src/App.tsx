@@ -9,6 +9,7 @@ import { LibraryPanel } from '@/components/library/library-panel';
 import { FxBar } from '@/components/mixer/fx-bar';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { AudioSettings } from '@/components/shell/audio-settings';
+import { KeyMap } from '@/components/shell/key-map';
 import { PlatterSettings } from '@/components/shell/platter-settings';
 import { OutputAlert } from '@/components/shell/output-alert';
 import { StatsPanel } from '@/components/shell/stats-panel';
@@ -23,6 +24,7 @@ import { useTracksStore } from '@/stores/tracks';
 import { startWaveformSync } from '@/stores/waveforms';
 import { startCueSync } from '@/stores/cues';
 import { loadCrates } from '@/stores/crates';
+import { readLayout } from '@/stores/keys';
 import { startRecordingNews } from '@/stores/recording';
 import { loadHistory, startHistory } from '@/stores/history';
 import { startLibrary, useLibraryStore } from '@/stores/library';
@@ -49,6 +51,9 @@ export function App() {
   const engineUp = appInfo?.output.info != null;
   usePerformanceKeys();
 
+  useEffect(() => {
+    void readLayout();
+  }, []);
   useEffect(() => startCrossfaderSync(), []);
   useEffect(() => startBendSync(), []);
   useEffect(() => startWaveformSync(), []);
@@ -167,6 +172,7 @@ export function App() {
       </div>
       <AudioSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
       <PlatterSettings open={plattersOpen} onOpenChange={setPlattersOpen} />
+      <KeyMap />
       <DragGhost />
       <Toaster position="bottom-right" />
     </TooltipProvider>

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Repeat } from 'lucide-react';
 import { formatBeats, DEFAULT_LOOP_BEATS, MAX_BEATS, MIN_BEATS } from '@/lib/performance/beats';
 import { useHasBeats } from '@/stores/beats';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
 import {
   beatJump,
   loopIn,
@@ -25,6 +26,7 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
   const rolling = useLoopsStore((s) => s.rolls.some((r) => r.deck === deck));
   const began = useLoopsStore((s) => s.starts[deck]?.trackId === trackId);
   const loaded = trackId !== 0;
+  const keys = useKeyLabels();
   const length = formatBeats(beats);
   const code = `roll-${String(deck)}`;
   const roll = holdHandlers(
@@ -42,8 +44,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
         className="gear-loop-main"
         aria-pressed={looping && !rolling}
         aria-label={`Deck ${letter} loop`}
-        aria-keyshortcuts="Q"
-        title={`Loop ${length} beats from here, or leave the loop (Q)`}
+        aria-keyshortcuts={keys('loop').aria}
+        title={`Loop ${length} beats from here, or leave the loop${keys('loop').hint}`}
         disabled={!looping && !(loaded && hasBeats)}
         onClick={() => {
           toggleLoop(deck);
@@ -54,8 +56,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} halve the loop`}
-        aria-keyshortcuts="W"
-        title="Half as long (W)"
+        aria-keyshortcuts={keys('loopHalf').aria}
+        title={`Half as long${keys('loopHalf').hint}`}
         disabled={beats / 2 < MIN_BEATS}
         onClick={() => {
           resizeLoop(deck, -1);
@@ -69,8 +71,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} double the loop`}
-        aria-keyshortcuts="E"
-        title="Twice as long (E)"
+        aria-keyshortcuts={keys('loopDouble').aria}
+        title={`Twice as long${keys('loopDouble').hint}`}
         disabled={beats * 2 > MAX_BEATS}
         onClick={() => {
           resizeLoop(deck, 1);
@@ -82,8 +84,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
         type="button"
         data-lit={began || undefined}
         aria-label={`Deck ${letter} loop in`}
-        aria-keyshortcuts="I"
-        title="Start a loop here (I)"
+        aria-keyshortcuts={keys('loopIn').aria}
+        title={`Start a loop here${keys('loopIn').hint}`}
         disabled={!loaded}
         onClick={() => {
           loopIn(deck);
@@ -94,8 +96,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} loop out`}
-        aria-keyshortcuts="O"
-        title="End the loop here and repeat it (O)"
+        aria-keyshortcuts={keys('loopOut').aria}
+        title={`End the loop here and repeat it${keys('loopOut').hint}`}
         disabled={!loaded || !began}
         onClick={() => {
           loopOut(deck);
@@ -106,8 +108,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} ${looping ? 'leave the loop' : 'back into the last loop'}`}
-        aria-keyshortcuts="R"
-        title="Back into the last loop, or out of it (R)"
+        aria-keyshortcuts={keys('reloop').aria}
+        title={`Back into the last loop, or out of it${keys('reloop').hint}`}
         disabled={!hasLoop}
         onClick={() => {
           reloop(deck);
@@ -119,8 +121,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
         type="button"
         data-lit={rolling || undefined}
         aria-label={`Deck ${letter} roll`}
-        aria-keyshortcuts="T"
-        title={`Roll: loop ${length} beats while held, then carry on where the track would be (T)`}
+        aria-keyshortcuts={keys('roll').aria}
+        title={`Roll: loop ${length} beats while held, then carry on where the track would be${keys('roll').hint}`}
         disabled={!loaded || !hasBeats}
         {...roll}
       >
@@ -129,8 +131,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} jump back`}
-        aria-keyshortcuts="ArrowLeft"
-        title={`Jump back ${length} beats (←)`}
+        aria-keyshortcuts={keys('jumpBack').aria}
+        title={`Jump back ${length} beats${keys('jumpBack').hint}`}
         disabled={!loaded || !hasBeats}
         onClick={() => {
           beatJump(deck, -1);
@@ -141,8 +143,8 @@ export function LoopControls({ deck, letter }: { deck: number; letter: string })
       <button
         type="button"
         aria-label={`Deck ${letter} jump ahead`}
-        aria-keyshortcuts="ArrowRight"
-        title={`Jump ahead ${length} beats (→)`}
+        aria-keyshortcuts={keys('jumpAhead').aria}
+        title={`Jump ahead ${length} beats${keys('jumpAhead').hint}`}
         disabled={!loaded || !hasBeats}
         onClick={() => {
           beatJump(deck, 1);

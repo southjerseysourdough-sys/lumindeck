@@ -1,3 +1,4 @@
+import { useKeyLabels } from '@/stores/keys';
 import { Slider, ToggleGroup } from 'radix-ui';
 import { Knob } from '@/components/ui/knob';
 import { useMixerControl } from '@/hooks/use-engine-control';
@@ -30,16 +31,18 @@ const EQ_MAX_DB = 6;
 const formatEq = (db: number) =>
   db <= EQ_MIN_DB ? 'Off' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
 
+const KILL_COMMANDS = { low: 'killLow', mid: 'killMid', high: 'killHigh' } as const;
+
 interface EqRowProps {
   deck: number;
   letter: string;
   band: EqBand;
   legend: string;
-  shortcut: string;
   initial: number;
 }
 
-function EqRow({ deck, letter, band, legend, shortcut, initial }: EqRowProps) {
+function EqRow({ deck, letter, band, legend, initial }: EqRowProps) {
+  const { names, hint, aria } = useKeyLabels()(KILL_COMMANDS[band]);
   const [db, setDb] = useMixerControl(initial, (value) => ({ type: 'eq', deck, band, db: value }));
   const killed = useKill(deck, band);
   return (
@@ -59,13 +62,14 @@ function EqRow({ deck, letter, band, legend, shortcut, initial }: EqRowProps) {
         className="gear-kill"
         aria-label={`Kill channel ${letter} ${band}`}
         aria-pressed={killed}
-        aria-keyshortcuts={shortcut}
-        title={`Kill ${band} (${shortcut})`}
+        aria-keyshortcuts={aria}
+        title={`Kill ${band}${hint}`}
         onClick={() => {
           toggleKill(deck, band);
         }}
       >
-        {shortcut}
+        {/* Longer names do not fit; the tooltip has them. */}
+        {names.find((name) => name.length <= 2) ?? '×'}
       </button>
     </>
   );
@@ -83,6 +87,7 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
   const filter = useFilter(deck);
   const level = useFader(deck);
   const eq = { deck, letter };
+  const keys = useKeyLabels();
 
   return (
     <section className="gear-strip" data-deck-color={letter} aria-label={`Channel ${letter}`}>
@@ -101,9 +106,9 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             }}
           />
           <CueButton deck={deck} letter={letter} />
-          <EqRow {...eq} band="high" legend="Hi" shortcut="K" initial={initial.eqDb.high} />
-          <EqRow {...eq} band="mid" legend="Mid" shortcut="J" initial={initial.eqDb.mid} />
-          <EqRow {...eq} band="low" legend="Low" shortcut="H" initial={initial.eqDb.low} />
+          <EqRow {...eq} band="high" legend="Hi" initial={initial.eqDb.high} />
+          <EqRow {...eq} band="mid" legend="Mid" initial={initial.eqDb.mid} />
+          <EqRow {...eq} band="low" legend="Low" initial={initial.eqDb.low} />
           <Knob
             label={`Channel ${letter} filter`}
             legend="Filter"
@@ -120,7 +125,7 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             }}
           />
           <span className="gear-key-hint" aria-hidden>
-            N M
+            {keys('filterLow').names[0]} {keys('filterHigh').names[0]}
           </span>
         </div>
         <div className="gear-strip-throw">
