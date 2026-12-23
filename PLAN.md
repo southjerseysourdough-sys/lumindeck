@@ -591,6 +591,18 @@ beat and key are worked out.
 
 **Complete as v0.3.0 (2026-12-22).** Open for the owner: compare BPM, grid and key with real tracks.
 
+**Missing BPM fixed after 1.0.0 (2026-12-23, not released yet).** 20 of the owner's first 101 files had no BPM.
+12 of them have one now, the other 8 are clips of 6 to 37 seconds and one song without a steady tempo.
+`VERSION` is 2, so libraries are analysed again.
+
+- The check that the beats are real measured them against the spread of the whole beat, so hats and claps between
+  the beats raised the bar. It now uses medians. Speech is told apart better too; under 32 beats the bar is higher.
+- When the tracked beats fit the sound far better than the straight line does, the tracked ones are kept.
+- `stratum-dsp` can count two beats where there are three. The grid is recounted when that makes the beats at least
+  a tenth stronger: 1.24 times in the one song that needed it, 0.70 at most in other full songs.
+- The kick decides between beat and half beat for wandering tempos as well.
+- Known: the BPM of a wandering song is its average, which a passage without drums can pull off by half a percent.
+
 ### Phase 4: Performance (`phase-4-performance`, v0.4.0)
 
 Jog wheel with vinyl and CDJ modes. Scratch engine: the platter drives a target velocity; the

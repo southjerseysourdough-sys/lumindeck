@@ -8,7 +8,7 @@ pub mod music;
 pub mod waveform;
 
 /// Raise this whenever the same file would give a different result, so that saved ones are redone.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 pub use music::{Facts, Key, Listener, Tempo};
 pub use waveform::{BINS_PER_SECOND, Bin, WaveformBuilder};

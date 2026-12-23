@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Many songs with a clear beat showed no BPM and no beat grid. Busy hats and claps between the beats counted
+  against the beat, and a tempo that wanders very slightly was forced onto a straight grid.
+- A tempo counted as two beats where the music has three is put right.
+- Songs with a wandering tempo could have their grid half a beat off, between the kicks.
+- Short recordings of speech get a false BPM less often.
+
+Tracks are analysed once more after the update, so the missing numbers fill in on their own.
+
 ## [1.0.0] - 2026-12-22
 
 The first full version: two decks, mixer, scratching, sync, loops, effects, recording, a library and an installer.

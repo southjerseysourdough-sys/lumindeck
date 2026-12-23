@@ -21,8 +21,19 @@ const KICK: usize = 60;
 /// Low end this many times stronger half a beat later means the grid is half a beat off. Broken
 /// beats have kicks in both places and stay below it.
 const CLEARLY: f64 = 2.0;
-/// How far the beats stand out from everywhere else, at least, in standard deviations.
-const SUPPORT: f64 = 6.0;
+/// How far the beats stand out from an ordinary place between them, at least. Songs with a beat
+/// reach 10 to 130, speech of this length stays below 8.
+const SUPPORT: f64 = 10.0;
+/// Fewer beats than this line up by chance more easily, so they have to stand out further.
+const FEW: usize = 32;
+const SUPPORT_OF_FEW: f64 = 30.0;
+/// Tracked beats that stand out this many times more than the straight line show that the tempo
+/// does wander, if only a little.
+const BENT: f64 = 1.5;
+/// How much stronger the beats are, at least, once a miscount is put right.
+const STRONGER: f64 = 1.1;
+/// The fastest tempo that a miscount is corrected to.
+const FASTEST: f64 = 200.0;
 
 /// A straight grid: beat `k` is at `middle + (k - half) * period`.
 #[derive(Clone, Copy)]
@@ -43,6 +54,8 @@ pub fn align(samples: &[f32], rate: u32, bpm: f64, beats: Vec<f64>) -> Option<(f
     if beats.len() < 8 || bpm <= 0.0 {
         return None;
     }
+    let (onsets, lows) = onsets(samples, rate);
+    let (bpm, beats) = recount(&onsets, bpm, beats);
     let numbers = number(&beats, 60.0 / bpm);
     let line = fit(&beats, &numbers)?;
     let mut off: Vec<f64> = beats
@@ -51,14 +64,16 @@ pub fn align(samples: &[f32], rate: u32, bpm: f64, beats: Vec<f64>) -> Option<(f
         .map(|(beat, &k)| (beat - line.at(k)).abs())
         .collect();
     off.sort_by(f64::total_cmp);
-    let (onsets, lows) = onsets(samples, rate);
+    let tracked = support(&onsets, &beats);
+    let as_tracked = (60.0 / line.period, on_kicks(&lows, &beats));
     if off[off.len() * 9 / 10] > STEADY {
-        return supported(&onsets, &beats).then_some((60.0 / line.period, beats));
+        return enough(tracked, &beats).then_some(as_tracked);
     }
 
     let count = numbers.last()? + 1;
     let mut line = refine(&onsets, line, count);
-    if between_kicks(&lows, &line, count) {
+    let on_line: Vec<f64> = (0..count).map(|k| line.at(k)).collect();
+    if between_kicks(&lows, &on_line) {
         line.middle += line.period / 2.0;
         line = refine(&onsets, line, count);
     }
@@ -68,23 +83,77 @@ pub fn align(samples: &[f32], rate: u32, bpm: f64, beats: Vec<f64>) -> Option<(f
     let before = ((first + STEP) / line.period).floor();
     let start = first - before * line.period;
     let count = ((seconds - start) / line.period).ceil().max(0.0) as usize;
-    let beats: Vec<f64> = (0..count)
+    let straight: Vec<f64> = (0..count)
         .map(|k| (start + k as f64 * line.period).max(0.0))
         .collect();
-    supported(&onsets, &beats).then_some((60.0 / line.period, beats))
+    let on_line = support(&onsets, &straight);
+    if tracked > on_line * BENT {
+        return enough(tracked, &beats).then_some(as_tracked);
+    }
+    enough(on_line, &straight).then_some((60.0 / line.period, straight))
 }
 
-/// Whether sudden sounds really fall on the beats. Averaged over the track, every other place
-/// between two beats is compared with the beat itself: chance evens out there, a rhythm does not.
-fn supported(onsets: &[f64], beats: &[f64]) -> bool {
+fn enough(support: f64, beats: &[f64]) -> bool {
+    support
+        > if beats.len() < FEW {
+            SUPPORT_OF_FEW
+        } else {
+            SUPPORT
+        }
+}
+
+/// The tracker sometimes counts two beats where the music has three. Every other one is then on a
+/// beat, and the three are stronger than the two were.
+fn recount(onsets: &[f64], bpm: f64, beats: Vec<f64>) -> (f64, Vec<f64>) {
+    if bpm * 1.5 > FASTEST {
+        return (bpm, beats);
+    }
+    // Which of the first two beats is the one to keep is not known.
+    (0..2)
+        .map(|first| {
+            let three: Vec<f64> = beats[first..]
+                .windows(3)
+                .step_by(2)
+                .flat_map(|two| {
+                    let third = (two[2] - two[0]) / 3.0;
+                    [two[0], two[0] + third, two[0] + 2.0 * third]
+                })
+                .collect();
+            (strength(onsets, &three), three)
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .filter(|(found, _)| *found > strength(onsets, &beats) * STRONGER)
+        .map_or((bpm, beats), |(_, three)| (bpm * 1.5, three))
+}
+
+/// How suddenly the sound gets louder at the beats, on average.
+fn strength(onsets: &[f64], beats: &[f64]) -> f64 {
+    let near = NEAR as isize;
+    (-near..=near)
+        .map(|off| {
+            let heard = beats.iter().filter_map(|beat| {
+                onsets.get(((beat / STEP).round() as usize).checked_add_signed(off)?)
+            });
+            heard.sum::<f64>() / beats.len().max(1) as f64
+        })
+        .fold(0.0, f64::max)
+}
+
+/// How clearly sudden sounds fall on the beats. Averaged over the track, the beat is compared with
+/// an ordinary place between two beats, and with how much such places differ. Medians, because hats
+/// and claps between the beats are part of the rhythm and must not count against it.
+fn support(onsets: &[f64], beats: &[f64]) -> f64 {
     let Some(period) = beats
         .first()
         .zip(beats.last())
         .map(|(first, last)| (last - first) / (beats.len() - 1) as f64)
     else {
-        return false;
+        return 0.0;
     };
     let places = (period / STEP) as usize;
+    if places == 0 {
+        return 0.0;
+    }
     let profile: Vec<f64> = (0..places)
         .map(|place| {
             let part = place as f64 / places as f64;
@@ -97,15 +166,21 @@ fn supported(onsets: &[f64], beats: &[f64]) -> bool {
             sum / beats.len() as f64
         })
         .collect();
-    let mean = profile.iter().sum::<f64>() / places as f64;
-    let spread = (profile.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / places as f64).sqrt();
+    let usual = median(profile.clone());
+    let spread = median(profile.iter().map(|x| (x - usual).abs()).collect());
     let on = profile
         .iter()
         .take(NEAR)
         .chain(profile.iter().rev().take(NEAR))
         .copied()
         .fold(0.0, f64::max);
-    on > mean + spread * SUPPORT
+    // Between the clicks of a metronome there is nothing at all.
+    (on - usual) / (spread * 1.4826).max(1e-9)
+}
+
+fn median(mut values: Vec<f64>) -> f64 {
+    let middle = values.len() / 2;
+    *values.select_nth_unstable_by(middle, f64::total_cmp).1
 }
 
 /// Which beat each one is, counting any the tracker skipped.
@@ -186,17 +261,30 @@ fn onsets(samples: &[f32], rate: u32) -> (Vec<f64>, Vec<f64>) {
 }
 
 /// Whether the kick falls between the beats: then hats or a synth were taken for the beat.
-fn between_kicks(lows: &[f64], line: &Line, count: usize) -> bool {
+fn between_kicks(lows: &[f64], beats: &[f64]) -> bool {
     let power = |part: f64| -> f64 {
-        (0..count)
-            .filter_map(|k| {
-                let at = ((line.at(k) + part * line.period) / STEP).round().max(0.0) as usize;
+        beats
+            .windows(2)
+            .filter_map(|pair| {
+                let at = pair[0] + part * (pair[1] - pair[0]);
+                let at = (at / STEP).round().max(0.0) as usize;
                 lows.get(at..at + KICK)
             })
             .flatten()
             .sum()
     };
     power(0.5) > power(0.0) * CLEARLY
+}
+
+/// The tracked beats, moved by half a beat if that is where the kick is.
+fn on_kicks(lows: &[f64], beats: &[f64]) -> Vec<f64> {
+    if !between_kicks(lows, beats) {
+        return beats.to_vec();
+    }
+    beats
+        .windows(2)
+        .map(|pair| f64::midpoint(pair[0], pair[1]))
+        .collect()
 }
 
 /// Moves the line to where most of the sudden sounds are.
@@ -234,5 +322,30 @@ fn refine(onsets: &[f64], line: Line, count: usize) -> Line {
             line
         }
         _ => best,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lumindeck_fixtures::{Style, groove};
+
+    use super::*;
+
+    /// Beats that were tracked at two thirds of the tempo are put right, correct ones left alone.
+    #[test]
+    fn two_beats_counted_where_there_are_three() {
+        for (style, bpm) in [(Style::House, 126.0), (Style::HipHop, 88.0)] {
+            let sound = groove(style, bpm, 0.3, 60.0, 44_100);
+            for (counted, first) in [(bpm, 0.0), (bpm / 1.5, 0.0), (bpm / 1.5, 0.5)] {
+                let beats = (0..(55.0 * counted / 60.0) as usize)
+                    .map(|k| 0.3 + first * 60.0 / bpm + k as f64 * 60.0 / counted)
+                    .collect();
+                let (found, _) = align(&sound, 44_100, counted, beats).unwrap_or_default();
+                assert!(
+                    (found - bpm).abs() < 0.02,
+                    "{bpm} counted as {counted} from {first}: {found}"
+                );
+            }
+        }
     }
 }

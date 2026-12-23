@@ -147,6 +147,70 @@ fn buried_drums() {
     }
 }
 
+/// Drums with a hit on every sixteenth, those between the beats as sharp as those on it, and all of
+/// them up to 5 ms early or late. `tempo` is the BPM at a time in seconds. Returns the beats too.
+fn busy_drums(seconds: f64, tempo: impl Fn(f64) -> f64) -> (Vec<f32>, Vec<f64>) {
+    let rate = 44_100.0;
+    let mut seed = 77u64;
+    let mut audio = vec![0.0f32; (seconds * rate) as usize];
+    let mut beats = Vec::new();
+    let (mut at, mut step) = (0.3, 0);
+    while at < seconds - 0.3 {
+        let (pitch, tone, hiss) = match step % 4 {
+            0 => (60.0, 0.6, 0.25),
+            2 => (190.0, 0.3, 0.3),
+            _ => (330.0, 0.1, 0.25),
+        };
+        if step % 4 == 0 {
+            beats.push(at);
+        }
+        let late = (seed % 1_000) as f64 / 1_000.0 * 0.01 - 0.005;
+        for (i, sample) in audio[((at + late) * rate) as usize..]
+            .iter_mut()
+            .take(5_000)
+            .enumerate()
+        {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let noise = seed as f64 / u64::MAX as f64 * 2.0 - 1.0;
+            let t = i as f64 / rate;
+            let hit = tone * (std::f64::consts::TAU * pitch * t).sin() + hiss * noise;
+            *sample += ((-t * 45.0).exp() * hit) as f32;
+        }
+        at += 15.0 / tempo(at);
+        step += 1;
+    }
+    (audio, beats)
+}
+
+/// The rhythm between the beats must not be held against the beat.
+#[test]
+fn busy_drums_have_a_grid() {
+    for bpm in [96.0, 120.0, 138.1] {
+        let (audio, _) = busy_drums(90.0, |_| bpm);
+        let tempo = facts(&audio, 44_100).tempo.expect("no tempo");
+        assert!((tempo.bpm - bpm).abs() < 0.02, "{bpm}: {}", tempo.bpm);
+    }
+}
+
+/// A tempo that bends by less than half a percent is close to a straight line, but not on it.
+#[test]
+fn a_slightly_bent_tempo_keeps_its_beats() {
+    let (audio, played) = busy_drums(150.0, |t| 124.0 + 0.4 * (t * 0.09).sin());
+    let tempo = facts(&audio, 44_100).tempo.expect("no tempo");
+    assert!((tempo.bpm - 124.0).abs() < 0.5, "{}", tempo.bpm);
+    let near = played
+        .iter()
+        .filter(|&&beat| tempo.beats.iter().any(|t| (t - beat).abs() < 0.025))
+        .count();
+    assert!(
+        near * 10 > played.len() * 9,
+        "{near} of {} beats",
+        played.len()
+    );
+}
+
 #[test]
 fn the_grid_does_not_drift_over_a_long_track() {
     let audio = groove(Style::House, 125.95, 0.52, 300.0, 44_100);
@@ -228,8 +292,16 @@ fn speech_has_no_grid() {
             }
             at += 0.25 + 0.17 * noise();
         }
-        let tempo = facts(&audio, 44_100).tempo;
-        assert!(tempo.is_none(), "seed {seed}: {:?}", tempo.map(|t| t.bpm));
+        // The shorter a piece, the more easily it falls into step by chance.
+        for piece in std::iter::once(&audio[..]).chain(audio.chunks(15 * 44_100)) {
+            let tempo = facts(piece, 44_100).tempo;
+            assert!(
+                tempo.is_none(),
+                "seed {seed}, {} s: {:?}",
+                piece.len() / 44_100,
+                tempo.map(|t| t.bpm)
+            );
+        }
     }
 }
 
