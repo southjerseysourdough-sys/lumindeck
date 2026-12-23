@@ -855,7 +855,8 @@ band (`--wave-bands-*` in `src/index.css`), switched next to the zoom.
 
 **CI split (2026-12-22):** lint, Rust tests and the release build run at the same time, with the same checks.
 
-Everything the brief asks of this phase is there. Before v0.7.0: a try with a real controller. Not asked for, but
+Everything the brief asks of this phase is there. Not released: v0.7.0 needs a try with a real
+controller, and the owner has none (decided 2026-12-22). Phase 8 goes on from this branch. Not asked for, but
 useful: lights on the controller. How long a real wheel takes until it is heard can only be
 measured with one.
 
@@ -864,6 +865,18 @@ measured with one.
 Full pass against DESIGN.md, Anime.js motion, React Bits (only if approved) and VengeanceUI (only
 if license verified) on splash, onboarding, settings and idle screens with effects paused when
 hidden, empty states, app icon, accessibility (focus order, contrast, labels).
+
+Branched from `phase-7-midi`, because v0.7.0 waits for a controller. Order, set after measuring every
+screen on 2026-12-22:
+
+1. **Built (2026-12-22): readable and easy to hit.** The third text colour had 4.0:1 on panels, now at least
+   4.6:1. Slim keys were 26 px high to the mouse, now 34 to 36 (measured in the app at 1440x900, 1280x800 and
+   1100x700). Empty decks and waveform lanes say what to do, and a lane takes a track for its own deck. Engine
+   stats opened below the window's edge and now come into view. All controls had a name, and the focus order
+   was right.
+2. First start: sound output, music folder, keys.
+3. Splash and motion with Anime.js, off with reduced motion. React Bits stays out unless the owner approves it.
+4. Settings in one place, the icon in small sizes, and a pass with a screen reader.
 
 ### Phase 9: Ship (`phase-9-ship`, v0.9.0 then v1.0.0)
 

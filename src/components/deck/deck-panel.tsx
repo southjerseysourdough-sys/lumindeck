@@ -9,6 +9,7 @@ import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
 import { formatChannels, formatRate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
 import { usePerformanceStore } from '@/stores/performance';
 import { useTrackDragStore } from '@/stores/track-drag';
 import { useTracksStore } from '@/stores/tracks';
@@ -56,6 +57,7 @@ export function DeckPanel({ deck, compact = false }: DeckPanelProps) {
   const hasTrack = track?.trackId === live.trackId;
   const focused = usePerformanceStore((s) => s.focusDeck === deck);
   const setFocus = usePerformanceStore((s) => s.setFocus);
+  const keys = useKeyLabels();
   const dropping = useTrackDragStore((s) => s.deck === deck);
 
   const pickFile = async () => {
@@ -124,7 +126,19 @@ export function DeckPanel({ deck, compact = false }: DeckPanelProps) {
           ) : (
             <>
               <h2 className="text-base font-semibold text-fg-muted">No track loaded</h2>
-              <p className="text-xs text-fg-subtle">Drop an audio file here.</p>
+              <p className="text-xs text-fg-subtle">
+                {compact ? (
+                  'Drop a track or an audio file here.'
+                ) : (
+                  <>
+                    Drop an audio file here
+                    <span className="@max-[360px]:hidden">
+                      {` or open the library${keys('library').hint}`}
+                    </span>
+                    .
+                  </>
+                )}
+              </p>
             </>
           )}
         </div>

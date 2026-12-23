@@ -52,7 +52,7 @@ export function RecordButton() {
         void toggleRecording();
       }}
       className={cn(
-        'flex h-8 shrink-0 items-center gap-2 rounded-md border px-2 text-xs transition-colors duration-120',
+        'hit flex h-8 shrink-0 items-center gap-2 rounded-md border px-2 text-xs transition-colors duration-120',
         on
           ? 'border-danger/60 bg-surface-3 text-fg'
           : 'border-line bg-surface-2 text-fg-muted hover:text-fg',

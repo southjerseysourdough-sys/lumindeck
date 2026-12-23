@@ -8,6 +8,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #0a0908;
+  container: waves / size;
 }
 
 /* The room is for the library then. */
@@ -23,8 +24,41 @@
   flex-direction: column;
 }
 
-.wave-lanes > canvas + canvas {
+.wave-lane {
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.wave-lane + .wave-lane {
   border-top: 1px solid var(--line);
+}
+
+.wave-lane[data-dropping] {
+  background: var(--surface-3);
+}
+
+.wave-lane > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Beside the playhead, not under it. */
+.wave-empty {
+  position: absolute;
+  inset: 0 auto 0 14px;
+  display: flex;
+  align-items: center;
+  color: var(--fg-subtle);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.wave-empty b {
+  color: var(--strip-accent);
+  font-weight: 600;
 }
 
 .wave-playhead {
@@ -44,6 +78,7 @@
 }
 
 .wave-zoom button {
+  min-height: 0;
   display: grid;
   flex: 1;
   place-items: center;
@@ -66,6 +101,20 @@
 .wave-zoom svg {
   width: 15px;
   height: 15px;
+}
+
+/* In a low band three buttons in one column would be too small to hit. */
+@container waves (max-height: 107px) {
+  .wave-zoom {
+    display: grid;
+    width: 72px;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wave-zoom button:last-child {
+    grid-area: 1 / 2 / -1;
+  }
 }
 
 /* Tempo and key on a deck. */

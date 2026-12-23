@@ -14,7 +14,7 @@
   --line-strong: #423a32;
   --fg: #f4ede4;
   --fg-muted: #b0a597;
-  --fg-subtle: #7d7368;
+  --fg-subtle: #948a7e;
   --lumen: #ffb347;
   --lumen-bright: #ffd38a;
   --lumen-deep: #ff8a3d;
@@ -154,6 +154,17 @@
 }
 
 @layer components {
+  /* A slim control with a target of 36 px, where its neighbours leave the room. */
+  .hit {
+    position: relative;
+  }
+
+  .hit::before {
+    position: absolute;
+    inset: -4px -2px;
+    content: '';
+  }
+
   [data-deck-color='A'] {
     --strip-accent: var(--lumen);
   }
@@ -164,13 +175,13 @@
 }
 
 @media (max-height: 760px) {
-  [data-deck-index] {
+  section[data-deck-index] {
     gap: 0.75rem;
     padding: 0.75rem;
   }
 
   /* The position bar only: the platter must stay round. */
-  [data-deck-index] canvas[role='slider'] {
+  section[data-deck-index] canvas[role='slider'] {
     height: 2.25rem;
   }
 

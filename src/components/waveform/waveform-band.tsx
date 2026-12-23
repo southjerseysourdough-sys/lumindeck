@@ -8,6 +8,8 @@ import { drawLoops, loopMarks } from '@/lib/waveform/loops';
 import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
 import { loopStart } from '@/stores/loops';
+import { useTrackDragStore } from '@/stores/track-drag';
+import { useTracksStore } from '@/stores/tracks';
 import {
   deckWaveform,
   useFactsStore,
@@ -27,6 +29,8 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
   const choice = useWaveColorStore((s) => s.colors);
   const cues = useRef<{ hot: string[]; point: string } | null>(null);
   const drawn = useRef('');
+  const empty = useTracksStore((s) => !s.decks[deck]?.track && !s.decks[deck]?.pending);
+  const dropping = useTrackDragStore((s) => s.deck === deck);
 
   useEffect(() => {
     colors.current = bandColors(deck, choice);
@@ -93,12 +97,25 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
   });
 
   return (
-    <canvas
-      ref={canvasRef}
-      role="img"
-      aria-label={`Deck ${letter} waveform around the playhead`}
-      className="block min-h-0 w-full flex-1"
-    />
+    <div
+      className="wave-lane"
+      data-deck-index={deck}
+      data-deck-color={letter}
+      data-dropping={dropping || undefined}
+    >
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`Deck ${letter} waveform around the playhead`}
+      />
+      {empty && (
+        <p className="wave-empty">
+          <span>
+            <b>Deck {letter}</b> is empty. Drop a track here.
+          </span>
+        </p>
+      )}
+    </div>
   );
 }
 

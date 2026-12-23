@@ -138,7 +138,7 @@ function KeyDialog({ tabs }: { tabs: ReactNode }) {
                         aria-label={`Change ${keyName(code, layout)}, ${COMMANDS[id].name}`}
                         aria-pressed={active}
                         className={cn(
-                          'min-w-7 rounded border bg-surface-2 px-1.5 py-0.5 text-center text-xs font-semibold',
+                          'hit min-w-7 rounded border bg-surface-2 px-1.5 py-0.5 text-center text-xs font-semibold',
                           active
                             ? 'border-lumen text-lumen'
                             : 'border-line-strong text-fg hover:border-fg-subtle',
@@ -156,7 +156,7 @@ function KeyDialog({ tabs }: { tabs: ReactNode }) {
                     aria-label={`Add a key for ${COMMANDS[id].name}`}
                     title="Add a key"
                     className={cn(
-                      'grid size-5 place-items-center rounded text-fg-subtle hover:text-fg focus-visible:opacity-100',
+                      'hit grid size-5 place-items-center rounded text-fg-subtle hover:text-fg focus-visible:opacity-100',
                       bindings[id].length > 0 && 'opacity-0 group-hover:opacity-100',
                     )}
                     onClick={() => {

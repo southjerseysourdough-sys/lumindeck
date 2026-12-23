@@ -1,5 +1,6 @@
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { useTracksStore } from '@/stores/tracks';
 import { useWaveColorStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
 import { WaveformBand } from './waveform-band';
 
@@ -22,6 +23,20 @@ it('shows a lane per deck and stops zooming at both ends', () => {
   ZOOM_SECONDS.forEach(() => fireEvent.click(wider));
   expect(useZoomStore.getState().zoom).toBe(ZOOM_SECONDS.length - 1);
   expect(wider.disabled).toBe(true);
+});
+
+it('says which deck is empty, on a lane that takes a track for it', () => {
+  render(<WaveformBand deckCount={2} />);
+  const hint = () =>
+    screen.queryByText(/Drop a track here/, { selector: '[data-deck-color="B"] *' });
+  expect(hint()?.closest<HTMLElement>('[data-deck-index]')?.dataset.deckIndex).toBe('1');
+  act(() => {
+    useTracksStore.setState({ decks: { 1: { track: null, pending: true } } });
+  });
+  expect(hint()).toBeNull();
+  act(() => {
+    useTracksStore.setState({ decks: {} });
+  });
 });
 
 it('changes the colours of the waveforms', () => {

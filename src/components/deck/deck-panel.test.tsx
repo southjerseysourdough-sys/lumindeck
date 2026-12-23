@@ -66,6 +66,7 @@ describe('DeckPanel', () => {
     useEngineStore.setState({ appInfo });
     renderDeck();
     expect(screen.getByText('No track loaded')).toBeDefined();
+    expect(screen.getByText(/or open the library \(L\)/)).toBeDefined();
     expect(screen.getByRole('button', { name: 'Play' })).toHaveProperty('disabled', true);
   });
 

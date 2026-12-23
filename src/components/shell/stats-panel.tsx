@@ -26,6 +26,11 @@ function Metric({
   );
 }
 
+/** The decks fill most windows, so the panel opens below what can be seen. */
+function showPanel(panel: HTMLElement | null) {
+  panel?.scrollIntoView({ block: 'nearest' });
+}
+
 /** Real-time health of the audio callback: load, dropouts and timing. */
 export function StatsPanel() {
   const stats = useEngineStore((s) => s.stats);
@@ -33,7 +38,11 @@ export function StatsPanel() {
   if (!stats || !output) return null;
   const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
   return (
-    <section aria-label="Engine stats" className="rounded-lg border border-line bg-surface-1 p-4">
+    <section
+      ref={showPanel}
+      aria-label="Engine stats"
+      className="rounded-lg border border-line bg-surface-1 p-4"
+    >
       <header className="mb-3 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">Engine</h2>
         <Button

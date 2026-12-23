@@ -18,8 +18,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Jog wheels: turn yours once while the app watches, and it knows how it counts. With a hand on top you scratch,
   from the side you nudge, and on a stopped deck you find a cue in fine steps. In CDJ mode it only nudges.
 - Key lock and a channel in the headphones can have a key.
+- A track or file can be dropped on a deck's waveform, and an empty deck says so.
 - Waveforms can have a colour for each band (lows red, mids green, highs white) instead of one for each deck: the
   palette next to the zoom.
+
+### Changed
+
+- Small labels are brighter, and the slim keys on the decks and effects are easier to hit than they look.
+
+### Fixed
+
+- Engine stats came up below the edge of most windows. They now scroll into view.
 
 ## [0.6.0] - 2026-12-22
 

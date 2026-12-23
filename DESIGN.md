@@ -12,7 +12,10 @@ keyboard map are in [docs/performance-ui.md](docs/performance-ui.md).
    Never decorative.
 3. **Readable at arm's length in the dark.** High contrast text, large tabular numbers for time,
    BPM and key.
-4. **Big targets.** Every control hit area is at least 36 px; transport controls 56 px.
+4. **Big targets.** A hit area is 36 px high, or 34 px in a window under 820 px, where the rows of keys
+   touch. Slim keys get there with an invisible edge (`.hit`, or the list in `gear.css`), never by
+   overlapping a neighbour in the gear. Known exceptions: the effect menus (26 px), the zoom keys in a low
+   window (30 px), and key widths in the narrowest windows (from 23 px).
 5. **The performance screen is quiet.** No decorative effects or WebGL there; the GPU budget goes
    to waveforms.
 
@@ -50,24 +53,24 @@ cartoonish, because it is meant for making real music.
 
 Defined in `src/index.css` as CSS variables and mapped to Tailwind and shadcn names.
 
-| Token            | Value     | Use                                  |
-| ---------------- | --------- | ------------------------------------ |
-| `--bg`           | `#0c0b0a` | App background                       |
-| `--surface-1`    | `#141210` | Panels (decks, mixer)                |
-| `--surface-2`    | `#1c1915` | Raised controls, inputs              |
-| `--surface-3`    | `#26221d` | Hover, pressed                       |
-| `--line`         | `#2e2924` | Hairlines, panel borders             |
-| `--line-strong`  | `#423a32` | Control outlines                     |
-| `--fg`           | `#f4ede4` | Primary text (17:1 on `--bg`)        |
-| `--fg-muted`     | `#b0a597` | Secondary text (8:1)                 |
-| `--fg-subtle`    | `#7d7368` | Tertiary labels, 12 px+ only (4.5:1) |
-| `--lumen`        | `#ffb347` | Brand accent, deck A, playing state  |
-| `--lumen-bright` | `#ffd38a` | Accent highlights, playhead core     |
-| `--lumen-deep`   | `#ff8a3d` | Accent gradients, pressed accent     |
-| `--deck-b`       | `#5cc8ff` | Deck B identity (phase 2)            |
-| `--ok`           | `#6fdc8c` | Healthy status                       |
-| `--warn`         | `#ffcc4d` | Attention                            |
-| `--danger`       | `#ff6464` | Errors, dropouts, clipping           |
+| Token            | Value     | Use                                      |
+| ---------------- | --------- | ---------------------------------------- |
+| `--bg`           | `#0c0b0a` | App background                           |
+| `--surface-1`    | `#141210` | Panels (decks, mixer)                    |
+| `--surface-2`    | `#1c1915` | Raised controls, inputs                  |
+| `--surface-3`    | `#26221d` | Hover, pressed                           |
+| `--line`         | `#2e2924` | Hairlines, panel borders                 |
+| `--line-strong`  | `#423a32` | Control outlines                         |
+| `--fg`           | `#f4ede4` | Primary text (17:1 on `--bg`)            |
+| `--fg-muted`     | `#b0a597` | Secondary text (8:1)                     |
+| `--fg-subtle`    | `#948a7e` | Tertiary labels (4.6:1 on every surface) |
+| `--lumen`        | `#ffb347` | Brand accent, deck A, playing state      |
+| `--lumen-bright` | `#ffd38a` | Accent highlights, playhead core         |
+| `--lumen-deep`   | `#ff8a3d` | Accent gradients, pressed accent         |
+| `--deck-b`       | `#5cc8ff` | Deck B identity (phase 2)                |
+| `--ok`           | `#6fdc8c` | Healthy status                           |
+| `--warn`         | `#ffcc4d` | Attention                                |
+| `--danger`       | `#ff6464` | Errors, dropouts, clipping               |
 
 Glow: `0 0 0 1px color-mix(in oklab, var(--lumen) 60%, transparent), 0 0 18px
 color-mix(in oklab, var(--lumen) 35%, transparent)`, exposed as the `shadow-glow` utility.

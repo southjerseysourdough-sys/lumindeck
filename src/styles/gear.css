@@ -6,6 +6,8 @@
 :root {
   --gear-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .97 0 0 0 0 .92 .5 .5 0 0 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
   --gear-print: #d9d1c5;
+  /* Print that is meant to be read, and print on what cannot be used now. */
+  --gear-print-soft: #b8aea0;
   --gear-print-dim: #978d80;
 }
 
@@ -113,6 +115,12 @@
   color: var(--gear-print);
   font-size: 10px;
   font-weight: 700;
+}
+
+.gear-platter-mode::before {
+  position: absolute;
+  inset: -7px -4px -11px;
+  content: '';
 }
 
 .gear-platter-mode:active {
@@ -408,7 +416,36 @@
   height: 24px;
 }
 
-/* The key is slim; its target is not. */
+/* These keys are slim; their targets are not. */
+.gear-pad,
+.gear-fx-unit button {
+  position: relative;
+}
+
+.gear-pad::before,
+.gear-sync::before,
+.gear-key-lock::before,
+.gear-key-shift button::before,
+.gear-motor button::before,
+.gear-loop-row button::before,
+.gear-fx-unit button::before {
+  position: absolute;
+  inset: -5px -2px;
+  content: '';
+}
+
+/* The rows are closer together in a low window. Their targets meet, but never overlap. */
+@media (max-height: 820px) {
+  .gear-pad::before,
+  .gear-sync::before,
+  .gear-key-lock::before,
+  .gear-key-shift button::before,
+  .gear-motor button::before,
+  .gear-loop-row button::before {
+    inset-block: -4px;
+  }
+}
+
 .gear-speed-key::before,
 .gear-range::before {
   position: absolute;
@@ -704,7 +741,7 @@
 
 .gear-key-hint {
   align-self: center;
-  color: var(--gear-print-dim);
+  color: var(--gear-print-soft);
   font-size: 10px;
   font-weight: 700;
   text-align: center;
@@ -729,7 +766,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--gear-print-dim);
+  color: var(--gear-print-soft);
 }
 
 .gear-lamp::before {
@@ -981,7 +1018,7 @@
 }
 
 .gear-cut-hint {
-  color: var(--gear-print-dim);
+  color: var(--gear-print-soft);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -1099,7 +1136,7 @@
 }
 
 .gear-assign-key:not([data-state='on']) {
-  color: var(--gear-print-dim);
+  color: var(--gear-print-soft);
 }
 
 .gear-assign-key[data-state='on'] {

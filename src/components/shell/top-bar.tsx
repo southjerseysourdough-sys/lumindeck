@@ -40,7 +40,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
           title={`Library${keys('library').hint}: find tracks and load them`}
           onClick={toggleLibrary}
           className={cn(
-            'flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120',
+            'hit flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120',
             libraryOpen
               ? 'border-lumen/60 bg-surface-3 text-fg'
               : 'border-line bg-surface-2 text-fg-muted hover:text-fg',
@@ -61,7 +61,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
             onClick={() => {
               openKeys(true);
             }}
-            className="flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
+            className="hit flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
             data-deck-color={focusDeck === 1 ? 'B' : 'A'}
             title={`Show and change the keys${keys('help').hint}. They act on this deck, and with Shift on the other one.`}
           >
@@ -81,7 +81,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
             aria-pressed={snap}
             aria-keyshortcuts={keys('snap').aria}
             onClick={toggleSnap}
-            className="flex h-7 items-center rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
+            className="hit flex h-7 items-center rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
             title={`Snap${keys('snap').hint}. On: new cues and loops land on the beat, and hot cues keep it. Off: everything is exact.`}
           >
             Snap&nbsp;
@@ -97,7 +97,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
           onClick={onOpenPlatters}
           aria-label="Platter settings"
           title="Platter settings: mouse direction, sensitivity, motor"
-          className="grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
+          className="hit grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
         >
           <Disc3 className="size-4" aria-hidden />
         </button>
@@ -111,7 +111,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
           title="Engine stats"
           onClick={onToggleStats}
           className={cn(
-            'flex h-8 shrink-0 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120 max-[1250px]:px-2',
+            'hit flex h-8 shrink-0 items-center gap-2 rounded-md border px-3 text-xs transition-colors duration-120 max-[1250px]:px-2',
             statsOpen
               ? 'border-lumen/60 bg-surface-3 text-fg'
               : 'border-line bg-surface-2 text-fg-muted hover:text-fg',
