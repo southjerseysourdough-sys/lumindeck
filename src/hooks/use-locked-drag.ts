@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import type { Grip } from '@/lib/performance/scratch';
 
 /** Asks for pointer lock with raw mouse counts, falling back to plain lock, then to none. */
 function lockPointer(element: HTMLElement): void {
@@ -17,10 +18,21 @@ function lockPointer(element: HTMLElement): void {
   }
 }
 
+/** Where on a round element the pointer landed. */
+function gripOf(event: ReactPointerEvent<HTMLElement>): Grip {
+  const box = event.currentTarget.getBoundingClientRect();
+  const radius = box.width / 2;
+  if (radius === 0) return { x: 0, y: 0 };
+  return {
+    x: (event.clientX - box.left - radius) / radius,
+    y: (event.clientY - box.top - box.height / 2) / radius,
+  };
+}
+
 interface DragHandlers {
   onStart: () => void;
-  /** Raw mouse counts since the last call. */
-  onMove: (counts: { x: number; y: number }) => void;
+  /** Raw mouse counts since the last call, and where the drag began. */
+  onMove: (counts: { x: number; y: number }, grip: Grip) => void;
   onEnd: () => void;
 }
 
@@ -52,10 +64,13 @@ export function useLockedDrag(enabled: boolean, handlers: DragHandlers) {
     if (!enabled || event.button !== 0 || active.current) return;
     event.preventDefault();
     const element = event.currentTarget;
+    const grip = gripOf(event);
     let locked = false;
     const moveEvent = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
     const onMove = (e: Event) => {
-      if (e instanceof MouseEvent) latest.current.onMove({ x: e.movementX, y: e.movementY });
+      if (e instanceof MouseEvent) {
+        latest.current.onMove({ x: e.movementX, y: e.movementY }, grip);
+      }
     };
     const onUp = (e: PointerEvent) => {
       if (e.button === 0) end();

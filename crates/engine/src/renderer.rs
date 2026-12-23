@@ -16,6 +16,8 @@ use crate::mixer::{Channel, Mixer, MixerControl, MixerState};
 use crate::platter::{Drive, Platter, STOPPED, speed_gain};
 use crate::recording::{TAPE_S, TapeState};
 use crate::state::{DeckSnapshot, DeckState, EngineCounters};
+use crate::stroke::Stroke;
+use crate::stylus::Stylus;
 use crate::sync::{Beat, Correction, Follow};
 use crate::track::TrackBuffer;
 
@@ -28,8 +30,6 @@ const RAMP_FRAMES: f32 = 256.0;
 /// Fade-in when a cue starts, in frames (about 1 ms): cues sit right on a beat, and a slow fade
 /// would take the punch out of it.
 const CUE_RISE_FRAMES: f32 = 48.0;
-/// Fastest a hand can keep pushing the record, either way.
-const PUSH_LIMIT: f64 = 8.0;
 const COMMAND_CAPACITY: usize = 256;
 const GARBAGE_CAPACITY: usize = 64;
 
@@ -150,11 +150,13 @@ pub enum EngineCommand {
         deck: usize,
         frames: f64,
     },
-    /// The hand keeps the record going at this speed (1.0 = normal, negative = backwards, 0 = held
-    /// still) until the next push. It lands on the record first if it is not there yet.
-    ScratchPush {
+    /// A hand takes the record and moves it `reach` track frames away from there (negative =
+    /// backwards), where it stays. The next stroke counts from the same place, and one of 0 goes
+    /// back there and lets go. A stroke of full length takes `frames` output frames.
+    ScratchStroke {
         deck: usize,
-        speed: f64,
+        reach: f64,
+        frames: f64,
     },
     /// Runs the motor faster or slower than the pitch fader says, to nudge a deck into time.
     /// `ratio` multiplies the pitch; 1.0 ends the bend.
@@ -258,6 +260,7 @@ enum Slide {
 struct Step {
     position: f64,
     gain: f32,
+    speed: f64,
 }
 
 #[derive(Debug)]
@@ -280,8 +283,8 @@ struct Deck {
     bend: f64,
     /// Where the hand is pulling the record, while it is grabbed.
     hand: Option<f64>,
-    /// How far the hand goes on by itself per output frame, in track frames.
-    push: f64,
+    /// The movement of that hand, while keys make it.
+    stroke: Option<Stroke>,
     /// Without a motor and still sliding.
     coasting: bool,
     slide: Slide,
@@ -321,7 +324,7 @@ impl Deck {
             pitch: 1.0,
             bend: 1.0,
             hand: None,
-            push: 0.0,
+            stroke: None,
             coasting: false,
             slide: Slide::Free,
             reverse: false,
@@ -452,6 +455,10 @@ impl Deck {
         if self.hand.is_some() {
             self.position = frame;
             self.hand = Some(frame);
+            if self.stroke.is_some() {
+                // The keys scratch from here on.
+                self.stroke = Some(Stroke::resting(frame));
+            }
             self.platter.set_velocity(0.0);
         } else if self.running && self.gain > 0.0 {
             self.pending_seek = Some(frame);
@@ -586,6 +593,9 @@ impl Deck {
         let offset = here - position;
         if let Some(target) = self.hand.as_mut() {
             *target -= offset;
+        }
+        if let Some(stroke) = self.stroke.as_mut() {
+            stroke.shift(-offset);
         }
         if !self.running || self.gain <= 0.0 {
             if offset != 0.0 {
@@ -727,6 +737,10 @@ impl Deck {
     /// Takes a playhead that ran out of the loop back into it. `from` is where it was before.
     fn wrap(&mut self, from: f64, lock: &mut KeyLock) {
         let Some(l) = self.looped() else { return };
+        if self.stroke.is_some() {
+            // It comes back by itself, and until then the track is read as the loop goes.
+            return;
+        }
         let backwards = self.reverse && self.hand.is_none();
         let offset = if backwards && from >= l.start && self.position < l.start {
             l.len()
@@ -760,7 +774,11 @@ impl Deck {
     }
 
     fn grab(&mut self) {
-        self.push = 0.0;
+        if self.stroke.take().is_some() {
+            // Another hand takes over from the keys.
+            self.hand = Some(self.platter.landing_target(self.position));
+            return;
+        }
         if self.track.is_none() || self.hand.is_some() {
             return;
         }
@@ -786,21 +804,34 @@ impl Deck {
         }
     }
 
-    fn push(&mut self, speed: f64) {
-        if !speed.is_finite() {
+    fn stroke(&mut self, reach: f64, frames: f64) {
+        if !reach.is_finite() || !frames.is_finite() {
             return;
         }
-        if self.hand.is_none() {
-            self.grab();
-            if self.hand.is_some() {
-                self.hand = Some(self.platter.carrying_target(self.position));
+        let mut stroke = match self.stroke {
+            Some(stroke) => stroke,
+            // Nothing to come back from, or another hand is on the record.
+            None if reach == 0.0 || self.hand.is_some() => return,
+            None => {
+                self.grab();
+                if self.hand.is_none() {
+                    return;
+                }
+                Stroke::resting(self.position)
             }
+        };
+        let to = (stroke.home() + reach).max(0.0);
+        let speed = self.platter.velocity();
+        stroke.go(self.position, speed, to, reach.abs(), frames);
+        if reach == 0.0 {
+            let motor = self.direction() * self.pitch * self.bend * self.steer;
+            stroke.leave(if self.intent { motor } else { 0.0 });
         }
-        self.push = speed.clamp(-PUSH_LIMIT, PUSH_LIMIT);
+        self.stroke = Some(stroke);
     }
 
     fn release(&mut self) {
-        self.push = 0.0;
+        self.stroke = None;
         if self.hand.take().is_some() && !self.intent {
             self.coasting = true;
             self.slide = Slide::Free;
@@ -833,7 +864,11 @@ impl Deck {
         match self.drive() {
             // Key lock only knows how to go forwards.
             _ if self.reverse || self.coasting => Motion::Free,
-            Drive::Hand(_) | Drive::Coast | Drive::Brake(_) | Drive::Start { .. } => Motion::Free,
+            Drive::Hand(_)
+            | Drive::Stroke(_)
+            | Drive::Coast
+            | Drive::Brake(_)
+            | Drive::Start { .. } => Motion::Free,
             Drive::Hold => Motion::Settling,
             Drive::Motor(speed) => {
                 if (self.platter.velocity() - speed).abs() < speed * 0.01 {
@@ -896,14 +931,24 @@ impl Deck {
                 *step = Step {
                     position: self.position,
                     gain: 0.0,
+                    speed: 0.0,
                 };
                 made += 1;
                 continue;
             }
-            if let Some(target) = self.hand.as_mut() {
-                *target = (*target + self.push).max(0.0);
-            }
-            let drive = self.drive();
+            let drive = match self.stroke.as_mut() {
+                Some(stroke) if !stroke.is_over() => {
+                    let last = if repeats {
+                        f64::INFINITY
+                    } else {
+                        (ready as f64 - 1.0).max(0.0)
+                    };
+                    let next = stroke.step().clamp(0.0, last);
+                    self.hand = Some(next);
+                    Drive::Stroke(next)
+                }
+                _ => self.drive(),
+            };
             let speed = self.platter.step(&mut self.position, drive);
             if matches!(drive, Drive::Start { speed: wanted, .. } if wanted == speed) {
                 self.starting = false;
@@ -914,8 +959,13 @@ impl Deck {
             *step = Step {
                 position: pos,
                 gain: self.gain * speed_gain(speed),
+                speed,
             };
             made += 1;
+            if let Some(stroke) = self.stroke.filter(|s| s.is_over() && s.leaves()) {
+                self.platter.set_velocity(stroke.end_speed());
+                self.release();
+            }
 
             if let Slide::Thrown(left) = self.slide
                 && self.coasting
@@ -978,13 +1028,14 @@ impl Deck {
         phones: &mut [[f32; 2]],
         channel: &mut Channel,
         lock: &mut KeyLock,
+        stylus: &Stylus,
     ) {
         // Taken out for the block so the deck can move while the track is read.
         let Some(track) = self.track.take() else {
             channel.settle();
             return;
         };
-        self.render_track(&track, out, phones, channel, lock);
+        self.render_track(&track, out, phones, channel, lock, stylus);
         self.track = Some(track);
     }
 
@@ -995,6 +1046,7 @@ impl Deck {
         mut phones: &mut [[f32; 2]],
         channel: &mut Channel,
         lock: &mut KeyLock,
+        stylus: &Stylus,
     ) {
         let source = Source {
             track,
@@ -1032,10 +1084,11 @@ impl Deck {
                 let plain = if lock.covers() {
                     [0.0; 2]
                 } else {
-                    let sound = source.read(step.position);
+                    let sound = stylus.read(&source, step.position, step.speed);
                     match tail {
                         Some(tail) if tail.left > i as f64 => {
-                            let old = before.read(step.position + tail.offset);
+                            let at = step.position + tail.offset;
+                            let old = stylus.read(&before, at, step.speed);
                             mix(sound, old, ((tail.left - i as f64) / SEAM) as f32)
                         }
                         _ => sound,
@@ -1117,6 +1170,7 @@ pub struct Renderer {
     decks: [Deck; MAX_DECKS],
     /// Kept apart from the decks, which are rebuilt on every load: these own large buffers.
     locks: [KeyLock; MAX_DECKS],
+    stylus: Stylus,
     mixer: Mixer,
     /// One channel of the current block, on its way through the effects.
     bus: Box<[[f32; 2]]>,
@@ -1166,6 +1220,7 @@ pub fn create(sample_rate: u32) -> (Renderer, EngineLink) {
     let renderer = Renderer {
         decks: std::array::from_fn(|_| Deck::new(sample_rate)),
         locks: std::array::from_fn(|_| KeyLock::new(sample_rate)),
+        stylus: Stylus::new(),
         mixer,
         bus: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
         phones: vec![[0.0; 2]; MAX_BLOCK_FRAMES].into(),
@@ -1480,9 +1535,13 @@ impl Renderer {
                         d.scratch(frames);
                     }
                 }
-                EngineCommand::ScratchPush { deck, speed } => {
+                EngineCommand::ScratchStroke {
+                    deck,
+                    reach,
+                    frames,
+                } => {
                     if let Some(d) = self.decks.get_mut(deck) {
-                        d.push(speed);
+                        d.stroke(reach, frames);
                     }
                 }
                 EngineCommand::ScratchRelease { deck } => {
@@ -1531,7 +1590,7 @@ impl Renderer {
             let bus = &mut self.bus[..frames];
             bus.fill([0.0; 2]);
             let beat = deck.fx_beat();
-            deck.render_add(bus, phones, channel, lock);
+            deck.render_add(bus, phones, channel, lock, &self.stylus);
             channel.effects(bus, beat);
             for (out, bus) in out.iter_mut().zip(bus) {
                 out[0] += bus[0];
@@ -2133,37 +2192,50 @@ mod tests {
         assert!(s.playing);
     }
 
-    #[test]
-    fn pushes_keep_the_record_going_both_ways_until_it_is_let_go() {
-        let (mut r, mut link) = create(RATE);
-        let track = constant_track(480_000, 0.3);
-        push(&mut link, EngineCommand::Load { deck: 0, track });
-        push(&mut link, EngineCommand::Play { deck: 0 });
-        render(&mut r, 48_000);
-        let mut stroke = |link: &mut EngineLink, speed: f64| {
-            push(link, EngineCommand::ScratchPush { deck: 0, speed });
-            render(&mut r, 9600);
-            link.shared.decks[0].snapshot()
-        };
-        let ahead = stroke(&mut link, 1.5);
-        assert!((ahead.rate - 1.5).abs() < 1e-3, "{}", ahead.rate);
-        assert!(ahead.playing, "the deck still means to play");
-        let back = stroke(&mut link, -1.5);
-        assert!((back.rate + 1.5).abs() < 1e-3, "{}", back.rate);
-        let held = stroke(&mut link, 0.0);
-        assert!(held.rate.abs() < 1e-3, "{}", held.rate);
-        // A mouse that lands on it takes over: nothing pushes any more.
-        stroke(&mut link, 1.0);
-        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
-        render(&mut r, 9600);
-        assert!(link.shared.decks[0].snapshot().rate.abs() < 1e-3);
-        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
-        render(&mut r, 4800);
-        assert!((link.shared.decks[0].snapshot().rate - 1.0).abs() < 1e-3);
+    const REACH: f64 = 12_000.0;
+    const STROKE: f64 = 6_000.0;
+
+    fn stroke(link: &mut EngineLink, reach: f64) {
+        push(
+            link,
+            EngineCommand::ScratchStroke {
+                deck: 0,
+                reach,
+                frames: STROKE,
+            },
+        );
     }
 
     #[test]
-    fn equal_pushes_forward_and_back_end_where_they_began() {
+    fn a_key_stroke_goes_out_and_comes_back_into_the_music() {
+        for way in [-1.0, 1.0] {
+            let (mut r, mut link) = create(RATE);
+            let track = constant_track(480_000, 0.3);
+            push(&mut link, EngineCommand::Load { deck: 0, track });
+            push(&mut link, EngineCommand::Play { deck: 0 });
+            render(&mut r, 96_000);
+            let home = link.shared.decks[0].snapshot().position;
+            stroke(&mut link, way * REACH);
+            render(&mut r, 3_000);
+            let s = link.shared.decks[0].snapshot();
+            assert!(s.rate * way > 2.5, "as strong either way: {}", s.rate);
+            assert!(s.playing, "the deck still means to play");
+            render(&mut r, 9_000);
+            let s = link.shared.decks[0].snapshot();
+            assert!((s.position - home - way * REACH).abs() < 1.0);
+            assert!(s.rate.abs() < 1e-3, "held at the end: {}", s.rate);
+            stroke(&mut link, 0.0);
+            render(&mut r, 6_000);
+            let s = link.shared.decks[0].snapshot();
+            assert!((s.position - home).abs() < 2.0, "{} {home}", s.position);
+            render(&mut r, 4_800);
+            let s = link.shared.decks[0].snapshot();
+            assert!((s.rate - 1.0).abs() < 1e-3, "plays on: {}", s.rate);
+        }
+    }
+
+    #[test]
+    fn uneven_key_strokes_do_not_drift() {
         let (mut r, mut link) = create(RATE);
         let track = constant_track(480_000, 0.3);
         push(&mut link, EngineCommand::Load { deck: 0, track });
@@ -2174,32 +2246,79 @@ mod tests {
                 frame: 96_000.0,
             },
         );
-        for speed in [1.5, -1.5, 1.5, -1.5, 0.0] {
-            push(&mut link, EngineCommand::ScratchPush { deck: 0, speed });
-            render(&mut r, 7200);
+        for (reach, frames) in [(-1.0, 7_200), (1.0, 4_000), (-1.0, 2_100), (0.0, 900)] {
+            stroke(&mut link, reach * REACH);
+            render(&mut r, frames);
         }
+        stroke(&mut link, -REACH);
+        render(&mut r, 1_000);
+        stroke(&mut link, 0.0);
+        render(&mut r, 14_400);
         let s = link.shared.decks[0].snapshot();
-        assert!((s.position - 96_000.0).abs() < 1.0, "{}", s.position);
+        assert!((s.position - 96_000.0).abs() < 2.0, "{}", s.position);
         assert!(!s.playing);
-        // Backwards against the start of the track there is nothing to wind up.
-        push(
-            &mut link,
-            EngineCommand::ScratchPush {
-                deck: 0,
-                speed: -8.0,
-            },
-        );
-        render(&mut r, 48_000);
-        push(
-            &mut link,
-            EngineCommand::ScratchPush {
-                deck: 0,
-                speed: 1.0,
-            },
-        );
-        render(&mut r, 4800);
+        assert_eq!(s.rate, 0.0);
+        // Let go already: there is nothing to come back from.
+        stroke(&mut link, 0.0);
+        render(&mut r, 4_800);
+        assert_eq!(link.shared.decks[0].snapshot().position, s.position);
+    }
+
+    #[test]
+    fn key_strokes_stay_on_the_track_and_give_way_to_the_mouse() {
+        let (mut r, mut link) = create(RATE);
+        let track = constant_track(48_000, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        stroke(&mut link, -REACH);
+        render(&mut r, 9_600);
+        assert_eq!(link.shared.decks[0].snapshot().position, 0.0);
+        stroke(&mut link, 90_000.0);
+        let out = render(&mut r, 14_400);
+        assert!(out.iter().all(|s| s.abs() <= 0.31));
         let s = link.shared.decks[0].snapshot();
-        assert!((s.rate - 1.0).abs() < 0.01, "{}", s.rate);
+        assert!(s.position <= 48_000.0, "{}", s.position);
+        let held = render(&mut r, 512);
+        assert!(held.iter().all(|s| *s == 0.0), "silent at the end");
+
+        push(&mut link, EngineCommand::ScratchGrab { deck: 0 });
+        stroke(&mut link, 0.0);
+        stroke(&mut link, -REACH);
+        render(&mut r, 9_600);
+        let held = link.shared.decks[0].snapshot();
+        assert!(
+            (held.position - s.position).abs() < 2.0,
+            "the mouse holds it"
+        );
+        push(&mut link, EngineCommand::ScratchRelease { deck: 0 });
+    }
+
+    #[test]
+    fn a_key_stroke_out_of_a_loop_comes_back_into_it() {
+        let (mut r, mut link) = create(RATE);
+        let track = constant_track(480_000, 0.3);
+        push(&mut link, EngineCommand::Load { deck: 0, track });
+        push(
+            &mut link,
+            EngineCommand::Seek {
+                deck: 0,
+                frame: 100_000.0,
+            },
+        );
+        push(
+            &mut link,
+            EngineCommand::SetLoop {
+                deck: 0,
+                start: 96_000.0,
+                end: 104_000.0,
+            },
+        );
+        stroke(&mut link, REACH);
+        render(&mut r, 9_600);
+        stroke(&mut link, 0.0);
+        render(&mut r, 9_600);
+        let s = link.shared.decks[0].snapshot();
+        assert!((s.position - 100_000.0).abs() < 2.0, "{}", s.position);
+        assert!(s.looping);
     }
 
     #[test]
@@ -2254,16 +2373,18 @@ mod tests {
         );
         push(
             &mut link,
-            EngineCommand::ScratchPush {
+            EngineCommand::ScratchStroke {
                 deck: 0,
-                speed: 1.0,
+                reach: 12_000.0,
+                frames: 6_000.0,
             },
         );
         push(
             &mut link,
-            EngineCommand::ScratchPush {
+            EngineCommand::ScratchStroke {
                 deck: 0,
-                speed: f64::NAN,
+                reach: f64::NAN,
+                frames: 6_000.0,
             },
         );
         push(&mut link, EngineCommand::ScratchRelease { deck: 0 });

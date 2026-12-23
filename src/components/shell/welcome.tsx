@@ -138,7 +138,10 @@ const FIRST_KEYS: { ids: [CommandId, ...CommandId[]]; what: string }[] = [
   { ids: ['play'], what: 'Play or pause' },
   { ids: ['cue'], what: 'Set the cue, or go back to it' },
   { ids: ['sync'], what: 'Match tempo and beat to the other deck' },
-  { ids: ['scratchBack', 'scratchForward'], what: 'Scratch: pull the record back, push it ahead' },
+  {
+    ids: ['scratchBack', 'scratchForward'],
+    what: 'Scratch: hold to pull the record back or push it ahead, let go and it comes back',
+  },
   { ids: ['cut'], what: 'Cut with the crossfader, while held' },
   { ids: ['swapFocus'], what: 'Give the keys to the other deck' },
   { ids: ['help'], what: 'See and change all keys' },

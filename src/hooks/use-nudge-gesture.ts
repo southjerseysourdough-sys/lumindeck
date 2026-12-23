@@ -15,8 +15,8 @@ export function useNudgeGesture(deck: number, enabled: boolean) {
       usePerformanceStore.getState().setFocus(deck);
       hand.start();
     },
-    onMove: (counts) => {
-      hand.move(strokeSeconds(counts, usePlatterStore.getState()));
+    onMove: (counts, grip) => {
+      hand.move(strokeSeconds(counts, usePlatterStore.getState(), grip));
     },
     onEnd: () => {
       hand.end();

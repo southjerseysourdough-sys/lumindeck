@@ -932,6 +932,12 @@ notes, updater configured but disabled until a signing key exists, README.
 - **Not signed:** Windows warns before the installer. See `docs/RELEASING.md`.
 - The owner tests from 1.0 on (decided 2026-12-22). Until then nobody has heard it with real music.
 
+**Scratch feel reworked (2026-12-23, not released).** The owner found the scratching and its direction odd in 1.1.0 and
+wants it to sound more real and feel more intuitive. Found: a held key ran at a flat 1.5 times speed, uneven strokes
+drifted (four of them by 245 ms), the mouse ignored which side of the record it held, and fast playback aliased. Now
+keys make shaped strokes that return (`stroke.rs`), the mouse pulls along the record's edge (`grip` in `scratch.ts`), and
+`stylus.rs` filters fast playback. `docs/performance-ui.md` has the details. Open: the owner's judgement by ear and hand.
+
 **v1.1.0 (2026-12-23)**, at the owner's wish: the arrow keys and the number pad scratch, so that the mouse is free for
 the crossfader, which became finer. `docs/performance-ui.md` section 3 says how. Jumps and channel faders moved to other
 keys; saved keys from before are carried over by `freeArrows` in `stores/keys.ts`.

@@ -32,17 +32,23 @@ fn sine_track(seconds: usize) -> Arc<TrackBuffer> {
 
 #[test]
 fn ten_minutes_of_blocks_meet_the_deadline() {
-    render_ten_minutes(false);
+    render_minutes(10, false, false);
 }
 
 #[test]
 fn ten_minutes_with_key_lock_on_both_decks_meet_the_deadline() {
-    render_ten_minutes(true);
+    render_minutes(10, true, false);
 }
 
-/// Renders 10 minutes of audio in 256-frame blocks with two decks playing, effects and a recording, and checks every
+/// The stylus reads the most of the track when the record is fast.
+#[test]
+fn a_minute_of_the_fastest_scratching_on_both_decks_meets_the_deadline() {
+    render_minutes(1, false, true);
+}
+
+/// Renders minutes of audio in 256-frame blocks with two decks playing, effects and a recording, and checks every
 /// block against its deadline.
-fn render_ten_minutes(key_lock: bool) {
+fn render_minutes(minutes: usize, key_lock: bool, scratch: bool) {
     // Same priority as the real audio thread. Without it Windows moves a long test to its slower
     // cores and interrupts it for milliseconds, which says nothing about the engine.
     let priority =
@@ -94,11 +100,24 @@ fn render_ten_minutes(key_lock: bool) {
 
     let mut out = vec![0.0f32; BLOCK * 2];
     let deadline = Duration::from_secs_f64(BLOCK as f64 / f64::from(RATE));
-    let blocks = 600 * RATE as usize / BLOCK;
+    let blocks = minutes * 60 * RATE as usize / BLOCK;
     let mut worst = Duration::ZERO;
     let mut total = Duration::ZERO;
     let mut missed = 0usize;
-    for _ in 0..blocks {
+    for block in 0..blocks {
+        if scratch && block > 100 && block % 20 == 0 {
+            // 0.6 s of music at up to six times the speed, out and back.
+            let reach = if block % 40 == 0 { 28_800.0 } else { -28_800.0 };
+            for deck in 0..2 {
+                link.commands
+                    .push(EngineCommand::ScratchStroke {
+                        deck,
+                        reach,
+                        frames: 7_200.0,
+                    })
+                    .unwrap();
+            }
+        }
         let start = Instant::now();
         renderer.process(&mut out, 0);
         let took = start.elapsed();
@@ -115,7 +134,7 @@ fn render_ten_minutes(key_lock: bool) {
     }
     let average = total / blocks as u32;
     println!(
-        "key lock {key_lock}: blocks {blocks}, deadline {deadline:?}, average {average:?} ({:.2} %), worst {worst:?}, missed {missed}",
+        "key lock {key_lock}, scratch {scratch}: blocks {blocks}, deadline {deadline:?}, average {average:?} ({:.2} %), worst {worst:?}, missed {missed}",
         average.as_secs_f64() / deadline.as_secs_f64() * 100.0
     );
     assert!(link.shared.decks[0].snapshot().playing);

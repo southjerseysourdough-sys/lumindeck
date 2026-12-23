@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ScratchLink, strokeSeconds } from './scratch';
+import { DEFAULT_FEEL, ScratchLink, strokeSeconds, strokeTime } from './scratch';
 
 describe('strokeSeconds', () => {
   it('goes forward when the mouse moves away or to the right, whichever way is chosen', () => {
@@ -7,6 +7,24 @@ describe('strokeSeconds', () => {
     expect(strokeSeconds({ x: 30, y: -100 }, feel)).toBeCloseTo(0.225);
     expect(strokeSeconds({ x: 30, y: 100 }, { ...feel, degrees: 90 })).toBeCloseTo(-0.45);
     expect(strokeSeconds({ x: 100, y: 70 }, { ...feel, axis: 'horizontal' })).toBeCloseTo(0.225);
+  });
+
+  it('turns the record the way it is pulled, on every side', () => {
+    const pull = (x: number, y: number, grip: { x: number; y: number }) =>
+      strokeSeconds({ x, y }, DEFAULT_FEEL, grip);
+    expect(pull(0, 100, { x: 0.8, y: 0 })).toBeCloseTo(0.225);
+    expect(pull(0, -100, { x: -0.8, y: 0 })).toBeCloseTo(0.225);
+    expect(pull(100, 0, { x: 0, y: -0.8 })).toBeCloseTo(0.225);
+    expect(pull(100, 0, { x: 0, y: 0.8 })).toBeCloseTo(-0.225);
+    // Toward the middle turns nothing, and in the middle up is forward.
+    expect(pull(-100, 0, { x: 0.8, y: 0 })).toBeCloseTo(0);
+    expect(pull(0, -100, { x: 0.05, y: 0 })).toBeCloseTo(0.225);
+  });
+});
+
+describe('strokeTime', () => {
+  it('gives the stroke its top speed', () => {
+    expect(strokeTime({ strokeLength: 0.3, strokeSpeed: 3 })).toBeCloseTo(0.15);
   });
 });
 

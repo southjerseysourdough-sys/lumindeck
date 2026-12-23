@@ -21,15 +21,18 @@ const MOTOR_TAU_S: f64 = 0.012;
 const COAST_TAU_S: f64 = 0.35;
 /// Below this speed a coasting record counts as stopped.
 pub const STOPPED: f64 = 0.002;
-/// Speed (fraction of normal) at which a slow record reaches full volume. Below it the gain
-/// falls with speed, so a held record is silent instead of holding a DC level.
-const FULL_VOLUME_SPEED: f64 = 0.05;
+/// Speed (fraction of normal) at which a slow record reaches full volume: the slowest a pitch fader
+/// goes. A cartridge gives less the slower the groove passes, so a stroke fades where it turns
+/// round, and a held record is silent.
+const FULL_VOLUME_SPEED: f64 = 0.5;
 
 /// What drives the record this sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Drive {
     /// A hand holds the record and pulls it toward this track position (frames).
     Hand(f64),
+    /// A hand makes a stroke and has the record at this track position one output frame from now.
+    Stroke(f64),
     /// The motor pulls the record toward this speed.
     Motor(f64),
     /// The motor starts up: it brings the record to `speed`, gaining at most `by` per output frame.
@@ -77,12 +80,6 @@ impl Platter {
         position + self.velocity / self.hand_k
     }
 
-    /// Where a hand that takes the record along should aim, so that it goes on at its speed until
-    /// the hand changes it: the follower trails a moving target by `2 v / k`.
-    pub fn carrying_target(&self, position: f64) -> f64 {
-        position + 2.0 * self.velocity / self.hand_k
-    }
-
     /// Advances `position` by one output frame and returns the speed used.
     #[inline]
     pub fn step(&mut self, position: &mut f64, drive: Drive) -> f64 {
@@ -91,6 +88,7 @@ impl Platter {
                 let k = self.hand_k;
                 self.velocity += k * k * (target - *position) - 2.0 * k * self.velocity;
             }
+            Drive::Stroke(next) => self.velocity = next - *position,
             Drive::Motor(speed) => {
                 self.velocity += (speed - self.velocity) * self.motor_slip;
                 if (speed - self.velocity).abs() < 1e-9 {
@@ -162,19 +160,6 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_that_takes_the_record_along_changes_its_speed_without_a_dip() {
-        let mut p = Platter::new(RATE);
-        let mut pos = 1000.0;
-        let mut target = p.carrying_target(pos);
-        for _ in 0..4800 {
-            target += 1.5;
-            let v = p.step(&mut pos, Drive::Hand(target));
-            assert!((1.0 - 1e-9..=1.5 + 1e-9).contains(&v), "{v}");
-        }
-        assert!((p.velocity() - 1.5).abs() < 1e-3);
-    }
-
-    #[test]
     fn a_stroke_forward_and_back_returns_to_the_same_place() {
         let mut p = Platter::new(RATE);
         let mut pos = 10_000.0;
@@ -232,6 +217,6 @@ mod tests {
         assert_eq!(speed_gain(0.0), 0.0);
         assert_eq!(speed_gain(1.0), 1.0);
         assert_eq!(speed_gain(-3.0), 1.0);
-        assert!((speed_gain(0.025) - 0.5).abs() < 1e-6);
+        assert!((speed_gain(0.25) - 0.5).abs() < 1e-6);
     }
 }

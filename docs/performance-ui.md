@@ -10,13 +10,13 @@ for mixing, and with a laptop trackpad.
 
 ## Owner decisions
 
-| Question                 | Decision                                                                   |
-| ------------------------ | -------------------------------------------------------------------------- |
-| Primary hardware         | Desktop keyboard and mouse. Laptop and trackpad must still work.           |
-| Mouse hand               | Right. All live keys sit under the left hand.                              |
-| How the mouse scratches  | Grab and pull: hold the button on a deck and pull the mouse like vinyl.    |
-| Scratching with keys     | Since 1.1.0: the arrows scratch, and the mouse is free for the crossfader. |
-| Crossfader rest position | Both, switched live with one key (rest open for mixing, closed for cuts).  |
+| Question                 | Decision                                                                    |
+| ------------------------ | --------------------------------------------------------------------------- |
+| Primary hardware         | Desktop keyboard and mouse. Laptop and trackpad must still work.            |
+| Mouse hand               | Right. All live keys sit under the left hand.                               |
+| How the mouse scratches  | Grab and pull: hold the button on a deck and pull the mouse like vinyl.     |
+| Scratching with keys     | The arrows scratch, one stroke a key; the mouse is free for the crossfader. |
+| Crossfader rest position | Both, switched live with one key (rest open for mixing, closed for cuts).   |
 
 ## 1. Screen layout
 
@@ -60,7 +60,8 @@ for mixing, and with a laptop trackpad.
 1. Press and hold the left button on a deck's platter. The deck takes focus, the pointer locks
    (cursor hidden, `requestPointerLock` with `unadjustedMovement: true` so OS acceleration does
    not bend strokes), and the record stops under your hand.
-2. Move the mouse away from you (up) for a forward stroke, toward you (down) for a back stroke.
+2. Pull the way the record should turn. The side you took hold of decides: on the right of the record down is
+   forward, on the left up is, at the top right is. Too close to the middle to tell, up is forward.
    Record travel follows mouse travel 1:1 in time, so a fast stroke is a fast scratch. A
    still mouse is a held record.
 3. Let go. The record picks up its momentum and the motor brings it back to play speed. Let go
@@ -68,7 +69,7 @@ for mixing, and with a laptop trackpad.
 4. Any of these release the record safely: button up, Esc, pointer lock lost, window blur, or
    the app losing focus. The deck returns to the play or pause state it had before the grab.
 
-Settings (the record button in the top bar): stroke axis (vertical default, horizontal option), sensitivity as "platter
+Settings (the record button in the top bar): direction (with the record by default, up and down or left and right as options), sensitivity as "platter
 degrees per 100 counts" with a test pad, and motor start time. Starting value: 100 counts is
 45° of platter, about 0.23 s of audio at 33⅓ rpm. Tuned in listening tests.
 
@@ -139,8 +140,8 @@ but never click.
 | `5`–`8`              | Hot cues 5–8                                                                |
 | `I`, `O`             | Loop in / loop out                                                          |
 | `P`                  | Snap on/off: cues, loops and hot cue jumps stay on the beat                 |
-| `←` `↓`, Num `4` `2` | Scratch: pull the record back while held                                    |
-| `→` `↑`, Num `6` `8` | Scratch: push the record ahead while held                                   |
+| `←` `↓`, Num `4` `2` | Scratch: pull the record back, let go: back                                 |
+| `→` `↑`, Num `6` `8` | Scratch: push it ahead, let go: back                                        |
 | `;` / `'`            | Jump back / ahead by the loop length                                        |
 | `PgUp` / `PgDn`      | Channel fader up / down (Shift: other deck)                                 |
 | `[` / `]`            | Pitch bend down / up while held (4 percent)                                 |
@@ -150,11 +151,16 @@ but never click.
 | `,` / `.`            | Effect unit 1 / 2 on or off                                                 |
 | `/`                  | All keys: see what each one does, and change it                             |
 
-**How the scratch keys work.** A held key keeps the record going at a fixed speed (1.5 times normal unless changed in
-the platter settings); the latest key decides. The engine moves the record itself (`ScratchPush`), so a stroke is as
-smooth as the sound, whatever the screen does. After a pull back, and on a stopped deck, the hand stays on the record
-for 60 ms once every key is up, so that one finger can go from key to key. A push ahead on a playing deck runs on into
-the music. Keys do not move the focus. While the mouse is held on a control, the arrows scratch and do not move it.
+**How the scratch keys work.** A key moves the record one stroke away from where it was taken and holds it there; the
+latest key decides. When the last key comes up, the record goes back to that place and the hand lets go, so one key
+makes both halves of a scratch and nothing drifts. The engine makes the movement (`ScratchStroke`, `stroke.rs`): the
+speed swells and fades along a cubic, and a stroke that is cut short turns round from the speed it has. On the way
+back into a playing deck it ends at the speed of the motor. Length (0.25 s of music) and top speed (3 times normal) are
+in the platter settings. Keys do not move the focus. While the mouse is held on a control, the arrows scratch and do
+not move it.
+
+**How a fast record sounds.** Above 1.1 times normal speed `stylus.rs` filters out what would end up above the range of
+the sound card. Below half speed the record gets quieter.
 
 This is the map as delivered. Every key except `Esc` can be changed in the overlay; the table is
 `COMMANDS` in `src/lib/performance/keymap.ts`. `Enter`, `Tab` and the modifier keys stay with the screen.

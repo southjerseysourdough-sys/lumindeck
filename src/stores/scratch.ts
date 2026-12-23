@@ -1,35 +1,28 @@
 import { toast } from 'sonner';
 import { engine, errorMessage } from '@/lib/engine/client';
-import { deckSnapshot } from '@/stores/engine';
+import { strokeTime } from '@/lib/performance/scratch';
 import { usePerformanceStore } from '@/stores/performance';
 import { usePlatterStore } from '@/stores/platter';
 
 /**
- * How long the hand stays on the record after the last key came up. One finger that goes from key to
- * key leaves a gap about this long, and the motor must not pull the record along in it.
- */
-export const HAND_OFF_MS = 60;
-
-/** A hand that keys put on a record. */
-interface KeyHand {
-  speed: number;
-  /** Set once every key is up. */
-  leaving?: ReturnType<typeof setTimeout>;
-}
-
-/**
- * Moves the records by the scratch keys that are held; the latest one decides. Returns a stop
- * function.
+ * Moves the records by the scratch keys that are held; the latest one decides. A key pulls or pushes
+ * the record a stroke away from where it was, and when the last one comes up the record goes back
+ * there and the hand lets go. The engine makes the movement. Returns a stop function.
  */
 export function startScratchSync(): () => void {
-  const hands = new Map<number, KeyHand>();
-  const failed = (error: unknown) => {
-    toast.error('Scratch command failed', { description: errorMessage(error) });
+  /** The way each record is held by keys. */
+  const hands = new Map<number, -1 | 1>();
+  const stroke = (deck: number, direction: -1 | 0 | 1) => {
+    const settings = usePlatterStore.getState();
+    engine
+      .scratchStroke(deck, direction * settings.strokeLength, strokeTime(settings))
+      .catch((error: unknown) => {
+        toast.error('Scratch command failed', { description: errorMessage(error) });
+      });
   };
-  const letGo = (deck: number) => {
-    clearTimeout(hands.get(deck)?.leaving);
+  const goBack = (deck: number) => {
     hands.delete(deck);
-    engine.scratchRelease(deck).catch(failed);
+    stroke(deck, 0);
   };
 
   const stop = usePerformanceStore.subscribe((state, before) => {
@@ -37,33 +30,21 @@ export function startScratchSync(): () => void {
       return;
     }
     for (const deck of new Set([...hands.keys(), ...state.heldScratches.map((h) => h.deck)])) {
-      const hand = hands.get(deck);
       if (state.grabbedDeck === deck) {
         // The mouse took the record over, and lets go of it as well.
-        clearTimeout(hand?.leaving);
         hands.delete(deck);
         continue;
       }
       const held = state.heldScratches.filter((h) => h.deck === deck).at(-1);
-      if (held) {
-        const speed = held.direction * usePlatterStore.getState().keySpeed;
-        clearTimeout(hand?.leaving);
-        hands.set(deck, { speed });
-        if (hand?.speed !== speed) engine.scratchPush(deck, speed).catch(failed);
-      } else if (hand && hand.leaving === undefined) {
-        const snapshot = deckSnapshot(deck);
-        if (hand.speed > 0 && snapshot?.playing && !snapshot.reverse) {
-          // A stroke forward runs on into the music.
-          letGo(deck);
-          continue;
-        }
-        engine.scratchPush(deck, 0).catch(failed);
-        hands.set(deck, { speed: 0, leaving: setTimeout(letGo, HAND_OFF_MS, deck) });
+      if (!held) goBack(deck);
+      else if (hands.get(deck) !== held.direction) {
+        hands.set(deck, held.direction);
+        stroke(deck, held.direction);
       }
     }
   });
   return () => {
     stop();
-    for (const deck of [...hands.keys()]) letGo(deck);
+    for (const deck of [...hands.keys()]) goBack(deck);
   };
 }

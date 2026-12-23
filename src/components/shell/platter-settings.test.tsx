@@ -28,11 +28,13 @@ it('changes stroke and motor at once and resets them', async () => {
 
   fireEvent.click(screen.getByRole('radio', { name: /Left and right/ }));
   fireEvent.keyDown(screen.getByRole('slider', { name: 'Sensitivity' }), { key: 'ArrowRight' });
-  fireEvent.keyDown(screen.getByRole('slider', { name: 'Scratch speed' }), { key: 'ArrowRight' });
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Stroke length' }), { key: 'ArrowRight' });
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Stroke speed' }), { key: 'ArrowRight' });
   expect(usePlatterStore.getState()).toMatchObject({
     axis: 'horizontal',
     degrees: 50,
-    keySpeed: 1.6,
+    strokeLength: 0.3,
+    strokeSpeed: 3.1,
   });
   // Neither is any of the engine's business.
   expect(engine.setMotor).toHaveBeenCalledTimes(1);
@@ -50,11 +52,26 @@ it('changes stroke and motor at once and resets them', async () => {
     expect(engine.setMotor).toHaveBeenLastCalledWith(0, 0.9);
   });
   expect(usePlatterStore.getState()).toMatchObject({
-    axis: 'vertical',
+    axis: 'grip',
     degrees: 45,
-    keySpeed: 1.5,
+    strokeLength: 0.25,
+    strokeSpeed: 3,
   });
   stop();
+});
+
+it('gives settings from 1.1.0 the new direction, and keeps one that was chosen', async () => {
+  const load = async (axis: string) => {
+    const state = { axis, degrees: 60, keySpeed: 2, modes: { 1: 'cdj' } };
+    localStorage.setItem('platter', JSON.stringify({ state, version: 0 }));
+    await usePlatterStore.persist.rehydrate();
+    return usePlatterStore.getState();
+  };
+  const moved = await load('vertical');
+  expect(moved).toMatchObject({ axis: 'grip', degrees: 60, strokeSpeed: 3, modes: { 1: 'cdj' } });
+  expect(moved).not.toHaveProperty('keySpeed');
+  expect(await load('horizontal')).toMatchObject({ axis: 'horizontal' });
+  usePlatterStore.setState({ modes: {} });
 });
 
 it('opens on the direction that is chosen', () => {

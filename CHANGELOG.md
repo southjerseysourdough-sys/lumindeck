@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Scratching with the keys works like a hand. A key pulls or pushes the record one stroke, and when you let go it comes
+  back to where it was and the music runs on. The speed rises and falls within each stroke, back and ahead are equally
+  strong, and the scratch stays on the same sound however uneven the taps are. Until now a held key ran the record at
+  one speed, like rewinding. How long and how fast a stroke is are in Settings > Platters.
+- With the mouse the record turns the way you pull it, wherever you hold it. Up and down or left and right for the
+  whole record are still in Settings > Platters. If you had chosen left and right, it stays.
+- A record gets quieter as it slows down, as with a real cartridge, so a stroke fades where it turns round.
+
+### Fixed
+
+- Fast scratches and spinbacks had a harsh digital noise in them, from high sounds folding back down.
+
 ## [1.1.0] - 2026-12-23
 
 ### Added

@@ -467,15 +467,25 @@ pub fn scratch_move(state: State<'_, AppState>, deck: usize, seconds: f64) -> Cm
     })
 }
 
-/// Keeps the record going at `speed` (1 is normal, negative is backwards) as if by hand, until the
-/// next push or the release.
+/// Moves the record by hand to `seconds` of audio from where it was taken (negative = backwards),
+/// and holds it there. 0 goes back and lets go. `time` is how long a full stroke takes, in seconds.
 #[tauri::command]
-pub fn scratch_push(state: State<'_, AppState>, deck: usize, speed: f64) -> CmdResult<()> {
+pub fn scratch_stroke(
+    state: State<'_, AppState>,
+    deck: usize,
+    seconds: f64,
+    time: f64,
+) -> CmdResult<()> {
     check_deck(deck)?;
-    if !speed.is_finite() {
-        return Err("Invalid scratch speed".into());
+    if !seconds.is_finite() || !time.is_finite() {
+        return Err("Invalid scratch stroke".into());
     }
-    state.send(EngineCommand::ScratchPush { deck, speed })
+    let rate = f64::from(state.engine()?.sample_rate());
+    state.send(EngineCommand::ScratchStroke {
+        deck,
+        reach: seconds * rate,
+        frames: time * rate,
+    })
 }
 
 #[tauri::command]

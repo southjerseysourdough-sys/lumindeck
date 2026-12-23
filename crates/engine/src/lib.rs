@@ -18,6 +18,8 @@ pub mod platter;
 pub mod recording;
 pub mod renderer;
 pub mod state;
+mod stroke;
+mod stylus;
 mod sync;
 pub mod track;
 

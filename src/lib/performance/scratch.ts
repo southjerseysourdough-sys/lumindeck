@@ -1,7 +1,13 @@
 import { SECONDS_PER_TURN } from './platter';
 
-/** Which way the mouse moves the record. */
-export type StrokeAxis = 'vertical' | 'horizontal';
+/** Which way the mouse moves the record. `grip`: the way it is pulled where the hand has it. */
+export type StrokeAxis = 'grip' | 'vertical' | 'horizontal';
+
+/** Where the hand took the record: from its middle, right and down, with its edge at 1. */
+export interface Grip {
+  x: number;
+  y: number;
+}
 
 export interface StrokeFeel {
   axis: StrokeAxis;
@@ -10,12 +16,43 @@ export interface StrokeFeel {
 }
 
 /** 45 degrees are about 0.23 s of audio at 33⅓ rpm. */
-export const DEFAULT_FEEL: StrokeFeel = { axis: 'vertical', degrees: 45 };
+export const DEFAULT_FEEL: StrokeFeel = { axis: 'grip', degrees: 45 };
 
-/** Seconds of audio a mouse movement moves. Away from you or to the right is forward. */
-export function strokeSeconds(counts: { x: number; y: number }, feel: StrokeFeel): number {
-  const forward = feel.axis === 'vertical' ? -counts.y : counts.x;
+/** Closer to the middle than this, a hand has no side of the record to pull on. */
+const LABEL = 0.2;
+
+/** Mouse counts that turn the record clockwise, which is forward. */
+function forwardCounts(counts: { x: number; y: number }, axis: StrokeAxis, grip?: Grip): number {
+  if (axis === 'horizontal') return counts.x;
+  const reach = grip ? Math.hypot(grip.x, grip.y) : 0;
+  if (axis === 'vertical' || !grip || reach < LABEL) return -counts.y;
+  return (counts.y * grip.x - counts.x * grip.y) / reach;
+}
+
+/**
+ * Seconds of audio a mouse movement moves. With the `grip` axis the record turns the way it is
+ * pulled; with the others away from you or to the right is forward, wherever it is held.
+ */
+export function strokeSeconds(
+  counts: { x: number; y: number },
+  feel: StrokeFeel,
+  grip?: Grip,
+): number {
+  const forward = forwardCounts(counts, feel.axis, grip);
   return (forward / 100) * (feel.degrees / 360) * SECONDS_PER_TURN;
+}
+
+/** How the keys scratch. */
+export interface KeyStroke {
+  /** Seconds of music under one stroke. */
+  strokeLength: number;
+  /** Fastest the record gets within a stroke. 1 is as fast as it plays. */
+  strokeSpeed: number;
+}
+
+/** A stroke swells and fades, so its top speed is one and a half times its average. */
+export function strokeTime({ strokeLength, strokeSpeed }: KeyStroke): number {
+  return (1.5 * strokeLength) / strokeSpeed;
 }
 
 export interface ScratchTransport {

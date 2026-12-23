@@ -30,8 +30,8 @@ export function useScratchGesture(deck: number, enabled: boolean) {
       link.grab();
       usePerformanceStore.getState().grab(deck);
     },
-    onMove: (counts) => {
-      link.move(strokeSeconds(counts, usePlatterStore.getState()));
+    onMove: (counts, grip) => {
+      link.move(strokeSeconds(counts, usePlatterStore.getState(), grip));
     },
     onEnd: () => {
       link.release();

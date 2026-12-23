@@ -116,13 +116,13 @@ export const COMMANDS = {
   },
   scratchForward: {
     group: 'Scratch, while held',
-    name: 'Push ahead',
+    name: 'Push ahead and back',
     keys: ['ArrowRight', 'ArrowUp', 'Numpad6', 'Numpad8'],
     action: (otherDeck) => ({ type: 'scratch', direction: 1, otherDeck }),
   },
   scratchBack: {
     group: 'Scratch, while held',
-    name: 'Pull back',
+    name: 'Pull back and forth',
     keys: ['ArrowLeft', 'ArrowDown', 'Numpad4', 'Numpad2'],
     action: (otherDeck) => ({ type: 'scratch', direction: -1, otherDeck }),
   },

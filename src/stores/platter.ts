@@ -3,14 +3,12 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { latestSender } from '@/lib/engine/latest';
-import { DEFAULT_FEEL, type StrokeFeel } from '@/lib/performance/scratch';
+import { DEFAULT_FEEL, type KeyStroke, type StrokeFeel } from '@/lib/performance/scratch';
 
 /** Vinyl: the record scratches and the rim nudges. CDJ: all of the platter nudges. */
 export type PlatterMode = 'vinyl' | 'cdj';
 
-interface PlatterSettings extends StrokeFeel {
-  /** How fast the scratch keys move the record. 1 is as fast as it plays. */
-  keySpeed: number;
+interface PlatterSettings extends StrokeFeel, KeyStroke {
   /** Seconds from a standstill to full speed on play, and from full speed to a stop. */
   startSeconds: number;
   brakeSeconds: number;
@@ -26,10 +24,23 @@ interface PlatterState extends PlatterSettings {
 
 export const DEFAULT_PLATTER: PlatterSettings = {
   ...DEFAULT_FEEL,
-  keySpeed: 1.5,
+  strokeLength: 0.25,
+  strokeSpeed: 3,
   startSeconds: 0,
   brakeSeconds: 0.9,
 };
+
+/**
+ * Settings saved by 1.1.0 or before. Up and down was the only direction unless it was changed, so it
+ * gives way to the new one; a chosen left and right stays. The speed of the keys meant something else.
+ */
+function readOld(saved: unknown): unknown {
+  if (typeof saved !== 'object' || saved === null) return saved;
+  const kept = Object.entries(saved).filter(
+    ([name, value]) => name !== 'keySpeed' && !(name === 'axis' && value === 'vertical'),
+  );
+  return Object.fromEntries(kept);
+}
 
 export const usePlatterStore = create<PlatterState>()(
   persist(
@@ -48,7 +59,11 @@ export const usePlatterStore = create<PlatterState>()(
         set(DEFAULT_PLATTER);
       },
     }),
-    { name: 'platter' },
+    {
+      name: 'platter',
+      version: 1,
+      migrate: (saved, version) => (version < 1 ? readOld(saved) : saved) as PlatterState,
+    },
   ),
 );
 

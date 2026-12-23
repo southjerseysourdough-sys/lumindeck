@@ -93,8 +93,9 @@ export const engine = {
     invoke<null>('set_key_shift', { deck, semitones }),
   scratchGrab: (deck: number) => invoke<null>('scratch_grab', { deck }),
   scratchMove: (deck: number, seconds: number) => invoke<null>('scratch_move', { deck, seconds }),
-  /** Keeps the record going at this speed until the next push or the release. 0 holds it. */
-  scratchPush: (deck: number, speed: number) => invoke<null>('scratch_push', { deck, speed }),
+  /** Moves the record this far from where it was taken and holds it. 0 goes back and lets go. */
+  scratchStroke: (deck: number, seconds: number, time: number) =>
+    invoke<null>('scratch_stroke', { deck, seconds, time }),
   scratchRelease: (deck: number) => invoke<null>('scratch_release', { deck }),
   setMixer: (change: MixerControl) => invoke<null>('set_mixer', { change }),
   resetStats: () => invoke<null>('reset_stats'),

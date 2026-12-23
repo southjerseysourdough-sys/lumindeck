@@ -50,7 +50,7 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
     `${keys('scratchBack').names[0] ?? ''} ${keys('scratchForward').names[0] ?? ''}`.trim();
   const brand = useEngineStore((s) => s.appInfo?.name ?? '');
   const cdj = usePlatterStore((s) => s.modes[deck] === 'cdj');
-  const across = usePlatterStore((s) => s.axis === 'horizontal');
+  const axis = usePlatterStore((s) => s.axis);
   const toggleMode = usePlatterStore((s) => s.toggleMode);
   const scratch = useScratchGesture(deck, loaded);
   const nudge = useNudgeGesture(deck, loaded);
@@ -114,8 +114,11 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
     });
   });
 
-  const pull = across ? 'left or right' : 'up or down';
-  const pullCursor = across ? 'cursor-ew-resize' : 'cursor-ns-resize';
+  const pull = {
+    grip: { way: 'the way the record should turn', cursor: 'cursor-grab active:cursor-grabbing' },
+    vertical: { way: 'up or down', cursor: 'cursor-ns-resize' },
+    horizontal: { way: 'left or right', cursor: 'cursor-ew-resize' },
+  }[axis];
   return (
     <div
       ref={plinthRef}
@@ -128,20 +131,20 @@ export function Turntable({ deck, letter, title, loaded, playing, onTogglePlay }
         aria-hidden
         onPointerDownCapture={nudge.onPointerDownCapture}
         style={rimBox}
-        className={`absolute touch-none rounded-full select-none ${loaded ? pullCursor : ''}`}
+        className={`absolute touch-none rounded-full select-none ${loaded ? pull.cursor : ''}`}
       />
       <div
         role="img"
         aria-label={`Deck ${letter} record`}
         aria-description={
           loaded
-            ? `Hold the left mouse button and move the mouse ${pull} to ${cdj ? 'nudge' : 'scratch'}. Turn the wheel to nudge.${scratchKeys && ` Keys to scratch: ${scratchKeys}.`}`
+            ? `Hold the left mouse button and move the mouse ${pull.way} to ${cdj ? 'nudge' : 'scratch'}. Turn the wheel to nudge.${scratchKeys && ` Keys to scratch: ${scratchKeys}.`}`
             : undefined
         }
         onPointerDownCapture={(cdj ? nudge : scratch).onPointerDownCapture}
         style={recordBox}
         className={`absolute touch-none rounded-full select-none ${
-          !loaded ? '' : cdj ? pullCursor : 'cursor-grab active:cursor-grabbing'
+          !loaded ? '' : cdj ? pull.cursor : 'cursor-grab active:cursor-grabbing'
         }`}
       />
       <button

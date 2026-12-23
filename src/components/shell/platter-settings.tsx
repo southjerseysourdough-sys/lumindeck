@@ -11,6 +11,11 @@ import { useSettingsStore } from '@/stores/settings';
 import { SettingsFooter, SettingsHeader } from './settings-page';
 
 const AXES: { axis: StrokeAxis; title: string; detail: string }[] = [
+  {
+    axis: 'grip',
+    title: 'With the record',
+    detail: 'It turns the way you pull it, wherever you hold it.',
+  },
   { axis: 'vertical', title: 'Up and down', detail: 'Away from you is forward.' },
   { axis: 'horizontal', title: 'Left and right', detail: 'To the right is forward.' },
 ];
@@ -27,8 +32,8 @@ function TestPad() {
       moved.current = 0;
       setTurns(0);
     },
-    onMove: (counts) => {
-      moved.current += strokeSeconds(counts, usePlatterStore.getState()) / SECONDS_PER_TURN;
+    onMove: (counts, grip) => {
+      moved.current += strokeSeconds(counts, usePlatterStore.getState(), grip) / SECONDS_PER_TURN;
       if (disc.current) disc.current.style.rotate = `${String(moved.current)}turn`;
     },
     onEnd: () => {
@@ -105,7 +110,8 @@ function SliderRow({
 /** How the platters feel under the mouse, and how fast their motors start and stop. */
 export function PlatterSettings() {
   const close = useSettingsStore((s) => s.close);
-  const { axis, degrees, keySpeed, startSeconds, brakeSeconds, change, reset } = usePlatterStore();
+  const { axis, degrees, strokeLength, strokeSpeed, startSeconds, brakeSeconds, change, reset } =
+    usePlatterStore();
   const keys = useKeyLabels();
   const brakeKeys = keys('brake').hint;
   const back = keys('scratchBack').names[0];
@@ -113,7 +119,8 @@ export function PlatterSettings() {
   const changed =
     axis !== DEFAULT_PLATTER.axis ||
     degrees !== DEFAULT_PLATTER.degrees ||
-    keySpeed !== DEFAULT_PLATTER.keySpeed ||
+    strokeLength !== DEFAULT_PLATTER.strokeLength ||
+    strokeSpeed !== DEFAULT_PLATTER.strokeSpeed ||
     startSeconds !== DEFAULT_PLATTER.startSeconds ||
     brakeSeconds !== DEFAULT_PLATTER.brakeSeconds;
   return (
@@ -123,7 +130,7 @@ export function PlatterSettings() {
       </SettingsHeader>
       <div className="flex min-h-0 flex-col gap-5 overflow-auto p-4">
         <ChoiceGroup legend="Mouse direction">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {AXES.map((choice) => (
               <Choice
                 key={choice.axis}
@@ -156,18 +163,32 @@ export function PlatterSettings() {
           </div>
         </ChoiceGroup>
         <ChoiceGroup legend="Keys">
-          <SliderRow
-            label="Scratch speed"
-            detail={`How fast ${back && forward ? `${back} and ${forward}` : 'the scratch keys'} move the record. 1.0× is as fast as it plays; faster sounds higher.`}
-            value={keySpeed}
-            text={`${keySpeed.toFixed(1)}×`}
-            min={0.5}
-            max={4}
-            step={0.1}
-            onChange={(value) => {
-              change({ keySpeed: value });
-            }}
-          />
+          <div className="flex flex-col gap-4">
+            <SliderRow
+              label="Stroke length"
+              detail={`How much of the music ${back && forward ? `${back} and ${forward}` : 'the scratch keys'} move under the needle. Let go and the record comes back.`}
+              value={strokeLength}
+              text={seconds(strokeLength)}
+              min={0.05}
+              max={0.6}
+              step={0.05}
+              onChange={(value) => {
+                change({ strokeLength: value });
+              }}
+            />
+            <SliderRow
+              label="Stroke speed"
+              detail="The fastest the record gets in a stroke. 1.0× is as fast as it plays; faster is shorter and sounds higher."
+              value={strokeSpeed}
+              text={`${strokeSpeed.toFixed(1)}×`}
+              min={1.5}
+              max={6}
+              step={0.1}
+              onChange={(value) => {
+                change({ strokeSpeed: value });
+              }}
+            />
+          </div>
         </ChoiceGroup>
         <ChoiceGroup legend="Motor">
           <div className="flex flex-col gap-4">

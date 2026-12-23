@@ -74,15 +74,21 @@ impl Source<'_> {
 
     #[inline]
     pub fn read(&self, position: f64) -> [f32; 2] {
+        self.read_with(position, |at| cubic(self.track, at, self.ready))
+    }
+
+    /// Like [`read`](Self::read), with another way to read the track at a position.
+    #[inline]
+    pub fn read_with(&self, position: f64, read: impl Fn(f64) -> [f32; 2]) -> [f32; 2] {
         let Some(l) = self.looped else {
-            return cubic(self.track, position, self.ready);
+            return read(position);
         };
         let position = l.place(position);
-        let sound = cubic(self.track, position, self.ready);
+        let sound = read(position);
         if l.is_clear_at(position) {
             return sound;
         }
-        let next = cubic(self.track, position - l.len(), self.ready);
+        let next = read(position - l.len());
         let amount = 1.0 - (l.end - position) / l.seam();
         mix(sound, next, amount as f32)
     }
