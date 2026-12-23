@@ -591,7 +591,7 @@ beat and key are worked out.
 
 **Complete as v0.3.0 (2026-12-22).** Open for the owner: compare BPM, grid and key with real tracks.
 
-**Missing BPM fixed after 1.0.0 (2026-12-23, not released yet).** 20 of the owner's first 101 files had no BPM.
+**Missing BPM fixed in v1.0.1 (2026-12-23).** 20 of the owner's first 101 files had no BPM.
 12 of them have one now, the other 8 are clips of 6 to 37 seconds and one song without a steady tempo.
 `VERSION` is 2, so libraries are analysed again.
 

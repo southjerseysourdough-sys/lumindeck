@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-23
+
 ### Fixed
 
 - Many songs with a clear beat showed no BPM and no beat grid. Busy hats and claps between the beats counted

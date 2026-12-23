@@ -6,11 +6,11 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-23, written by Claude Code)
 
-**Phase:** v1.0.0. All nine phases are built. The repository is public. Now the owner tests it for the first time,
+**Phase:** v1.0.1. All nine phases are built. The repository is public. Now the owner tests it for the first time,
 with real music. MIDI is untested on hardware. Windows is the sole target.
 
-**Since 1.0.0, not released:** songs with a clear beat but no BPM are fixed (`crates/analysis/src/grid.rs`, details
-at the end of phase 3 in PLAN.md). The owner decides when 1.0.1 goes out.
+**New in 1.0.1:** songs with a clear beat but no BPM are fixed (`crates/analysis/src/grid.rs`, details
+at the end of phase 3 in PLAN.md).
 
 **Built this session**
 
@@ -87,7 +87,7 @@ provides an inert stub for every Vitest run.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
 4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** what the owner finds in v1.0.0. How to release is in `docs/RELEASING.md`.
+5. **Next session starts here:** what the owner finds in v1.0.1. How to release is in `docs/RELEASING.md`.
 6. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
 ## Session log
@@ -124,4 +124,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Released v0.8.0 with phases 7 and 8.                                                                          |
 | 2026-12-22 | Claude Code | Built phase 9: installer, release workflow, updater without a key, README, close question, crash log.         |
 | 2026-12-22 | Claude Code | Made the repository public with a clean history. Released v0.9.0 and v1.0.0.                                  |
-| 2026-12-23 | Claude Code | Fixed songs without a BPM, found with the owner's own library. Not released.                                  |
+| 2026-12-23 | Claude Code | Fixed songs without a BPM, found with the owner's own library. Released v1.0.1.                               |
