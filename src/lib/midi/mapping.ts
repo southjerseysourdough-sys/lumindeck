@@ -1,4 +1,5 @@
 import type { MidiMessage } from '@/lib/engine/types';
+import { CONTROLLER } from '@/lib/performance/perform';
 import { SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { COMMAND_IDS, COMMANDS, type CommandId } from '@/lib/performance/keymap';
 import { jogSteps, type JogFeel } from './jog';
@@ -186,7 +187,7 @@ export function createPlayer(effects: Effects) {
       half = 'fine';
     }
     if (!binding) return;
-    const code = `midi:${device}:${control}`;
+    const code = `${CONTROLLER}${device}:${control}`;
     let state = states.get(code);
     if (!state) {
       state = { down: false, coarse: 0, share: null, set: null };

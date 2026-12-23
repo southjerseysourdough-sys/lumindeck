@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import { controlUsesArrow, isTextEntry, resolveKey } from '@/lib/performance/keymap';
-import { press, release, releaseEverything, targetDeck } from '@/lib/performance/perform';
+import {
+  press,
+  release,
+  releaseEverything,
+  releaseKeys,
+  targetDeck,
+} from '@/lib/performance/perform';
 import { clearHotCue } from '@/stores/cues';
 import { useKeysStore } from '@/stores/keys';
 
@@ -60,12 +66,12 @@ export function usePerformanceKeys(): void {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', releaseEverything);
+    window.addEventListener('blur', releaseKeys);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', releaseEverything);
+      window.removeEventListener('blur', releaseKeys);
       window.removeEventListener('pointerup', onPointerUp);
       releaseEverything();
     };

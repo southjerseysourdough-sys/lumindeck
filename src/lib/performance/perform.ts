@@ -4,7 +4,7 @@ import { glide } from '@/lib/performance/crossfader';
 import { sweepFilter } from '@/lib/performance/filter';
 import type { PerformanceAction } from '@/lib/performance/keymap';
 import { heldPitch } from '@/lib/performance/pitch';
-import { pressCue, pressHotCue, releaseCue, releaseCues } from '@/stores/cues';
+import { pressCue, pressHotCue, releaseCue, releaseCues, useCuesStore } from '@/stores/cues';
 import { deckSnapshot, useEngineStore } from '@/stores/engine';
 import {
   beatJump,
@@ -16,6 +16,7 @@ import {
   reloop,
   resizeLoop,
   toggleLoop,
+  useLoopsStore,
 } from '@/stores/loops';
 import { toggleFx } from '@/stores/fx';
 import { useKeysStore } from '@/stores/keys';
@@ -110,6 +111,24 @@ export const releaseEverything = () => {
   releaseCues();
   releaseRolls();
 };
+
+/** What a controller holds starts with this. It goes on while another window has the keyboard. */
+export const CONTROLLER = 'midi:';
+
+/** Lets go of everything but what a controller holds: nothing tells of keys any more. */
+export function releaseKeys(): void {
+  const state = store.getState();
+  const held = [
+    ...state.heldCuts,
+    ...[state.heldGlides, state.heldSweeps, state.heldBends, state.heldFaders].flatMap((list) =>
+      list.map(({ code }) => code),
+    ),
+    ...useCuesStore.getState().held.map(({ code }) => code),
+    ...useLoopsStore.getState().rolls.map(({ code }) => code),
+  ];
+  for (const code of new Set(held)) if (!code.startsWith(CONTROLLER)) release(code);
+  if (state.grabbedDeck !== null) state.letGo();
+}
 
 /** Does what a key or a button of a controller is for. `code` names it, for `release`. */
 export const press = (action: PerformanceAction, code: string) => {
@@ -216,7 +235,7 @@ export const press = (action: PerformanceAction, code: string) => {
       useLibraryStore.getState().toggle();
       break;
     case 'help':
-      releaseEverything();
+      releaseKeys();
       useKeysStore.getState().setOpen(true);
       break;
     case 'releaseAll':

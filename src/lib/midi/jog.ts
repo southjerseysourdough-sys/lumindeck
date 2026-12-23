@@ -1,6 +1,7 @@
 import type { MidiMessage } from '@/lib/engine/types';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { Nudger } from '@/lib/performance/nudger';
+import { CONTROLLER } from '@/lib/performance/perform';
 import { ScratchLink } from '@/lib/performance/scratch';
 import { deckSnapshot } from '@/stores/engine';
 import { platterMode } from '@/stores/platter';
@@ -61,7 +62,7 @@ export class JogHand {
   private rest: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deck: number) {
-    this.nudger = new Nudger(deck, `Jog${String(deck)}`);
+    this.nudger = new Nudger(deck, `${CONTROLLER}jog${String(deck)}`);
     this.link = new ScratchLink(
       {
         grab: () => engine.scratchGrab(deck),

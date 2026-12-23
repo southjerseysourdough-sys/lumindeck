@@ -32,7 +32,7 @@ const deck = (playing: boolean) =>
     framesTotal: 4_800_000,
   }) as DeckSnapshot;
 const target = (id: 'turn' | 'touch') => ({ type: 'jog', id, deck: 0 }) as const;
-const bend = () => usePerformanceStore.getState().heldBends.find((b) => b.code === 'Jog0');
+const bend = () => usePerformanceStore.getState().heldBends.find((b) => b.code === 'midi:jog0');
 
 it('measures a turn, whatever way the wheel counts', () => {
   const times = (count: number, value: number) => Array.from({ length: count }, () => value);

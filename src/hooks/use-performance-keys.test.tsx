@@ -1,8 +1,9 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import type { AppInfo, DeckSnapshot } from '@/lib/engine/types';
 import { useCuesStore } from '@/stores/cues';
+import { press } from '@/lib/performance/perform';
 import { useEngineStore } from '@/stores/engine';
 import { useKeysStore } from '@/stores/keys';
 import { startBendSync, usePerformanceStore } from '@/stores/performance';
@@ -136,6 +137,27 @@ describe('usePerformanceKeys', () => {
       [{ type: 'kill', deck: 0, band: 'low', on: true }],
       [{ type: 'kill', deck: 1, band: 'high', on: true }],
     ]);
+    unmount();
+  });
+
+  it('lets go of the keys when another window comes up, but not of a controller', () => {
+    const { unmount } = renderHook(() => {
+      usePerformanceKeys();
+    });
+    key('keydown', 'KeyD');
+    key('keydown', 'BracketRight');
+    act(() => {
+      press({ type: 'cut' }, 'midi:Pad:note:1:36');
+      press({ type: 'bend', direction: 1, otherDeck: false }, 'midi:Pad:note:1:37');
+      window.dispatchEvent(new Event('blur'));
+    });
+    const held = () => {
+      const { heldCuts, heldBends } = usePerformanceStore.getState();
+      return [...heldCuts, ...heldBends.map(({ code }) => code)];
+    };
+    expect(held()).toEqual(['midi:Pad:note:1:36', 'midi:Pad:note:1:37']);
+    key('keydown', 'Escape');
+    expect(held()).toEqual([]);
     unmount();
   });
 

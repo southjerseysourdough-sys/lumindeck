@@ -53,6 +53,8 @@ export const useMidiStore = create<MidiState>()(
         set({ learning: target && { device, target } });
       },
       change: (device, change) => {
+        // A button that is held would come up as something else.
+        letGo();
         set((s) => ({
           mappings: { ...s.mappings, [device]: change(s.mappings[device] ?? NOTHING) },
         }));
