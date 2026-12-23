@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
+Phases 7 and 8 together; there was no 0.7.0.
+
+**MIDI is untested on hardware.** Controllers, jog wheels and the ready-made mapping were only tried with
+simulated messages, because there was no controller to test with.
+
 ### Added
 
 - All keys at a glance, with / or a click on "Keys" in the top bar. Press a key there to see what it does, or

@@ -855,10 +855,9 @@ band (`--wave-bands-*` in `src/index.css`), switched next to the zoom.
 
 **CI split (2026-12-22):** lint, Rust tests and the release build run at the same time, with the same checks.
 
-Everything the brief asks of this phase is there. Not released: v0.7.0 needs a try with a real
-controller, and the owner has none (decided 2026-12-22). Phase 8 goes on from this branch. Not asked for, but
-useful: lights on the controller. How long a real wheel takes until it is heard can only be
-measured with one.
+**Complete, released with phase 8 as v0.8.0 (2026-12-22); there was no v0.7.0.** The owner has no controller and
+decided to release it with the note that MIDI is untested on hardware. Open: a try with a real controller, which
+also shows how long a real wheel takes until it is heard. Not asked for, but useful: lights on the controller.
 
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)
 
@@ -866,7 +865,7 @@ Full pass against DESIGN.md, Anime.js motion, React Bits (only if approved) and 
 if license verified) on splash, onboarding, settings and idle screens with effects paused when
 hidden, empty states, app icon, accessibility (focus order, contrast, labels).
 
-Branched from `phase-7-midi`, because v0.7.0 waits for a controller. Order, set after measuring every
+Branched from `phase-7-midi`. Order, set after measuring every
 screen on 2026-12-22:
 
 1. **Built (2026-12-22): readable and easy to hit.** The third text colour had 4.0:1 on panels, now at least
@@ -884,7 +883,8 @@ screen on 2026-12-22:
    16 to 32 px, `node scripts/icons.mjs`), **accessibility:** names, headings, announcements and contrast themes,
    checked in the accessibility tree. Not yet heard with a real screen reader.
 
-Phase 8 is built. The release waits for the owner's decision on v0.7.0, because this branch contains phase 7.
+**Complete as v0.8.0 (2026-12-22), with phase 7.** Open for the owner: the app with Narrator, and adding a folder in
+the welcome.
 
 ### Phase 9: Ship (`phase-9-ship`, v0.9.0 then v1.0.0)
 

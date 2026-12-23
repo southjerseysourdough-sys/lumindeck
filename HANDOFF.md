@@ -6,10 +6,9 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 6 (effects and recording) is released as v0.6.0; phase 7 (MIDI and keyboard) is built on
-`phase-7-midi` but not released, because the owner has no controller to try it with. Phase 8 (design
-polish) is built on `phase-8-polish`, branched from it. The owner's listening checks and a test with real tracks are open. Windows is the
-sole target.
+**Phase:** Phases 7 (MIDI and keyboard) and 8 (design polish) are released together as v0.8.0; there was no
+v0.7.0. MIDI is untested on hardware. Phase 9 (ship) is next on `phase-9-ship`. The owner's listening checks and a
+test with real tracks are open. Windows is the sole target.
 
 **Built this session**
 
@@ -84,10 +83,9 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
-4. When there is a MIDI controller (the owner has none): try it, then release v0.7.0. Only a simulated one was used so far (open the keys with `/`, then "MIDI
+4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** phase 8 is built on `phase-8-polish`. The owner decides whether phases 7 and 8 are
-   released without a try with a controller. After that comes phase 9 (ship). Do not merge into main before.
+5. **Next session starts here:** phase 9 (ship) on `phase-9-ship`. See PLAN.md.
 6. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
 ## Session log
@@ -121,3 +119,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Started phase 7: changeable keys, MIDI learn, jog wheels, mapping files, waveform colours, faster CI.         |
 | 2026-12-22 | Claude Code | Started phase 8: contrast, targets, empty states, engine stats in view.                                       |
 | 2026-12-22 | Claude Code | Finished building phase 8: welcome, splash, motion, settings window, icon, accessibility.                     |
+| 2026-12-22 | Claude Code | Released v0.8.0 with phases 7 and 8.                                                                          |
