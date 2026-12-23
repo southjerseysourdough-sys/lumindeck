@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+The first full version: two decks, mixer, scratching, sync, loops, effects, recording, a library and an installer.
+There is nothing new since 0.9.0. The sections below tell what is in it.
+
+What nobody has checked yet:
+
+- **How it sounds and feels with real music.** It was measured with generated sounds: levels, timing, tempo and
+  key detection, and ten minutes of mixing without a dropout. Nobody has judged it by ear.
+- **MIDI controllers.** They were only tried with simulated messages.
+- **Headphones** through a splitter cable or a second pair of outputs, and the app with a screen reader.
+
+The installer is not signed, so Windows warns before it runs.
+
 ## [0.9.0] - 2026-12-22
 
 The first version with an installer. MIDI is still untested on hardware.

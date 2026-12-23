@@ -917,6 +917,10 @@ notes, updater configured but disabled until a signing key exists, README.
 - **Not signed:** Windows warns before the installer. See `docs/RELEASING.md`.
 - The owner tests from 1.0 on (decided 2026-12-22). Until then nobody has heard it with real music.
 
+**Complete as v1.0.0 (2026-12-22).** Open for the owner, in this order: real tracks (BPM, grid, key, library), the feel
+of the platters, the sound of EQ, filter, key lock and effects, a long set, headphones. The tunables are listed in
+HANDOFF.md.
+
 ---
 
 ## 5. Risks

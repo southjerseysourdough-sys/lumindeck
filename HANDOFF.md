@@ -6,9 +6,8 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 9 (ship) is built on `phase-9-ship`: installer, release workflow, updater (off), README. v0.9.0
-tries the release workflow, then comes v1.0.0. The repository is public now. The owner tests from 1.0 on, so do not ask for checks before. MIDI is
-untested on hardware. Windows is the sole target.
+**Phase:** v1.0.0. All nine phases are built. The repository is public. Now the owner tests it for the first time,
+with real music. MIDI is untested on hardware. Windows is the sole target.
 
 **Built this session**
 
@@ -121,3 +120,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Finished building phase 8: welcome, splash, motion, settings window, icon, accessibility.                     |
 | 2026-12-22 | Claude Code | Released v0.8.0 with phases 7 and 8.                                                                          |
 | 2026-12-22 | Claude Code | Built phase 9: installer, release workflow, updater without a key, README, close question, crash log.         |
+| 2026-12-22 | Claude Code | Made the repository public with a clean history. Released v0.9.0 and v1.0.0.                                  |
