@@ -1,10 +1,11 @@
 name: CI
 
+# Once for each commit, on its branch. main and the version tags only ever get commits that have passed
+# there, and running everything again for them used up the minutes of the account three times as fast.
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
-  pull_request:
+    branches: ['**', '!main']
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -10,7 +10,8 @@ use lumindeck_engine::{DecodeError, TrackBuffer, decode_file, hear_track};
 fn fixtures() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("lumindeck-decode-{}", std::process::id()));
+        // Always the same place in the build folder: nothing can clean up after the last test.
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("decode");
         lumindeck_fixtures::generate_all(&dir).expect("generate fixtures");
         dir
     })

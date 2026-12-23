@@ -906,6 +906,12 @@ notes, updater configured but disabled until a signing key exists, README.
 - **For real use:** asks before closing, one copy at a time, crash log, error screen, no browser keys.
 - **Damaged files:** `formats.rs` damages every format in many ways and wants reading to end. It found the one fault
   in the changelog. 6,800 files here, and 3,600 with damaged tags and covers, had no other.
+- **CI minutes:** on 2026-12-22 GitHub stopped starting jobs because of the account's payments or spending limit.
+  CI now runs once for each commit, on its branch, and not again on `main` and the tag.
+- **Build folder:** it had grown to 154 GB. With `debug = "line-tables-only"` a full build with all tests takes
+  3.4 GB. Tests no longer leave their sounds in the temp folder.
+- **Ten minutes in the release build** (both decks, key lock, reverb and phaser, recording to FLAC, a new track every
+  30 s; 96 kHz, shared, 960 frames): 58,900 callbacks, 0 overruns, 0 late, peak load 27 %. Memory did not grow.
 - **Not signed:** Windows warns before the installer. See `docs/RELEASING.md`.
 - The owner tests from 1.0 on (decided 2026-12-22). Until then nobody has heard it with real music.
 

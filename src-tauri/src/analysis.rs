@@ -265,17 +265,20 @@ mod tests {
         wait_for(|| saved().is_some());
 
         // Nothing is decoded this time, yet everything is there.
-        let (_writer, again) = begin();
+        let (unused, again) = begin();
         wait_for(|| again.facts().is_some());
         assert_eq!(again.bytes(0), first.bytes(0));
         assert_eq!(again.facts(), first.facts());
 
         std::fs::write(&path, "another").unwrap();
-        let (_writer, changed) = begin();
+        let (empty, changed) = begin();
         std::thread::sleep(WAIT * 10);
         assert_eq!(changed.bytes(0).unwrap(), [0]);
+        // The file of the library can only go once the threads that use it have ended.
+        drop((unused, empty));
+        wait_for(|| Arc::strong_count(&library) == 1);
         drop(library);
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
