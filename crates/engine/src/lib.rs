@@ -8,6 +8,7 @@
 //! - [`output`]: device output (shared or exclusive) and the [`Engine`] handle.
 
 pub mod decode;
+mod flac;
 mod keylock;
 mod looping;
 pub mod mixer;
@@ -26,7 +27,7 @@ pub use output::{
     Engine, EngineError, ExclusiveSupport, OutputConfig, OutputDevice, OutputInfo, OutputMode,
     output_devices,
 };
-pub use recording::{RecordError, Recorded, Recorder, RecordingSnapshot};
+pub use recording::{RecordError, Recorded, Recorder, RecordingFormat, RecordingSnapshot};
 pub use renderer::{EngineCommand, MAX_DECKS};
 pub use state::{DeckSnapshot, EngineStats};
 pub use track::TrackBuffer;

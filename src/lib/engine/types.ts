@@ -302,6 +302,8 @@ export interface EngineEvent {
   recording: Recording | null;
 }
 
+export type RecordingFormat = 'wav' | 'flac';
+
 /** How far a recording is. */
 export interface Recording {
   seconds: number;

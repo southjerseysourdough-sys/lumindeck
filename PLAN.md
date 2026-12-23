@@ -777,7 +777,13 @@ decks with FX, CPU load, underruns, dropped frames.
   the new one can have another sample rate.
 - Checked in the app with a pure tone: no break in any file, also after the app was killed; 0 overruns.
 
-Next: FLAC, then the effects.
+**FLAC built (2026-12-22).** `crates/engine/src/flac.rs` packs blocks of 4,096 frames as they come in with
+`flacenc` (without its default features), so nothing is kept in memory and there is no limit to the length.
+The start of the file is written again at the end, with the length and checksum. ffmpeg decodes a recording from
+the app to the same checksum. The last block is filled up with silence to 64 frames (0.7 ms at 96 kHz) if it is
+shorter, because the encoder takes no less.
+
+Next: the effects.
 
 ### Phase 7: MIDI and keyboard (`phase-7-midi`, v0.7.0)
 

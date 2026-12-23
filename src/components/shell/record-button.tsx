@@ -35,6 +35,7 @@ export function RecordButton() {
   const seconds = useEngineStore((s) => s.recording && Math.floor(s.recording.seconds));
   const gaps = useEngineStore((s) => (s.recording?.missed ?? 0) > 0);
   const busy = useRecordingStore((s) => s.busy);
+  const format = useRecordingStore((s) => s.format);
   const on = seconds !== null;
   return (
     <button
@@ -45,7 +46,7 @@ export function RecordButton() {
       title={
         on
           ? `Stop recording${gaps ? '. The disk is too slow: parts are missing.' : ''}`
-          : 'Record the master to a WAV file in your music folder'
+          : `Record the master to a ${format.toUpperCase()} file in your music folder`
       }
       onClick={() => {
         void toggleRecording();

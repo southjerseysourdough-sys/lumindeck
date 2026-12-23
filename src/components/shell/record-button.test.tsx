@@ -39,7 +39,7 @@ it('starts a recording named after the moment, shows how long it is and ends it'
   vi.useFakeTimers({ now: new Date(2026, 11, 22, 9, 5, 7), toFake: ['Date'] });
   render(<RecordButton />);
   fireEvent.click(screen.getByRole('button', { name: 'Record' }));
-  expect(engine.startRecording).toHaveBeenCalledWith('Mix 2026-12-22 09.05.07');
+  expect(engine.startRecording).toHaveBeenCalledWith('Mix 2026-12-22 09.05.07', 'wav');
   await waitFor(() => {
     expect(screen.getByRole('button')).toHaveProperty('disabled', false);
   });

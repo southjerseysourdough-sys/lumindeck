@@ -7,9 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Record your mix: the button next to Library writes the master to a 24-bit WAV file in "Lumindeck
+- Record your mix: the button next to Library writes the master to a 24-bit WAV or FLAC file in "Lumindeck
   recordings" in your music folder, and shows how long and how loud it is. The headphones are never on it. A
-  recording that is cut off by a crash is still there the next time the app starts.
+  recording that is cut off by a crash is still there the next time the app starts. The audio settings have
+  the choice of format.
 
 ## [0.5.0] - 2026-12-22
 

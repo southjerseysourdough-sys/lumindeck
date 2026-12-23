@@ -4,10 +4,11 @@ import { Choice, ChoiceGroup } from '@/components/ui/choice';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { bufferChoices, fitToDevice, sameConfig, selectedDevice } from '@/lib/engine/output';
-import type { OutputConfig, OutputDevice, OutputMode } from '@/lib/engine/types';
+import type { OutputConfig, OutputDevice, OutputMode, RecordingFormat } from '@/lib/engine/types';
 import { formatRate } from '@/lib/format';
 import { useEngineStore } from '@/stores/engine';
 import { applyOutput } from '@/stores/output';
+import { useRecordingStore } from '@/stores/recording';
 
 /** What is running right now, measured by the engine. */
 function CurrentOutput() {
@@ -27,6 +28,38 @@ function CurrentOutput() {
         </>
       )}
     </p>
+  );
+}
+
+const FORMATS: { format: RecordingFormat; title: string; detail: string }[] = [
+  { format: 'wav', title: 'WAV', detail: 'Opens everywhere. About 1 GB an hour at 48 kHz.' },
+  {
+    format: 'flac',
+    title: 'FLAC',
+    detail: 'The same sound in less space, and one file however long it gets.',
+  },
+];
+
+/** Counts at once, as it does not touch the sound. */
+function RecordingChoice() {
+  const { format: chosen, setFormat } = useRecordingStore();
+  return (
+    <ChoiceGroup legend="Save recordings as">
+      <div className="grid grid-cols-2 gap-2">
+        {FORMATS.map(({ format, title, detail }) => (
+          <Choice
+            key={format}
+            group="format"
+            checked={chosen === format}
+            onSelect={() => {
+              setFormat(format);
+            }}
+            title={title}
+            detail={detail}
+          />
+        ))}
+      </div>
+    </ChoiceGroup>
   );
 }
 
@@ -177,6 +210,8 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
             </p>
           </ChoiceGroup>
         )}
+
+        <RecordingChoice />
 
         {problem && (
           <p

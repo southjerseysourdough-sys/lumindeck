@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
-    EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, load_track, output_devices,
+    EngineCommand, MAX_DECKS, MixerControl, OutputConfig, OutputDevice, RecordingFormat,
+    load_track, output_devices,
 };
 use lumindeck_library::{HOT_CUES, HotCue, MAX_STARS, Tags};
 use tauri::ipc::{Channel, Response};
@@ -510,14 +511,19 @@ pub fn recordings(app: &AppHandle) -> Option<PathBuf> {
 /// Records the master. `name` is what the file is called, without its folder and ending. The page
 /// hears of the end by the event `recording-ended`.
 #[tauri::command(async)]
-pub fn start_recording(app: AppHandle, state: State<'_, AppState>, name: String) -> CmdResult<()> {
+pub fn start_recording(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    format: RecordingFormat,
+) -> CmdResult<()> {
     let plain = |c: char| c.is_alphanumeric() || " .-_()".contains(c);
     if name.trim_matches(['.', ' ']).is_empty() || !name.chars().all(plain) {
         return Err("That name cannot be used for a file".into());
     }
     let folder = recordings(&app).ok_or("Windows did not say where your music is")?;
     let page = app.clone();
-    state.start_recording(&folder.join(format!("{name}.wav")), move |recorded| {
+    state.start_recording(&folder.join(name), format, move |recorded| {
         let _ = page.emit("recording-ended", recorded);
     })
 }

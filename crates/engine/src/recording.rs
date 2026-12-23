@@ -1,4 +1,4 @@
-//! Records the master output to a WAV file.
+//! Records the master output to a file.
 //!
 //! The audio thread copies what it plays into a queue (the tape) and nothing more. A normal thread
 //! takes it from there and writes the file, so a slow disk never reaches the sound.
@@ -13,8 +13,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use hound::{SampleFormat, WavSpec, WavWriter};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use crate::flac::FlacWriter;
 use crate::output::{Engine, EngineError};
 use crate::renderer::EngineCommand;
 
@@ -50,6 +51,8 @@ pub enum RecordError {
     Engine(#[from] EngineError),
     #[error("Could not start the recording: {0}")]
     Thread(String),
+    #[error("The sound could not be packed: {0}")]
+    Encode(String),
     #[error("{0}")]
     File(#[from] hound::Error),
 }
@@ -57,6 +60,24 @@ pub enum RecordError {
 impl From<std::io::Error> for RecordError {
     fn from(e: std::io::Error) -> Self {
         Self::File(hound::Error::IoError(e))
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RecordingFormat {
+    #[default]
+    Wav,
+    /// The same sound in less space.
+    Flac,
+}
+
+impl RecordingFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Wav => "wav",
+            Self::Flac => "flac",
+        }
     }
 }
 
@@ -121,12 +142,13 @@ impl Recorder {
             .then(|| progress.length())
     }
 
-    /// Starts a recording. If there is a file of that name it gets another one. `ended` hears how it
-    /// went, whether it was stopped or could not go on.
+    /// Starts a recording. `path` has no extension; it gets the one of the format. If there is a file
+    /// of that name it gets another one. `ended` hears how it went, whether it was stopped or could not go on.
     pub fn start(
         &self,
         engine: &Arc<Engine>,
         path: &Path,
+        format: RecordingFormat,
         ended: impl FnOnce(Recorded) + Send + 'static,
     ) -> Result<(), RecordError> {
         let mut running = self
@@ -136,7 +158,7 @@ impl Recorder {
         if self.progress.on.load(Ordering::Acquire) {
             return Err(RecordError::Running);
         }
-        let mut files = Files::create(path, engine.sample_rate(), LARGEST)?;
+        let mut files = Files::create(path, format, engine.sample_rate(), LARGEST)?;
         let stop = Arc::new(AtomicBool::new(false));
         let progress = Arc::clone(&self.progress);
         progress.rate.store(engine.sample_rate(), Ordering::Relaxed);
@@ -239,32 +261,85 @@ fn run(
     }
 }
 
-/// The file being written, and those before it.
-struct Files {
-    base: PathBuf,
-    first: PathBuf,
-    count: usize,
-    spec: WavSpec,
-    /// Frames that fit in one.
-    most: u64,
-    frames: u64,
-    open: Option<(WavWriter<BufWriter<File>>, PathBuf)>,
+enum Writer {
+    Wav(WavWriter<BufWriter<File>>),
+    Flac(Box<FlacWriter>),
 }
 
-impl Files {
-    fn create(base: &Path, rate: u32, largest: u64) -> Result<Self, RecordError> {
+impl Writer {
+    fn new(file: File, format: RecordingFormat, rate: u32) -> Result<Self, RecordError> {
         let spec = WavSpec {
             channels: 2,
             sample_rate: rate,
             bits_per_sample: 24,
             sample_format: SampleFormat::Int,
         };
+        Ok(match format {
+            RecordingFormat::Wav => Self::Wav(WavWriter::new(BufWriter::new(file), spec)?),
+            RecordingFormat::Flac => Self::Flac(Box::new(FlacWriter::new(file, rate)?)),
+        })
+    }
+
+    fn write(&mut self, frame: [i32; 2]) -> Result<(), RecordError> {
+        match self {
+            Self::Wav(wav) => {
+                for sample in frame {
+                    wav.write_sample(sample)?;
+                }
+                Ok(())
+            }
+            Self::Flac(flac) => flac.write(frame),
+        }
+    }
+
+    fn flush(&mut self) -> Result<(), RecordError> {
+        match self {
+            Self::Wav(wav) => Ok(wav.flush()?),
+            Self::Flac(flac) => flac.flush(),
+        }
+    }
+
+    fn finalize(self) -> Result<(), RecordError> {
+        match self {
+            Self::Wav(wav) => Ok(wav.finalize()?),
+            Self::Flac(flac) => flac.finalize(),
+        }
+    }
+}
+
+/// The file being written, and those before it.
+struct Files {
+    base: PathBuf,
+    format: RecordingFormat,
+    first: PathBuf,
+    count: usize,
+    rate: u32,
+    /// Frames that fit in one.
+    most: u64,
+    frames: u64,
+    open: Option<(Writer, PathBuf)>,
+}
+
+impl Files {
+    fn create(
+        base: &Path,
+        format: RecordingFormat,
+        rate: u32,
+        largest: u64,
+    ) -> Result<Self, RecordError> {
+        let mut name = base.as_os_str().to_owned();
+        name.push(".");
+        name.push(format.extension());
         let mut files = Self {
-            base: base.into(),
+            base: name.into(),
+            format,
             first: PathBuf::new(),
             count: 0,
-            spec,
-            most: largest / 6,
+            rate,
+            most: match format {
+                RecordingFormat::Wav => largest / 6,
+                RecordingFormat::Flac => u64::MAX,
+            },
             frames: 0,
             open: None,
         };
@@ -285,7 +360,7 @@ impl Files {
             .create_new(true)
             .share_mode(SHARE_READ)
             .open(unfinished(&path))?;
-        let writer = WavWriter::new(BufWriter::new(file), self.spec)?;
+        let writer = Writer::new(file, self.format, self.rate)?;
         if self.count == 0 {
             self.first.clone_from(&path);
         }
@@ -300,9 +375,7 @@ impl Files {
             self.next()?;
         }
         if let Some((writer, _)) = &mut self.open {
-            for sample in frame {
-                writer.write_sample((sample.clamp(-1.0, 1.0) * FULL_SCALE).round() as i32)?;
-            }
+            writer.write(frame.map(|s| (s.clamp(-1.0, 1.0) * FULL_SCALE).round() as i32))?;
         }
         self.frames += 1;
         Ok(())
@@ -374,7 +447,7 @@ pub fn rescue(folder: &Path) -> usize {
         .filter(|path| path.extension().is_some_and(|e| e == UNFINISHED))
         .filter(|path| {
             let whole = path.with_extension("");
-            whole.extension().is_some_and(|e| e == "wav")
+            whole.extension().is_some_and(|e| e == "wav" || e == "flac")
                 && std::fs::rename(path, free_name(&whole)).is_ok()
         })
         .count()
@@ -415,8 +488,88 @@ mod tests {
     }
 
     #[test]
-    fn the_file_holds_exactly_what_was_played() {
-        let folder = folder("record");
+    fn a_wav_file_holds_exactly_what_was_played() {
+        let folder = folder("record-wav");
+        let (played, frames) = record(&folder, RecordingFormat::Wav, 3);
+        let mut recorded = samples(&folder.join("a.wav"));
+        assert_eq!(recorded.len(), 60_000);
+        recorded.extend(samples(&folder.join("a part 2.wav")));
+        recorded.extend(samples(&folder.join("a part 3.wav")));
+        assert_eq!(recorded.len() as u64 / 2, frames);
+        assert_in(&recorded, &played);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_flac_file_holds_exactly_what_was_played() {
+        let folder = folder("record-flac");
+        let (played, frames) = record(&folder, RecordingFormat::Flac, 1);
+        let recorded = unpacked(&folder.join("a.flac"));
+        assert_eq!(recorded.len() as u64 / 2, frames);
+        assert_in(&recorded, &played);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Decoded by the engine's own decoder, which keeps 24 bits as they are.
+    fn unpacked(path: &Path) -> Vec<i32> {
+        let sound = crate::decode_file(path, RATE).unwrap();
+        let ready = sound.frames_ready();
+        (0..ready as isize)
+            .flat_map(|frame| sound.frame(frame, ready))
+            .map(|s| (s * 8_388_608.0) as i32)
+            .collect()
+    }
+
+    fn assert_in(recorded: &[i32], played: &[i32]) {
+        let start = played
+            .windows(64)
+            .position(|w| w == &recorded[..64])
+            .expect("starts with something that was played");
+        assert!(recorded == &played[start..start + recorded.len()]);
+    }
+
+    #[test]
+    fn flac_can_have_any_length_and_be_cut_off() {
+        let folder = folder("flac");
+        for frames in [0, 1, 63, 64, 4096, 4097, 9000] {
+            let base = folder.join(frames.to_string());
+            let mut files = Files::create(&base, RecordingFormat::Flac, RATE, LARGEST).unwrap();
+            let sound = |i: usize| (i % 200) as f32 / 400.0;
+            for i in 0..frames {
+                files.write([sound(i), -sound(i)]).unwrap();
+            }
+            files.flush().unwrap();
+            let path = base.with_extension("flac");
+            // What a crash would leave: whole blocks, and a start that does not know the length.
+            let cut_off = std::fs::read(unfinished(&path)).unwrap();
+            assert!(files.finish().2.is_none());
+            if frames > 0 {
+                let found = unpacked(&path);
+                assert_eq!(found.len() / 2, padded(frames));
+                for (i, pair) in found.as_chunks::<2>().0.iter().take(frames).enumerate() {
+                    let wanted = (sound(i) * FULL_SCALE).round() as i32;
+                    assert_eq!(*pair, [wanted, -wanted]);
+                }
+            }
+            if frames >= 4096 {
+                let path = folder.join("cut off.flac");
+                std::fs::write(&path, cut_off).unwrap();
+                assert_eq!(unpacked(&path).len() / 2, frames / 4096 * 4096);
+            }
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// The last block has at least 64 frames.
+    fn padded(frames: usize) -> usize {
+        match frames % 4096 {
+            0 => frames,
+            rest => frames - rest + rest.max(64),
+        }
+    }
+
+    /// Records noise and gives all that was played meanwhile, and how many frames were recorded.
+    fn record(folder: &Path, format: RecordingFormat, wanted: usize) -> (Vec<i32>, u64) {
         let (mut renderer, link) = create(RATE);
         let EngineLink {
             mut commands,
@@ -448,7 +601,7 @@ mod tests {
         };
         let (stop, over) = (AtomicBool::new(false), AtomicBool::new(false));
         let progress = Progress::default();
-        let mut files = Files::create(&folder.join("a.wav"), RATE, 6 * 30_000).unwrap();
+        let mut files = Files::create(&folder.join("a"), format, RATE, 6 * 30_000).unwrap();
         let played = std::thread::scope(|scope| {
             let player = scope.spawn(|| {
                 let mut played = Vec::new();
@@ -472,22 +625,10 @@ mod tests {
         });
         let (first, count, error) = files.finish();
         assert!(error.is_none());
-        assert_eq!((first, count), (folder.join("a.wav"), 3));
-        let mut recorded = samples(&folder.join("a.wav"));
-        assert_eq!(recorded.len(), 60_000);
-        recorded.extend(samples(&folder.join("a part 2.wav")));
-        recorded.extend(samples(&folder.join("a part 3.wav")));
-        assert_eq!(
-            recorded.len() as u64 / 2,
-            progress.frames.load(Ordering::Relaxed)
-        );
+        let name = format!("a.{}", format.extension());
+        assert_eq!((first, count), (folder.join(name), wanted));
         assert_eq!(shared.tape.missed.load(Ordering::Relaxed), 0);
-        let start = played
-            .windows(64)
-            .position(|w| w == &recorded[..64])
-            .expect("starts with something that was played");
-        assert!(recorded == played[start..start + recorded.len()]);
-        std::fs::remove_dir_all(&folder).unwrap();
+        (played, progress.frames.load(Ordering::Relaxed))
     }
 
     #[test]
@@ -501,7 +642,8 @@ mod tests {
             false => Err(EngineError::QueueFull),
         };
         link.shared.tape.on.store(true, Ordering::Relaxed);
-        let mut files = Files::create(&folder.join("c.wav"), RATE, LARGEST).unwrap();
+        let mut files =
+            Files::create(&folder.join("c"), RecordingFormat::Wav, RATE, LARGEST).unwrap();
         let (stop, progress) = (AtomicBool::new(true), Progress::default());
         let state = &link.shared.tape;
         run(&mut link.tape, state, send, &stop, &progress, &mut files).unwrap();
@@ -515,7 +657,8 @@ mod tests {
         let folder = folder("rescue");
         let path = folder.join("b.wav");
         std::fs::write(&path, "older").unwrap();
-        let mut files = Files::create(&path, RATE, LARGEST).unwrap();
+        let mut files =
+            Files::create(&folder.join("b"), RecordingFormat::Wav, RATE, LARGEST).unwrap();
         files.write([0.5, -2.0]).unwrap();
         files.flush().unwrap();
         assert_eq!(rescue(&folder), 0, "it is not finished yet");

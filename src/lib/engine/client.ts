@@ -12,6 +12,7 @@ import type {
   OutputConfig,
   OutputDevice,
   Play,
+  RecordingFormat,
   ScanProgress,
   ScanResult,
   TrackFacts,
@@ -92,7 +93,8 @@ export const engine = {
   setMixer: (change: MixerControl) => invoke<null>('set_mixer', { change }),
   resetStats: () => invoke<null>('reset_stats'),
   /** Records the master to a file of this name in the user's music folder. */
-  startRecording: (name: string) => invoke<null>('start_recording', { name }),
+  startRecording: (name: string, format: RecordingFormat) =>
+    invoke<null>('start_recording', { name, format }),
   /** Resolves once the file is complete. */
   stopRecording: () => invoke<null>('stop_recording'),
   /** Shows a recording in Explorer. */

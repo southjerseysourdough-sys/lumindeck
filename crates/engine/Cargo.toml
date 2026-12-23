@@ -15,6 +15,7 @@ symphonia = { workspace = true, features = ["wav", "pcm", "aiff", "flac", "mp3",
 rubato.workspace = true
 rtrb.workspace = true
 hound.workspace = true
+flacenc.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 assert_no_alloc = { workspace = true, optional = true }

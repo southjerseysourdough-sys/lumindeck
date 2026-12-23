@@ -10,7 +10,7 @@ use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::output::BUFFER_MS;
 use lumindeck_engine::{
     DeckSnapshot, Engine, EngineCommand, MAX_DECKS, MixerSnapshot, OutputConfig, Recorder,
-    TrackBuffer, TrackInfo, load_track,
+    RecordingFormat, TrackBuffer, TrackInfo, load_track,
 };
 use lumindeck_library::{FolderWatch, HOT_CUES, HotCue, Library, LocalFolder, Scan, Track};
 use tauri::ipc::Channel;
@@ -421,10 +421,11 @@ impl AppState {
         self.engine()?.send(command).map_err(|e| e.to_string())
     }
 
-    /// Records the master to a file. `ended` hears how it went.
+    /// Records the master to a file; `path` is without its extension. `ended` hears how it went.
     pub fn start_recording(
         &self,
         path: &Path,
+        format: RecordingFormat,
         ended: impl FnOnce(RecordedDto) + Send + 'static,
     ) -> Result<(), String> {
         // Not while the output is being switched.
@@ -433,7 +434,9 @@ impl AppState {
             std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
         }
         self.recorder
-            .start(&self.engine()?, path, |recorded| ended(recorded.into()))
+            .start(&self.engine()?, path, format, |recorded| {
+                ended(recorded.into())
+            })
             .map_err(|e| e.to_string())
     }
 

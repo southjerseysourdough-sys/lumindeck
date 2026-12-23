@@ -1,13 +1,32 @@
 import { listen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
-import type { Recorded } from '@/lib/engine/types';
+import type { Recorded, RecordingFormat } from '@/lib/engine/types';
 import { formatLength } from '@/lib/format';
 import { useEngineStore } from '@/stores/engine';
 
-/** Set from a click until the recording has started or ended. */
-export const useRecordingStore = create<{ busy: boolean }>()(() => ({ busy: false }));
+interface RecordingState {
+  /** Set from a click until the recording has started or ended. */
+  busy: boolean;
+  /** What the next recording is saved as. */
+  format: RecordingFormat;
+  setFormat: (format: RecordingFormat) => void;
+}
+
+export const useRecordingStore = create<RecordingState>()(
+  persist(
+    (set) => ({
+      busy: false,
+      format: 'wav',
+      setFormat: (format) => {
+        set({ format });
+      },
+    }),
+    { name: 'recording', partialize: ({ format }) => ({ format }) },
+  ),
+);
 
 /** Named after the moment, so that they sort by it. Windows allows no colon in a name. */
 function nameNow(): string {
@@ -25,7 +44,7 @@ export async function toggleRecording(): Promise<void> {
   useRecordingStore.setState({ busy: true });
   try {
     if (recording) await engine.stopRecording();
-    else await engine.startRecording(nameNow());
+    else await engine.startRecording(nameNow(), useRecordingStore.getState().format);
   } catch (error) {
     toast.error(recording ? 'Could not end the recording' : 'Could not start the recording', {
       description: errorMessage(error),

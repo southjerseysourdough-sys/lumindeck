@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppInfo, LoadedTrack, OutputChange, OutputDevice } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
+import { useRecordingStore } from '@/stores/recording';
 import { useTracksStore } from '@/stores/tracks';
 import { outputState } from '@/test/output';
 import { AudioSettings } from './audio-settings';
@@ -67,6 +68,16 @@ afterEach(() => {
   invoke.mockReset();
   useEngineStore.setState({ appInfo: null, stats: null });
   useTracksStore.setState({ decks: {} });
+});
+
+it('saves recordings in the chosen format, without touching the output', async () => {
+  answer({ output: outputState, tracks: [], refusal: null });
+  await openSettings();
+  expect(radio(/^WAV/).checked).toBe(true);
+  fireEvent.click(radio(/^FLAC/));
+  expect(useRecordingStore.getState().format).toBe('flac');
+  expect(screen.getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', true);
+  useRecordingStore.setState({ format: 'wav' });
 });
 
 describe('AudioSettings', () => {
