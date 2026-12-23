@@ -6,9 +6,9 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phases 7 (MIDI and keyboard) and 8 (design polish) are released together as v0.8.0; there was no
-v0.7.0. MIDI is untested on hardware. Phase 9 (ship) is next on `phase-9-ship`. The owner's listening checks and a
-test with real tracks are open. Windows is the sole target.
+**Phase:** Phase 9 (ship) is built on `phase-9-ship`: installer, release workflow, updater (off), README. v0.9.0
+tries the release workflow, then comes v1.0.0. The owner tests from 1.0 on, so do not ask for checks before. MIDI is
+untested on hardware. Windows is the sole target.
 
 **Built this session**
 
@@ -85,7 +85,7 @@ provides an inert stub for every Vitest run.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
 4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** phase 9 (ship) on `phase-9-ship`. See PLAN.md.
+5. **Next session starts here:** what the owner finds in v1.0.0. How to release is in `docs/RELEASING.md`.
 6. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
 ## Session log
@@ -120,3 +120,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Started phase 8: contrast, targets, empty states, engine stats in view.                                       |
 | 2026-12-22 | Claude Code | Finished building phase 8: welcome, splash, motion, settings window, icon, accessibility.                     |
 | 2026-12-22 | Claude Code | Released v0.8.0 with phases 7 and 8.                                                                          |
+| 2026-12-22 | Claude Code | Built phase 9: installer, release workflow, updater without a key, README, close question, crash log.         |

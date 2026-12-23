@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
+The first version with an installer. MIDI is still untested on hardware.
+
 ### Added
 
 - An installer for Windows. It needs no administrator, and a newer version goes over the old one. Uninstalling
