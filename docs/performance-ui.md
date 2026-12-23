@@ -10,12 +10,13 @@ for mixing, and with a laptop trackpad.
 
 ## Owner decisions
 
-| Question                 | Decision                                                                  |
-| ------------------------ | ------------------------------------------------------------------------- |
-| Primary hardware         | Desktop keyboard and mouse. Laptop and trackpad must still work.          |
-| Mouse hand               | Right. All live keys sit under the left hand.                             |
-| How the mouse scratches  | Grab and pull: hold the button on a deck and pull the mouse like vinyl.   |
-| Crossfader rest position | Both, switched live with one key (rest open for mixing, closed for cuts). |
+| Question                 | Decision                                                                   |
+| ------------------------ | -------------------------------------------------------------------------- |
+| Primary hardware         | Desktop keyboard and mouse. Laptop and trackpad must still work.           |
+| Mouse hand               | Right. All live keys sit under the left hand.                              |
+| How the mouse scratches  | Grab and pull: hold the button on a deck and pull the mouse like vinyl.    |
+| Scratching with keys     | Since 1.1.0: the arrows scratch, and the mouse is free for the crossfader. |
+| Crossfader rest position | Both, switched live with one key (rest open for mixing, closed for cuts).  |
 
 ## 1. Screen layout
 
@@ -79,8 +80,10 @@ A trackpad works the same way: press, drag, release. Pointer lock still applies.
 | ---------------------------------- | ----------------------------------------------------------- |
 | Wheel over a deck                  | Nudge (4 percent) while scrolling; 20 ms steps when paused. |
 | Drag a knob vertically             | Adjust. Shift+drag for fine. Double-click resets.           |
-| Wheel over a knob or fader         | Step adjust.                                                |
-| Drag a fader, crossfader or pitch  | Adjust (Radix Slider).                                      |
+| Wheel over the crossfader          | Steps of 2 percent of its travel; Shift for a quarter.      |
+| Drag a fader or pitch              | Adjust (Radix Slider).                                      |
+| Drag the crossfader                | Follows from where it was taken. Shift+drag for fine.       |
+| Double-click the crossfader's cap  | To the center.                                              |
 | Click overview waveform            | Seek (existing position bar behaviour).                     |
 | Wheel over the scrolling waveforms | Zoom both decks, 2 to 32 seconds across.                    |
 | Hold a cue pad                     | Same as its key. Right-click clears it.                     |
@@ -131,19 +134,27 @@ but never click.
 
 ### Right hand: mixing posture (when it leaves the mouse)
 
-| Key           | Action                                                                      |
-| ------------- | --------------------------------------------------------------------------- |
-| `5`–`8`       | Hot cues 5–8                                                                |
-| `I`, `O`      | Loop in / loop out                                                          |
-| `P`           | Snap on/off: cues, loops and hot cue jumps stay on the beat                 |
-| `←` / `→`     | Jump back / ahead by the loop length                                        |
-| `↑` / `↓`     | Channel fader up / down (Shift: other deck)                                 |
-| `[` / `]`     | Pitch bend down / up while held (4 percent)                                 |
-| `-` / `=`     | Pitch fader step down / up; hold to run                                     |
-| `H`, `J`, `K` | Low, mid, high kill (toggle)                                                |
-| `N` / `M`     | Filter toward low pass / high pass while held; stops at off on the way back |
-| `,` / `.`     | Effect unit 1 / 2 on or off                                                 |
-| `/`           | All keys: see what each one does, and change it                             |
+| Key                  | Action                                                                      |
+| -------------------- | --------------------------------------------------------------------------- |
+| `5`–`8`              | Hot cues 5–8                                                                |
+| `I`, `O`             | Loop in / loop out                                                          |
+| `P`                  | Snap on/off: cues, loops and hot cue jumps stay on the beat                 |
+| `←` `↓`, Num `4` `2` | Scratch: pull the record back while held                                    |
+| `→` `↑`, Num `6` `8` | Scratch: push the record ahead while held                                   |
+| `;` / `'`            | Jump back / ahead by the loop length                                        |
+| `PgUp` / `PgDn`      | Channel fader up / down (Shift: other deck)                                 |
+| `[` / `]`            | Pitch bend down / up while held (4 percent)                                 |
+| `-` / `=`            | Pitch fader step down / up; hold to run                                     |
+| `H`, `J`, `K`        | Low, mid, high kill (toggle)                                                |
+| `N` / `M`            | Filter toward low pass / high pass while held; stops at off on the way back |
+| `,` / `.`            | Effect unit 1 / 2 on or off                                                 |
+| `/`                  | All keys: see what each one does, and change it                             |
+
+**How the scratch keys work.** A held key keeps the record going at a fixed speed (1.5 times normal unless changed in
+the platter settings); the latest key decides. The engine moves the record itself (`ScratchPush`), so a stroke is as
+smooth as the sound, whatever the screen does. After a pull back, and on a stopped deck, the hand stays on the record
+for 60 ms once every key is up, so that one finger can go from key to key. A push ahead on a playing deck runs on into
+the music. Keys do not move the focus. While the mouse is held on a control, the arrows scratch and do not move it.
 
 This is the map as delivered. Every key except `Esc` can be changed in the overlay; the table is
 `COMMANDS` in `src/lib/performance/keymap.ts`. `Enter`, `Tab` and the modifier keys stay with the screen.

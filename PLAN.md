@@ -932,6 +932,10 @@ notes, updater configured but disabled until a signing key exists, README.
 - **Not signed:** Windows warns before the installer. See `docs/RELEASING.md`.
 - The owner tests from 1.0 on (decided 2026-12-22). Until then nobody has heard it with real music.
 
+**v1.1.0 (2026-12-23)**, at the owner's wish: the arrow keys and the number pad scratch, so that the mouse is free for
+the crossfader, which became finer. `docs/performance-ui.md` section 3 says how. Jumps and channel faders moved to other
+keys; saved keys from before are carried over by `freeArrows` in `stores/keys.ts`.
+
 **v1.0.1 (2026-12-23)** fixes songs without a BPM, see the end of phase 3.
 
 **Complete as v1.0.0 (2026-12-22).** Open for the owner, in this order: real tracks (BPM, grid, key, library), the feel

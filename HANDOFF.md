@@ -6,12 +6,13 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-23, written by Claude Code)
 
-**Phase:** v1.0.1. All nine phases are built. The repository is public. Now the owner tests it for the first time,
-with real music. MIDI is untested on hardware. Windows is the sole target.
+**Phase:** v1.1.0. All nine phases are built. The repository is public. The owner tests it with real music. MIDI is
+untested on hardware. Windows is the sole target.
 
-**Built this session:** v1.0.1. Songs with a clear beat but no BPM are fixed (`crates/analysis/src/grid.rs`, details
-at the end of phase 3 in PLAN.md). It was measured on the owner's 101 files: 12 of the 20 without a BPM have one now,
-and none of the other songs changed its BPM. Nobody has checked the beats by ear yet.
+**Built this session:** v1.1.0. The arrows and the number pad scratch, the crossfader is precise under the mouse, and the
+key settings are called Keybindings. Measured in the real app: 1.5 times speed both ways, back to the same place. Nobody
+has judged the feel by hand yet; tunables are `keySpeed` (`stores/platter.ts`) and `HAND_OFF_MS` (`stores/scratch.ts`).
+It is on `main` and on the owner's computer, but has no tag and no release page yet: the owner decides that.
 
 **How to check locally** (prepend `$HOME/.cargo/bin` to PATH until the old Rust MSI is removed)
 
@@ -78,7 +79,7 @@ provides an inert stub for every Vitest run.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
 4. When there is a MIDI controller (the owner has none): try it, and take the note about it out of the changelog of the next release. Only a simulated one was used so far (open the keys with `/`, then "MIDI
    controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
-5. **Next session starts here:** what the owner finds in v1.0.1, which is installed on their computer. How to release is in `docs/RELEASING.md`.
+5. **Next session starts here:** what the owner finds in v1.1.0, which is installed on their computer. How to release is in `docs/RELEASING.md`.
 6. Signing: the owner chose SignPath Foundation. What is missing is ticked off in `docs/RELEASING.md`. Lumindeck is MIT.
 7. Owner: listen to the app with Narrator (Ctrl+Win+Enter). Only the accessibility tree was checked.
 
@@ -118,3 +119,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Made the repository public with a clean history. Released v0.9.0 and v1.0.0.                                  |
 | 2026-12-23 | Claude Code | Fixed songs without a BPM, found with the owner's own library. Released v1.0.1.                               |
 | 2026-12-23 | Claude Code | Made Lumindeck open source (MIT) and wrote the code signing policy for SignPath.                              |
+| 2026-12-23 | Claude Code | Scratching with the arrow keys, a precise crossfader, Keybindings page. Version 1.1.0.                        |

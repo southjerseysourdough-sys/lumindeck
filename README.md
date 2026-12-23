@@ -19,7 +19,7 @@ asks whether to delete the library and the settings too. Your music and your rec
 
 ## What is in it
 
-- **Decks:** turntables you can scratch with the mouse, or CDJ mode for nudging; pitch from ±8 to ±50 %, 33 and
+- **Decks:** turntables you can scratch with the arrow keys or the mouse, or CDJ mode for nudging; pitch from ±8 to ±50 %, 33 and
   45; reverse, brake and spinback; eight hot cues per track.
 - **Loops:** 1/8 to 32 beats, by hand or saved on a hot cue, loop roll and beat jump.
 - **Beats and keys:** BPM, beat grid and key are found by themselves. Sync follows tempo and beat. Key lock keeps
@@ -31,7 +31,7 @@ asks whether to delete the library and the settings too. Your music and your rec
 - **Library:** your folders, watched for changes, with crates, history, ratings, covers, search and tracks that fit
   what is playing.
 - **Files:** MP3, WAV, AIFF, FLAC, AAC, M4A and OGG.
-- **Keyboard:** every key can be changed. Press `/` to see them all.
+- **Keyboard:** every key can be changed, in Settings > Keybindings or with `/`.
 - **MIDI controllers:** learn any knob, fader, button or jog wheel. **Not tested with a real controller yet**, only
   with simulated messages.
 - **Sound output:** WASAPI, shared with other apps, or exclusive for the shortest delay.

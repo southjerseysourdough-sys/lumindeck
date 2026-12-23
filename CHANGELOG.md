@@ -5,8 +5,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- Scratching with the keys: hold right or up to push the record ahead, left or down to pull it back, on the arrow
+  keys or the number pad. With Shift it is the other deck. How fast is in Settings > Platters.
+- The crossfader moves finer with Shift held, in steps with the wheel, and to the center with a double click.
+
 ### Changed
 
+- The arrow keys had other uses: jumping back and ahead is now on `;` and `'`, and the channel fader on Page Up and
+  Page Down. Keys you had changed yourself stay as they are.
+- The crossfader follows the mouse from where you take it, without a jump and without steps, also between two frames
+  on the screen. The scratch keys go on working while the mouse holds it or any other control.
+- The page with the keys is now called Keybindings.
 - Lumindeck is open source under the MIT License.
 
 ## [1.0.1] - 2026-12-23
