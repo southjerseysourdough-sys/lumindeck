@@ -2048,7 +2048,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lumindeck"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "assert_no_alloc",
  "lumindeck-analysis",
@@ -2066,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-analysis"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ebur128",
  "hound",
@@ -2078,7 +2078,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-dsp"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "biquad",
  "serde",
@@ -2086,7 +2086,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-engine"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "assert_no_alloc",
  "audio_thread_priority",
@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-fixtures"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hound",
  "serde",
@@ -2115,7 +2115,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-library"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hound",
  "image",
@@ -2129,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "lumindeck-stretch"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cc",
  "lumindeck-stretch",

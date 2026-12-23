@@ -796,7 +796,19 @@ feedback delay network, swept delay, all-pass chain), no new dependency.
 - The gate moves 4 ms before the beat; on the beat it softened the hit and let the next one through.
 - Checked in the app at 96 kHz (development build), all seven on both decks and in both units: 0 overruns.
 
-Next: the stress test mode. Open: keys for the effects, and hearing them on the headphones.
+**Stress test built (2026-12-22).** `src/stores/stress.ts`, a button in the engine stats.
+
+- 30 s with both decks, key lock with a shift, and reverb and phaser on both decks. It counts what the audio
+  thread missed and the pictures the screen did not get.
+- It uses the tracks on the decks, needs both to stand still and no recording, and turns the master down first.
+  Everything it changes is put back, also after a stop or an error.
+- In the app (development build, 96 kHz, shared mode, 960 frames): 0 overruns, peak load 44 %, 1 of 3,000
+  pictures dropped. The 256-frame target is held by the deadline test, which now has effects and a recording
+  too: 0 of 112,500 blocks missed, worst 0.84 of 5.33 ms.
+
+**Complete as v0.6.0 (2026-12-22).** Open for the owner: how the effects sound with real music (amounts, the
+gate, the reverb), and the stress test in exclusive mode with a small buffer, which silences other apps. Known
+limit: the effects are not heard on the headphones.
 
 ### Phase 7: MIDI and keyboard (`phase-7-midi`, v0.7.0)
 

@@ -6,9 +6,9 @@ the end of every session; keep it short. Rules are in [AGENTS.md](AGENTS.md), de
 
 ## Current state (2026-12-22, written by Claude Code)
 
-**Phase:** Phase 5 (library) is released as v0.5.0; phase 6 (effects and recording) is next on
-`phase-6-fx`. The owner's listening checks and a test with real tracks are open. Windows is
-the sole target.
+**Phase:** Phase 6 (effects and recording) is released as v0.6.0; phase 7 (MIDI and keyboard) is next on
+`phase-7-midi`. The owner's listening checks and a test with real tracks are open. Windows is the
+sole target.
 
 **Built this session**
 
@@ -82,8 +82,8 @@ provides an inert stub for every Vitest run.
    (`stores/platter.ts`) and `BEND` (`pitch.ts`).
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
-3. **Next session starts here:** phase 6 (effects and recording) on `phase-6-fx`. Recording to WAV and
-   FLAC and the effects are built; next is the stress test mode. See PLAN.md.
+3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
+4. **Next session starts here:** phase 7 (MIDI and keyboard) on `phase-7-midi`. See PLAN.md.
 
 ## Session log
 
@@ -112,3 +112,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Released v0.4.0. Started phase 5: folders, track list, search, loading, folder watching, background analysis. |
 | 2026-12-22 | Claude Code | Phase 5: mixing hints, filters, rating, crates, prepare, history, moved files, covers.                        |
 | 2026-12-22 | Claude Code | Released v0.5.0. Started phase 6: recording to WAV and FLAC, and the effects.                                 |
+| 2026-12-22 | Claude Code | Finished phase 6: effect keys and the stress test. Released v0.6.0.                                           |

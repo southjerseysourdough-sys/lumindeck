@@ -5,15 +5,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 ### Added
 
 - Effects: two units above the decks, each with echo, reverb, flanger, phaser, filter, crush or gate. Their
   length is set in beats and follows the tempo of the deck, and each unit can be on deck A, deck B or both.
-  They come after the faders, so an echo or reverb rings on when you cut the channel.
+  They come after the faders, so an echo or reverb rings on when you cut the channel. The keys , and . turn them on and off.
 - Record your mix: the button next to Library writes the master to a 24-bit WAV or FLAC file in "Lumindeck
   recordings" in your music folder, and shows how long and how loud it is. The headphones are never on it. A
   recording that is cut off by a crash is still there the next time the app starts. The audio settings have
   the choice of format.
+- Stress test, in the engine stats: both decks play for 30 seconds with key lock and effects, without a sound,
+  and you see whether this computer keeps up. Afterwards every setting is as it was.
+
+### Changed
+
+- A track no longer counts as played while the master is all the way down.
 
 ## [0.5.0] - 2026-12-22
 
