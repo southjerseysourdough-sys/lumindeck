@@ -30,6 +30,7 @@ export type PerformanceAction =
   | { type: 'swapFocus' }
   | { type: 'library' }
   | { type: 'help' }
+  | { type: 'keyLock' | 'phonesCue'; otherDeck: boolean }
   | { type: 'releaseAll' };
 
 /** Keys that act only while held; their keyup ends the action. */
@@ -98,6 +99,12 @@ export const COMMANDS = {
     name: 'Spinback',
     keys: ['KeyV'],
     action: (otherDeck) => ({ type: 'spinback', otherDeck }),
+  },
+  keyLock: {
+    group: 'Deck',
+    name: 'Key lock',
+    keys: [],
+    action: (otherDeck) => ({ type: 'keyLock', otherDeck }),
   },
   swapFocus: {
     group: 'Deck',
@@ -220,6 +227,12 @@ export const COMMANDS = {
     name: 'Kill high',
     keys: ['KeyK'],
     action: (otherDeck) => ({ type: 'kill', band: 'high', otherDeck }),
+  },
+  phonesCue: {
+    group: 'Channel',
+    name: 'In the headphones',
+    keys: [],
+    action: (otherDeck) => ({ type: 'phonesCue', otherDeck }),
   },
   filterLow: {
     group: 'Channel',

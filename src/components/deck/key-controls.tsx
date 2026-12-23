@@ -2,6 +2,8 @@ import { useEngineControl } from '@/hooks/use-engine-control';
 import { engine } from '@/lib/engine/client';
 import { formatSemitones, MAX_KEY_SHIFT } from '@/lib/performance/key';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
+import { toggleKeyLock } from '@/stores/tone';
 import { MotorButtons } from './motor-buttons';
 import { SyncButton } from './sync-button';
 
@@ -10,18 +12,11 @@ interface KeyControlsProps {
   letter: string;
 }
 
-function LiveKeyControls({
-  deck,
-  letter,
-  initial,
-}: KeyControlsProps & { initial: { lock: boolean; shift: number } }) {
-  const [lock, setLock] = useEngineControl(
-    initial.lock,
-    (on: boolean) => engine.setKeyLock(deck, on),
-    'Could not change key lock',
-  );
+function LiveKeyControls({ deck, letter, initial }: KeyControlsProps & { initial: number }) {
+  const lock = useEngineStore((s) => s.decks[deck]?.keyLock ?? false);
+  const lockKeys = useKeyLabels()('keyLock');
   const [shift, setShift] = useEngineControl(
-    initial.shift,
+    initial,
     (semitones: number) => engine.setKeyShift(deck, semitones),
     'Could not change the key',
   );
@@ -34,9 +29,10 @@ function LiveKeyControls({
         className="gear-key-lock"
         aria-pressed={lock}
         aria-label={`Deck ${letter} key lock`}
-        title="Keep the key when the tempo changes"
+        aria-keyshortcuts={lockKeys.aria}
+        title={`Keep the key when the tempo changes${lockKeys.hint}`}
         onClick={() => {
-          setLock(!lock);
+          toggleKeyLock(deck);
         }}
       >
         Key<span> lock</span>
@@ -85,10 +81,6 @@ export function KeyControls({ deck, letter }: KeyControlsProps) {
   const ready = useEngineStore((s) => s.decks[deck] !== undefined);
   const now = useEngineStore.getState().decks[deck];
   return ready && now ? (
-    <LiveKeyControls
-      deck={deck}
-      letter={letter}
-      initial={{ lock: now.keyLock, shift: now.keyShift }}
-    />
+    <LiveKeyControls deck={deck} letter={letter} initial={now.keyShift} />
   ) : null;
 }

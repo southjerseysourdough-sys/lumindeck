@@ -339,3 +339,21 @@ export interface Recorded extends Recording {
   /** Why it ended by itself. */
   error: string | null;
 }
+
+/** A MIDI controller that is connected. */
+export interface MidiDevice {
+  name: string;
+  /** Why nothing comes from it. */
+  error: string | null;
+}
+
+/** What one knob, fader or button of a controller did. */
+export interface MidiMessage {
+  device: string;
+  /** 1 to 16. */
+  channel: number;
+  kind: 'note' | 'control' | 'bend';
+  number: number;
+  /** Up to 127, or up to 16,383 for `bend`. */
+  value: number;
+}

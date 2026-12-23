@@ -10,6 +10,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - All keys at a glance, with / or a click on "Keys" in the top bar. Press a key there to see what it does, or
   click one to change it. The buttons and tooltips of the decks and the mixer show the keys you chose, named as
   on your keyboard, also when it is not an American one.
+- MIDI controllers: connect one, open the keys and choose "MIDI controller". Click what you want to control, then
+  move the knob or press the button for it. Faders with fine steps and pitch bend work too. A knob or fader takes
+  over once it reaches the value on the screen, so nothing jumps. Each controller keeps its own settings.
+- Key lock and a channel in the headphones can have a key.
 
 ## [0.6.0] - 2026-12-22
 

@@ -28,6 +28,7 @@ import { readLayout } from '@/stores/keys';
 import { startRecordingNews } from '@/stores/recording';
 import { loadHistory, startHistory } from '@/stores/history';
 import { startLibrary, useLibraryStore } from '@/stores/library';
+import { startMidi } from '@/stores/midi';
 import { startMixReference } from '@/stores/mix-reference';
 import { startPitchFollow } from '@/stores/pitch';
 import { startMotorSync } from '@/stores/platter';
@@ -68,6 +69,7 @@ export function App() {
     void loadHistory();
   }, [moves]);
   useEffect(() => startMixReference(), []);
+  useEffect(() => startMidi(), []);
 
   useEffect(() => {
     let cancelled = false;

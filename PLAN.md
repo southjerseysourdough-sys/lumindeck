@@ -823,7 +823,20 @@ map, editable in settings, help overlay.
 - A key has one command. Giving it another one takes it from the first, and the overlay says so. A command that
   is new in a later version gets its own key only if that is still free.
 
-Next: MIDI.
+**MIDI built (2026-12-22).** `crates/midi` (midir), `src/lib/midi`, `src/stores/midi.ts`,
+`src/components/shell/midi-map.tsx`.
+
+- Rust opens every controller, looks for new ones every 2 s and passes on notes, controls and pitch bend in
+  batches. One that another program holds is shown with the reason and tried again.
+- **Changed from section 2.1:** the messages go to the page, not straight into the command queue. The page has
+  what they need (focus, held keys, beats, ranges, what is shown), and keys and mouse go the same way. A jog
+  wheel for scratching has to be measured before the same is decided for it.
+- Learning listens 250 ms, picks the control that moved most and finds the fine half (32 numbers further on).
+- Soft takeover: a fader is in charge once it meets the value on the screen, until something else changes that.
+- **Not tried with a real controller:** there is none here, and Windows has no MIDI loopback. The parsing is
+  tested, and in the app the page got the same events the Rust side sends.
+
+Next: jog wheels, lights on the controller, saving a mapping to a file and a ready-made one.
 
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)
 

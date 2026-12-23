@@ -1,5 +1,6 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
+import { ToggleGroup } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/lib/performance/keymap';
 import { cn } from '@/lib/utils';
 import { readLayout, useKeysStore } from '@/stores/keys';
+import { MidiDialog } from './midi-map';
 
 const GROUPS = [...new Set(COMMAND_IDS.map((id) => COMMANDS[id].group))].map((name) => ({
   name,
@@ -24,7 +26,7 @@ interface Change {
   old?: string;
 }
 
-function KeyDialog() {
+function KeyDialog({ tabs }: { tabs: ReactNode }) {
   const [change, setChange] = useState<Change | null>(null);
   const { bindings, layout, bind, unbind, reset, setOpen } = useKeysStore();
   const [pressed, setPressed] = useState<string | null>(null);
@@ -89,7 +91,8 @@ function KeyDialog() {
       }}
     >
       <header className="flex flex-col gap-1 border-b border-line p-4 pr-14">
-        <DialogTitle>Keys</DialogTitle>
+        <DialogTitle className="sr-only">Keys</DialogTitle>
+        {tabs}
         <DialogDescription>
           They act on the deck named in the top bar, and with Shift on the other one. Ctrl and the
           key of a hot cue clears it. Escape lets go of everything. Click a key to change it.
@@ -194,13 +197,40 @@ function KeyDialog() {
   );
 }
 
-/** All keys: what each one does, and which one it should be. */
+/** What the keys and the controls of a MIDI controller do, and the place to change it. */
 export function KeyMap() {
   const open = useKeysStore((s) => s.open);
   const setOpen = useKeysStore((s) => s.setOpen);
+  const [view, setView] = useState<'keys' | 'midi'>('keys');
+  const tabs = (
+    <ToggleGroup.Root
+      type="single"
+      value={view}
+      onValueChange={(value) => {
+        if (value === 'keys' || value === 'midi') setView(value);
+      }}
+      aria-label="What to map"
+      className="flex gap-1 self-start rounded-md bg-surface-2 p-1"
+    >
+      {(
+        [
+          ['keys', 'Keyboard'],
+          ['midi', 'MIDI controller'],
+        ] as const
+      ).map(([value, name]) => (
+        <ToggleGroup.Item
+          key={value}
+          value={value}
+          className="rounded px-3 py-1 text-sm font-semibold text-fg-muted hover:text-fg data-[state=on]:bg-surface-3 data-[state=on]:text-fg"
+        >
+          {name}
+        </ToggleGroup.Item>
+      ))}
+    </ToggleGroup.Root>
+  );
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {open && <KeyDialog />}
+      {open && (view === 'keys' ? <KeyDialog tabs={tabs} /> : <MidiDialog tabs={tabs} />)}
     </Dialog>
   );
 }

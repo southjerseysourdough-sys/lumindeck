@@ -6,6 +6,7 @@ import type { EqBand, MixerChannel, MixerSide } from '@/lib/engine/types';
 import { formatFilter } from '@/lib/performance/filter';
 import { CueButton } from './phones-panel';
 import {
+  EQ,
   setFader,
   setFilter,
   setTrim,
@@ -38,12 +39,12 @@ interface EqRowProps {
   letter: string;
   band: EqBand;
   legend: string;
-  initial: number;
 }
 
-function EqRow({ deck, letter, band, legend, initial }: EqRowProps) {
+function EqRow({ deck, letter, band, legend }: EqRowProps) {
   const { names, hint, aria } = useKeyLabels()(KILL_COMMANDS[band]);
-  const [db, setDb] = useMixerControl(initial, (value) => ({ type: 'eq', deck, band, db: value }));
+  const [useEq, , setEq] = EQ[band];
+  const db = useEq(deck);
   const killed = useKill(deck, band);
   return (
     <>
@@ -55,7 +56,9 @@ function EqRow({ deck, letter, band, legend, initial }: EqRowProps) {
         resetValue={0}
         format={formatEq}
         value={db}
-        onValueChange={setDb}
+        onValueChange={(next) => {
+          setEq(deck, next);
+        }}
       />
       <button
         type="button"
@@ -106,9 +109,9 @@ export function GearStrip({ deck, initial }: { deck: number; initial: MixerChann
             }}
           />
           <CueButton deck={deck} letter={letter} />
-          <EqRow {...eq} band="high" legend="Hi" initial={initial.eqDb.high} />
-          <EqRow {...eq} band="mid" legend="Mid" initial={initial.eqDb.mid} />
-          <EqRow {...eq} band="low" legend="Low" initial={initial.eqDb.low} />
+          <EqRow {...eq} band="high" legend="Hi" />
+          <EqRow {...eq} band="mid" legend="Mid" />
+          <EqRow {...eq} band="low" legend="Low" />
           <Knob
             label={`Channel ${letter} filter`}
             legend="Filter"

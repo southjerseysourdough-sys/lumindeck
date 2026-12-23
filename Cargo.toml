@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "crates/analysis", "crates/dsp", "crates/engine", "crates/library", "crates/stretch", "tools/fixtures"]
+members = ["src-tauri", "crates/analysis", "crates/dsp", "crates/engine", "crates/library", "crates/midi", "crates/stretch", "tools/fixtures"]
 
 [workspace.package]
 version = "0.6.0"
@@ -22,6 +22,7 @@ ebur128 = "0.1.11"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 lofty = "0.26.0"
+midir = "0.11.2"
 # Not 9: that needs xxhash-rust, whose license (BSL-1.0) is not on the list.
 notify = "8.2.0"
 thread-priority = "3.1.1"

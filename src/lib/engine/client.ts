@@ -1,5 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
+  MidiDevice,
   AnalysisProgress,
   AppInfo,
   Crate,
@@ -71,6 +72,7 @@ export const engine = {
   /** Goes back to the last loop. */
   reloop: (deck: number) => invoke<null>('reloop', { deck }),
   sync: (deck: number, on: boolean) => invoke<null>('sync', { deck, on }),
+  midiDevices: () => invoke<MidiDevice[]>('midi_devices'),
   reverse: (deck: number, on: boolean) => invoke<null>('reverse', { deck, on }),
   brake: (deck: number) => invoke<null>('brake', { deck }),
   /** Seconds the motors take to start and to brake. */

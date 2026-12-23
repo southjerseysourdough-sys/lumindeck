@@ -249,6 +249,21 @@
     "sampleRate": 48000,
     "trackId": 3
   },
+  "midi": [
+    {
+      "channel": 1,
+      "device": "Pad",
+      "kind": "control",
+      "number": 7,
+      "value": 127
+    }
+  ],
+  "midiDevices": [
+    {
+      "error": "busy",
+      "name": "Pad"
+    }
+  ],
   "mixerControls": [
     {
       "position": -0.5,

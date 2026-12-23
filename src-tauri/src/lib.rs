@@ -33,6 +33,21 @@ pub fn run() {
             state.analyse_library(Box::new(move |progress| {
                 let _ = handle.emit("library-analysis", progress);
             }));
+            let (devices, messages) = (app.handle().clone(), app.handle().clone());
+            let midi = state.midi.start(
+                move |now| {
+                    let now: Vec<ipc::MidiDeviceDto> = now.into_iter().map(Into::into).collect();
+                    let _ = devices.emit("midi-devices", now);
+                },
+                move |batch| {
+                    let batch: Vec<ipc::MidiMessageDto> =
+                        batch.into_iter().map(Into::into).collect();
+                    let _ = messages.emit("midi", batch);
+                },
+            );
+            if let Err(e) = midi {
+                eprintln!("MIDI: {e}");
+            }
             if let Some(folder) = commands::recordings(app.handle()) {
                 // Before there can be a new one.
                 lumindeck_engine::recording::rescue(&folder);
@@ -94,6 +109,7 @@ pub fn run() {
             commands::scratch_move,
             commands::scratch_release,
             commands::set_mixer,
+            commands::midi_devices,
             commands::reset_stats,
             commands::subscribe_engine,
             commands::start_recording,

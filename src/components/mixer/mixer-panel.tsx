@@ -5,6 +5,7 @@ import type { CrossfadeCurve, MixerSnapshot } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
 import { useKeyLabels } from '@/stores/keys';
 import { useCrossfaderPosition, usePerformanceStore } from '@/stores/performance';
+import { setMaster, useMaster } from '@/stores/tone';
 import { GearStrip } from './gear-strip';
 import { LedMeter } from './led-meter';
 import { LimitLamp } from './limit-lamp';
@@ -24,7 +25,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
     type: 'curve',
     curve: next,
   }));
-  const [master, setMaster] = useMixerControl(initial.masterDb, (db) => ({ type: 'master', db }));
+  const master = useMaster();
   const keys = useKeyLabels();
   if (!a || !b) return null;
 
@@ -49,7 +50,9 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
             max={0}
             resetValue={0}
             value={master}
-            onValueChange={setMaster}
+            onValueChange={(db) => {
+              setMaster(0, db);
+            }}
           />
           <LimitLamp />
           <div className="gear-meters">
@@ -65,7 +68,7 @@ function MixerControls({ initial }: { initial: MixerSnapshot }) {
         </section>
         <GearStrip deck={1} initial={b} />
       </div>
-      <PhonesPanel initial={initial.phones} />
+      <PhonesPanel />
       <div className="gear-cross-panel">
         <div className="gear-cross-switches">
           <ToggleGroup.Root

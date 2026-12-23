@@ -8,6 +8,8 @@ import type {
   HotCue,
   LibraryContents,
   LoadedTrack,
+  MidiDevice,
+  MidiMessage,
   MixerControl,
   MixerSnapshot,
   OutputChange,
@@ -46,6 +48,13 @@ function keysOf(value: object): string[] {
 }
 
 describe('IPC contract', () => {
+  it('agrees on MIDI', () => {
+    expect(contract.midiDevices).toEqual([{ name: 'Pad', error: 'busy' }] satisfies MidiDevice[]);
+    expect(contract.midi).toEqual([
+      { device: 'Pad', channel: 1, kind: 'control', number: 7, value: 127 },
+    ] satisfies MidiMessage[]);
+  });
+
   it('agrees on hot cues', () => {
     expect(contract.hotCue).toEqual({ seconds: 1.5, end: 3.5 } satisfies HotCue);
   });

@@ -2,10 +2,17 @@ import { Headphones } from 'lucide-react';
 import { ToggleGroup } from 'radix-ui';
 import { toast } from 'sonner';
 import { Knob } from '@/components/ui/knob';
-import { useMixerControl } from '@/hooks/use-engine-control';
 import { engine, errorMessage } from '@/lib/engine/client';
-import type { MixerControl, PhonesOutput, PhonesSnapshot } from '@/lib/engine/types';
+import type { MixerControl, PhonesOutput } from '@/lib/engine/types';
 import { useEngineStore } from '@/stores/engine';
+import { useKeyLabels } from '@/stores/keys';
+import {
+  setPhonesLevel,
+  setPhonesMix,
+  togglePhonesCue,
+  usePhonesLevel,
+  usePhonesMix,
+} from '@/stores/tone';
 
 const OUTPUTS: { value: PhonesOutput; name: string; label: string; title: string }[] = [
   { value: 'off', name: 'Off', label: 'Headphones off', title: 'No headphone sound' },
@@ -44,6 +51,7 @@ function send(control: MixerControl) {
  * another output device can take the headphones away.
  */
 export function CueButton({ deck, letter }: { deck: number; letter: string }) {
+  const keys = useKeyLabels()('phonesCue');
   const on = useEngineStore((s) => s.mixer?.channels[deck]?.cue ?? false);
   const routed = useEngineStore((s) => (s.mixer?.phones.output ?? 'off') !== 'off');
   return (
@@ -53,9 +61,14 @@ export function CueButton({ deck, letter }: { deck: number; letter: string }) {
       aria-label={`Channel ${letter} in the headphones`}
       aria-pressed={on}
       disabled={!routed}
-      title={routed ? 'Hear this channel in the headphones' : 'Choose a headphone output first'}
+      aria-keyshortcuts={keys.aria}
+      title={
+        routed
+          ? `Hear this channel in the headphones${keys.hint}`
+          : 'Choose a headphone output first'
+      }
       onClick={() => {
-        send({ type: 'cue', deck, on: !on });
+        togglePhonesCue(deck);
       }}
     >
       <Headphones aria-hidden />
@@ -64,14 +77,11 @@ export function CueButton({ deck, letter }: { deck: number; letter: string }) {
 }
 
 /** Headphone output, the balance between cued channels and master, and volume. */
-export function PhonesPanel({ initial }: { initial: PhonesSnapshot }) {
+export function PhonesPanel() {
   const output = useEngineStore((s) => s.mixer?.phones.output ?? 'off');
   const channels = useEngineStore((s) => s.appInfo?.output.info?.channels ?? 2);
-  const [mix, setMix] = useMixerControl(initial.mix, (value) => ({
-    type: 'phonesMix',
-    mix: value,
-  }));
-  const [level, setLevel] = useMixerControl(initial.levelDb, (db) => ({ type: 'phonesLevel', db }));
+  const mix = usePhonesMix();
+  const level = usePhonesLevel();
 
   return (
     <section className="gear-phones" aria-label="Headphones">
@@ -111,7 +121,9 @@ export function PhonesPanel({ initial }: { initial: PhonesSnapshot }) {
         fineStep={0.01}
         format={formatMix}
         value={mix}
-        onValueChange={setMix}
+        onValueChange={(value) => {
+          setPhonesMix(0, value);
+        }}
       />
       <Knob
         label="Headphone level"
@@ -120,7 +132,9 @@ export function PhonesPanel({ initial }: { initial: PhonesSnapshot }) {
         max={0}
         resetValue={-12}
         value={level}
-        onValueChange={setLevel}
+        onValueChange={(db) => {
+          setPhonesLevel(0, db);
+        }}
       />
     </section>
   );

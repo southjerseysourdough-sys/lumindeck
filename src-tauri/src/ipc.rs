@@ -9,6 +9,7 @@ use lumindeck_engine::{
     RecordingSnapshot, TrackInfo,
 };
 use lumindeck_library::{Crate, HotCue, Play, Scan, Track};
+use lumindeck_midi::{Device, Kind, Message};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
@@ -34,6 +35,54 @@ pub struct OutputState {
     pub error: Option<String>,
     /// Something to tell the user although audio is running.
     pub notice: Option<String>,
+}
+
+/// A MIDI controller that is connected.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MidiDeviceDto {
+    pub name: String,
+    /// Why nothing comes from it.
+    pub error: Option<String>,
+}
+
+impl From<Device> for MidiDeviceDto {
+    fn from(device: Device) -> Self {
+        Self {
+            name: device.name,
+            error: device.error,
+        }
+    }
+}
+
+/// What one knob, fader or button of a controller did.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MidiMessageDto {
+    pub device: String,
+    /// 1 to 16.
+    pub channel: u8,
+    /// `note`, `control` or `bend`.
+    pub kind: &'static str,
+    pub number: u8,
+    /// Up to 127, or up to 16,383 for `bend`.
+    pub value: u16,
+}
+
+impl From<Message> for MidiMessageDto {
+    fn from(message: Message) -> Self {
+        Self {
+            device: message.device.as_ref().to_owned(),
+            channel: message.channel,
+            kind: match message.kind {
+                Kind::Note => "note",
+                Kind::Control => "control",
+                Kind::Bend => "bend",
+            },
+            number: message.number,
+            value: message.value,
+        }
+    }
 }
 
 /// The result of changing the output settings.
@@ -462,6 +511,17 @@ mod tests {
                 library_error: None,
             },
             "trackFacts": facts,
+            "midiDevices": [MidiDeviceDto {
+                name: "Pad".into(),
+                error: Some("busy".into()),
+            }],
+            "midi": [MidiMessageDto {
+                device: "Pad".into(),
+                channel: 1,
+                kind: "control",
+                number: 7,
+                value: 127,
+            }],
             "library": LibraryDto {
                 folders: vec![FolderDto { path: "C:/music".into(), found: true }],
                 tracks: vec![LibraryTrackDto {

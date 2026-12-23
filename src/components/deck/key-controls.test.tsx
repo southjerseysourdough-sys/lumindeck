@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import { useEngineStore } from '@/stores/engine';
@@ -76,13 +76,29 @@ it('steps the key by semitones, stops at an octave and resets', async () => {
 });
 
 it('goes back when the engine refuses', async () => {
+  vi.mocked(engine.setKeyShift).mockRejectedValueOnce(new Error('busy'));
+  setDeck(false, 0);
+  render(<KeyControls deck={0} letter="A" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Deck A key up a semitone' }));
+  expect(screen.getByText('+1')).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.queryByText('+1')).toBeNull();
+  });
+});
+
+it('shows the key lock the engine has, also when it refuses to change it', async () => {
   vi.mocked(engine.setKeyLock).mockRejectedValueOnce(new Error('busy'));
   setDeck(false, 0);
   render(<KeyControls deck={0} letter="A" />);
   const lock = screen.getByRole('button', { name: 'Deck A key lock' });
   fireEvent.click(lock);
-  expect(lock.getAttribute('aria-pressed')).toBe('true');
   await waitFor(() => {
-    expect(lock.getAttribute('aria-pressed')).toBe('false');
+    expect(engine.setKeyLock).toHaveBeenCalledWith(0, true);
   });
+  expect(lock.getAttribute('aria-pressed')).toBe('false');
+  // Somebody else can change it as well: a controller, or the stress test.
+  act(() => {
+    setDeck(true, 0);
+  });
+  expect(lock.getAttribute('aria-pressed')).toBe('true');
 });

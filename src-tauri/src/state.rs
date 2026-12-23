@@ -232,6 +232,7 @@ pub struct AppState {
     watch: OnceLock<FolderWatch>,
     /// Analyses the tracks in the folders.
     queue: OnceLock<Queue>,
+    pub midi: lumindeck_midi::Controllers,
 }
 
 const POISONED: &str = "The audio state is unavailable; restart the app";

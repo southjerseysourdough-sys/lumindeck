@@ -1,9 +1,9 @@
 import { Knob } from '@/components/ui/knob';
-import { useMixerControl } from '@/hooks/use-engine-control';
 import type { FxKind, FxSnapshot } from '@/lib/engine/types';
 import { formatBeats } from '@/lib/performance/beats';
 import { useEngineStore } from '@/stores/engine';
 import { changeFx, toggleFx } from '@/stores/fx';
+import { setFxAmount, useFxAmount } from '@/stores/tone';
 import { useKeyLabels } from '@/stores/keys';
 
 const KINDS: { kind: FxKind; name: string; title: string; longest: number }[] = [
@@ -33,11 +33,7 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
   const beats = useEngineStore((s) => s.mixer?.fx[unit]?.beats ?? initial.beats);
   // Text, as a new list every time would draw this 60 times a second.
   const assigned = useEngineStore((s) => s.mixer?.fx[unit]?.decks.map(Number).join('') ?? '');
-  const [amount, setAmount] = useMixerControl(initial.amount, (value) => ({
-    type: 'fxAmount',
-    unit,
-    amount: value,
-  }));
+  const amount = useFxAmount(unit);
   const chosen = KINDS.find((k) => k.kind === kind);
   const lengths = LENGTHS.filter((l) => l <= (chosen?.longest ?? 4));
   const shorter = lengths.findLast((l) => l < beats);
@@ -110,7 +106,9 @@ function FxUnit({ unit, initial, decks }: { unit: number; initial: FxSnapshot; d
         fineStep={0.01}
         format={formatAmount}
         value={amount}
-        onValueChange={setAmount}
+        onValueChange={(value) => {
+          setFxAmount(unit, value);
+        }}
       />
       <div className="gear-fx-group gear-fx-decks" role="group" aria-label={`${name} decks`}>
         {['A', 'B'].slice(0, decks).map((letter, deck) => {

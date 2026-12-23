@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::ipc::{
     AnalysisDto, AppInfo, CrateDto, EngineEvent, HotCueDto, LibraryDto, LoadedTrackDto,
-    OutputChange, PlayDto, ScanDto, ScanProgress, TrackFactsDto,
+    MidiDeviceDto, OutputChange, PlayDto, ScanDto, ScanProgress, TrackFactsDto,
 };
 use crate::state::AppState;
 
@@ -489,6 +489,12 @@ pub fn set_mixer(state: State<'_, AppState>, change: MixerControl) -> CmdResult<
         return Err("This device has no outputs 3 and 4".into());
     }
     state.send(EngineCommand::Mixer(change))
+}
+
+/// The MIDI controllers that are connected. The `midi-devices` event tells when that changes.
+#[tauri::command]
+pub fn midi_devices(state: State<'_, AppState>) -> Vec<MidiDeviceDto> {
+    state.midi.devices().into_iter().map(Into::into).collect()
 }
 
 #[tauri::command]
