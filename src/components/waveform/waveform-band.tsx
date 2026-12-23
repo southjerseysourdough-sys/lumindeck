@@ -1,4 +1,4 @@
-import { ZoomIn, ZoomOut } from 'lucide-react';
+import { Palette, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useAnimationFrame } from '@/hooks/use-animation-frame';
 import { predictPosition } from '@/lib/engine/clock';
@@ -8,7 +8,13 @@ import { drawLoops, loopMarks } from '@/lib/waveform/loops';
 import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
 import { loopStart } from '@/stores/loops';
-import { deckWaveform, useFactsStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
+import {
+  deckWaveform,
+  useFactsStore,
+  useWaveColorStore,
+  useZoomStore,
+  ZOOM_SECONDS,
+} from '@/stores/waveforms';
 
 /**
  * One deck's sound sliding past a fixed playhead. The width shows time as it will be heard, so the
@@ -18,8 +24,14 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiles = useRef<ScrollingTiles | null>(null);
   const colors = useRef<BandColors | null>(null);
+  const choice = useWaveColorStore((s) => s.colors);
   const cues = useRef<{ hot: string[]; point: string } | null>(null);
   const drawn = useRef('');
+
+  useEffect(() => {
+    colors.current = bandColors(deck, choice);
+    drawn.current = '';
+  }, [deck, choice]);
 
   useAnimationFrame((nowMs) => {
     const canvas = canvasRef.current;
@@ -68,11 +80,11 @@ function ScrollingWaveform({ deck, letter }: { deck: number; letter: string }) {
     ctx.clearRect(0, 0, width, height);
     if (!shown) return;
     tiles.current ??= new ScrollingTiles();
-    colors.current ??= bandColors(deck);
+    colors.current ??= bandColors(deck, choice);
     const view = { width, height, centreSeconds, secondsPerPixel };
     tiles.current.draw(ctx, shown.bins, view, colors.current, shown.trackId);
     if (tempo) drawGrid(ctx, tempo, view, dpr);
-    cues.current ??= { hot: cueColors(), point: bandColors(deck)[1] };
+    cues.current ??= { hot: cueColors(), point: bandColors(deck, 'deck')[1] };
     const marks = cueMarks(hotCues, cueSeconds, cues.current.hot, cues.current.point);
     const leftSeconds = centreSeconds - (width / 2) * secondsPerPixel;
     const area = { width, height, leftSeconds, secondsPerPixel };
@@ -96,6 +108,8 @@ export function WaveformBand({ deckCount }: { deckCount: number }) {
   const zoom = useZoomStore((s) => s.zoom);
   const zoomBy = useZoomStore((s) => s.zoomBy);
   const seconds = String(ZOOM_SECONDS[zoom]);
+  const byBand = useWaveColorStore((s) => s.colors === 'bands');
+  const toggleColors = useWaveColorStore((s) => s.toggle);
 
   // React's own wheel listener is passive, so it could not stop the page from scrolling.
   useEffect(() => {
@@ -124,7 +138,7 @@ export function WaveformBand({ deckCount }: { deckCount: number }) {
         ))}
         <span className="wave-playhead" aria-hidden />
       </div>
-      <div className="wave-zoom" role="group" aria-label="Waveform zoom">
+      <div className="wave-zoom" role="group" aria-label="Waveform view">
         <button
           type="button"
           aria-label="Zoom in"
@@ -146,6 +160,19 @@ export function WaveformBand({ deckCount }: { deckCount: number }) {
           }}
         >
           <ZoomOut aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label="A colour for each band"
+          aria-pressed={byBand}
+          title={
+            byBand
+              ? 'Lows are red, mids green, highs white. Click for the colours of the decks.'
+              : 'Click for a colour for each band: lows red, mids green, highs white.'
+          }
+          onClick={toggleColors}
+        >
+          <Palette aria-hidden />
         </button>
       </div>
     </section>

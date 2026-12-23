@@ -1,6 +1,6 @@
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
+import { useWaveColorStore, useZoomStore, ZOOM_SECONDS } from '@/stores/waveforms';
 import { WaveformBand } from './waveform-band';
 
 beforeEach(() => {
@@ -22,6 +22,17 @@ it('shows a lane per deck and stops zooming at both ends', () => {
   ZOOM_SECONDS.forEach(() => fireEvent.click(wider));
   expect(useZoomStore.getState().zoom).toBe(ZOOM_SECONDS.length - 1);
   expect(wider.disabled).toBe(true);
+});
+
+it('changes the colours of the waveforms', () => {
+  render(<WaveformBand deckCount={2} />);
+  const button = screen.getByRole('button', { name: 'A colour for each band' });
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(button);
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+  expect(useWaveColorStore.getState().colors).toBe('bands');
+  fireEvent.click(button);
+  expect(useWaveColorStore.getState().colors).toBe('deck');
 });
 
 it('zooms with the wheel, adds up small turns and keeps the page still', () => {

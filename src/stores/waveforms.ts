@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 import { engine, errorMessage } from '@/lib/engine/client';
 import type { TrackFacts } from '@/lib/engine/types';
 import type { KeyNotation } from '@/lib/performance/key';
+import type { WaveColors } from '@/lib/waveform/draw';
 import { BINS_PER_SECOND, WaveformBins } from '@/lib/waveform/bins';
 import { useTracksStore } from '@/stores/tracks';
 
@@ -56,6 +57,23 @@ function setProgress(deck: number, { bins, seconds }: DeckWaveform): void {
       : Math.min(100, Math.floor((bins.count / BINS_PER_SECOND / seconds) * 100));
   useProgressStore.setState((s) => ({ decks: { ...s.decks, [deck]: percent } }));
 }
+
+interface WaveColorState {
+  colors: WaveColors;
+  toggle: () => void;
+}
+
+export const useWaveColorStore = create<WaveColorState>()(
+  persist(
+    (set) => ({
+      colors: 'deck',
+      toggle: () => {
+        set((s) => ({ colors: s.colors === 'deck' ? 'bands' : 'deck' }));
+      },
+    }),
+    { name: 'wave-colors' },
+  ),
+);
 
 interface NotationState {
   notation: KeyNotation;

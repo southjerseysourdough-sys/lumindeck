@@ -850,7 +850,13 @@ map, editable in settings, help overlay.
 the standard, pads from 36, a channel for each deck. A mapping for one kind of controller is one more entry with the
 names it fits; it is offered first. None is in there yet, because each needs the real thing to try.
 
-Next: lights on the controller. How long a real wheel takes until it is heard can only be
+**Waveform colours built (2026-12-22),** the last setting the brief asks for: a hue for each deck, or one for each
+band (`--wave-bands-*` in `src/index.css`), switched next to the zoom.
+
+**CI split (2026-12-22):** lint, Rust tests and the release build run at the same time, with the same checks.
+
+Everything the brief asks of this phase is there. Before v0.7.0: a try with a real controller. Not asked for, but
+useful: lights on the controller. How long a real wheel takes until it is heard can only be
 measured with one.
 
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)

@@ -36,6 +36,10 @@
   --wave-b-low: #17608c;
   --wave-b-mid: #4fbdf7;
   --wave-b-high: #e8f7ff;
+  /* The other choice: one hue per band, the same on both decks. */
+  --wave-bands-low: #d8452e;
+  --wave-bands-mid: #4fc36a;
+  --wave-bands-high: #cfe4ff;
   --ok: #6fdc8c;
   --warn: #ffcc4d;
   --danger: #ff6464;

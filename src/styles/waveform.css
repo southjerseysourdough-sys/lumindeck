@@ -55,6 +55,10 @@
   color: var(--fg);
 }
 
+.wave-zoom button[aria-pressed='true'] {
+  color: var(--lumen);
+}
+
 .wave-zoom button:disabled {
   opacity: 0.35;
 }

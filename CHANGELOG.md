@@ -18,6 +18,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Jog wheels: turn yours once while the app watches, and it knows how it counts. With a hand on top you scratch,
   from the side you nudge, and on a stopped deck you find a cue in fine steps. In CDJ mode it only nudges.
 - Key lock and a channel in the headphones can have a key.
+- Waveforms can have a colour for each band (lows red, mids green, highs white) instead of one for each deck: the
+  palette next to the zoom.
 
 ## [0.6.0] - 2026-12-22
 

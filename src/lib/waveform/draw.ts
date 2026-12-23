@@ -7,11 +7,14 @@ export type BandColors = readonly [string, string, string];
 /** Lows are the tall body, highs the bright core: each band is drawn a little shorter. */
 const BAND_HEIGHT = [1, 0.82, 0.62] as const;
 
+/** A hue for each deck, or one for each band. */
+export type WaveColors = 'deck' | 'bands';
+
 /** Reads a deck's band colours from the design tokens. */
-export function bandColors(deck: number): BandColors {
+export function bandColors(deck: number, choice: WaveColors): BandColors {
+  const set = choice === 'bands' ? 'bands' : deck === 1 ? 'b' : 'a';
   const style = getComputedStyle(document.documentElement);
-  const read = (band: string) =>
-    style.getPropertyValue(`--wave-${deck === 1 ? 'b' : 'a'}-${band}`).trim();
+  const read = (band: string) => style.getPropertyValue(`--wave-${set}-${band}`).trim();
   return [read('low'), read('mid'), read('high')];
 }
 

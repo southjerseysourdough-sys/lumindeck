@@ -10,7 +10,7 @@ import { drawLoops, loopMarks } from '@/lib/waveform/loops';
 import { deckCues } from '@/stores/cues';
 import { deckSnapshot, engineClock } from '@/stores/engine';
 import { loopStart } from '@/stores/loops';
-import { deckWaveform } from '@/stores/waveforms';
+import { deckWaveform, useWaveColorStore } from '@/stores/waveforms';
 
 interface PositionBarProps {
   deck: number;
@@ -36,6 +36,7 @@ export function PositionBar({ deck, disabled, compact = false, onSeek }: Positio
   const lastAria = useRef({ second: -1, duration: -1 });
   const colors = useRef({ line: '', head: '', glow: '' });
   const bands = useRef<BandColors>(['', '', '']);
+  const choice = useWaveColorStore((s) => s.colors);
   const cues = useRef<string[]>([]);
   const picture = useRef<{ key: string; canvas: OffscreenCanvas } | null>(null);
 
@@ -45,9 +46,9 @@ export function PositionBar({ deck, disabled, compact = false, onSeek }: Positio
       head: cssVar(deck === 1 ? '--deck-b' : '--lumen-bright'),
       glow: cssVar(deck === 1 ? '--deck-b' : '--lumen'),
     };
-    bands.current = bandColors(deck);
+    bands.current = bandColors(deck, choice);
     cues.current = cueColors();
-  }, [deck]);
+  }, [deck, choice]);
 
   useAnimationFrame((nowMs) => {
     const canvas = canvasRef.current;
@@ -95,7 +96,7 @@ export function PositionBar({ deck, disabled, compact = false, onSeek }: Positio
       if (waveform && waveform.trackId === snap?.trackId) {
         const { bins, trackId } = waveform;
         const binsPerPixel = ((total / sampleRate) * BINS_PER_SECOND) / width;
-        const key = [trackId, bins.count, width, height, binsPerPixel].join(' ');
+        const key = [trackId, bins.count, width, height, binsPerPixel, ...bands.current].join(' ');
         if (picture.current?.key !== key) {
           const drawing = new OffscreenCanvas(width, height);
           const pen = drawing.getContext('2d');
