@@ -846,7 +846,11 @@ map, editable in settings, help overlay.
 - A file ends in `.lumindeck-midi` and is JSON. The page can write nothing else. What this version does not know
   is left out when it is read; loading can be undone.
 
-Next: a ready-made mapping, and lights on the controller. How long a real wheel takes until it is heard can only be
+**Ready-made mapping built (2026-12-22).** `src/lib/midi/presets.ts` has "General MIDI": numbers with a meaning in
+the standard, pads from 36, a channel for each deck. A mapping for one kind of controller is one more entry with the
+names it fits; it is offered first. None is in there yet, because each needs the real thing to try.
+
+Next: lights on the controller. How long a real wheel takes until it is heard can only be
 measured with one.
 
 ### Phase 8: Design polish (`phase-8-polish`, v0.8.0)

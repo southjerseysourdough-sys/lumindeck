@@ -34,23 +34,27 @@ export function parseMapping(content: unknown): Mapping {
   return known;
 }
 
+/** Puts another mapping in place of the one a controller has. It can be taken back. */
+export function replaceMapping(device: string, mapping: Mapping): void {
+  const { change } = useMidiStore.getState();
+  const before = deviceMapping(useMidiStore.getState(), device);
+  change(device, () => mapping);
+  toast(`${String(Object.keys(mapping).length)} controls set`, {
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        change(device, () => before);
+      },
+    },
+  });
+}
+
 /** Puts a mapping from a file in place of the one a controller has. */
 export async function importMapping(device: string): Promise<void> {
   try {
     const path = await open({ multiple: false, filters: FILTERS });
     if (path === null) return;
-    const mapping = parseMapping(await engine.readMapping(path));
-    const before = deviceMapping(useMidiStore.getState(), device);
-    const { change } = useMidiStore.getState();
-    change(device, () => mapping);
-    toast(`${String(Object.keys(mapping).length)} controls set`, {
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          change(device, () => before);
-        },
-      },
-    });
+    replaceMapping(device, parseMapping(await engine.readMapping(path)));
   } catch (error) {
     toast.error('Could not read the mapping', { description: errorMessage(error) });
   }

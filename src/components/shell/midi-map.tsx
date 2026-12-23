@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { exportMapping, importMapping } from '@/lib/midi/files';
+import { exportMapping, importMapping, replaceMapping } from '@/lib/midi/files';
 import { LEVEL_IDS, LEVELS } from '@/lib/midi/levels';
 import {
   perDeckCommand,
@@ -10,6 +10,7 @@ import {
   type Mapping,
   type Target,
 } from '@/lib/midi/mapping';
+import { presetFor } from '@/lib/midi/presets';
 import { COMMAND_IDS, COMMANDS } from '@/lib/performance/keymap';
 import { cn } from '@/lib/utils';
 import { useKeysStore } from '@/stores/keys';
@@ -148,6 +149,9 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
   const device = devices.find(({ name }) => name === chosen) ?? devices[0];
   const mapping = useMidiStore((s) => deviceMapping(s, device?.name ?? ''));
 
+  const empty = Object.keys(mapping).length === 0;
+  const preset = device && presetFor(device.name);
+
   // The controller goes back to work when the dialog closes.
   useEffect(
     () => () => {
@@ -191,6 +195,21 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
         {device && devices.length === 1 && <p className="text-sm text-fg">{device.name}</p>}
         {device?.error != null && <p className="text-sm text-warn">{device.error}.</p>}
       </header>
+      {device && preset && empty && !learning && (
+        <div className="flex items-center gap-4 border-b border-line p-4 text-sm text-fg-muted">
+          <p className="flex-1">
+            <span className="font-semibold text-fg">{preset.name}.</span> {preset.detail}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              replaceMapping(device.name, preset.mapping);
+            }}
+          >
+            Start with this
+          </Button>
+        </div>
+      )}
       {device && (
         <div className="min-h-0 columns-2 gap-8 overflow-auto p-4">
           {GROUPS.map((group) => (
@@ -240,7 +259,7 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
             </Button>
             <Button
               variant="ghost"
-              disabled={Object.keys(mapping).length === 0}
+              disabled={empty}
               onClick={() => {
                 void exportMapping(device.name);
               }}

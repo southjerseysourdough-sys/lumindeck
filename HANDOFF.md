@@ -83,7 +83,10 @@ provides an inert stub for every Vitest run.
 2. Owner: load real tracks and compare BPM, grid and key with what you know. Only synthetic music has
    been measured. Tunables are the constants at the top of `grid.rs` and `bars.rs`.
 3. Owner, by ear: the effects with real music. Tunables are the constants in `crates/dsp/src/fx.rs`.
-4. **Next session starts here:** phase 7 (MIDI and keyboard) on `phase-7-midi`. See PLAN.md.
+4. Owner: try a real MIDI controller. Only a simulated one was used so far (open the keys with `/`, then "MIDI
+   controller"). Check that it is found, learns, scratches, and comes back after it was unplugged.
+5. **Next session starts here:** phase 7 (MIDI and keyboard) on `phase-7-midi`. Keys, learning, jog wheels,
+   mapping files and a general mapping are built; lights on the controller are open. See PLAN.md.
 
 ## Session log
 
@@ -113,3 +116,4 @@ provides an inert stub for every Vitest run.
 | 2026-12-22 | Claude Code | Phase 5: mixing hints, filters, rating, crates, prepare, history, moved files, covers.                        |
 | 2026-12-22 | Claude Code | Released v0.5.0. Started phase 6: recording to WAV and FLAC, and the effects.                                 |
 | 2026-12-22 | Claude Code | Finished phase 6: effect keys and the stress test. Released v0.6.0.                                           |
+| 2026-12-22 | Claude Code | Started phase 7: changeable keys, MIDI learn, jog wheels, mapping files.                                      |
