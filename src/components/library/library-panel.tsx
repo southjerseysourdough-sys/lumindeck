@@ -1,25 +1,17 @@
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Folder, FolderPlus, ListFilter, Pause, Play, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { LibraryTrack, ScanProgress } from '@/lib/engine/types';
 import { countFilters, filterTracks } from '@/lib/library/filter';
 import { asRows, inOrder, viewTracks } from '@/lib/library/view';
+import { useSettingsStore } from '@/stores/settings';
 import { pauseAnalysis, pickFolder, useLibraryStore } from '@/stores/library';
 import { useCratesStore } from '@/stores/crates';
 import { useHistoryStore } from '@/stores/history';
 import { useMixReference } from '@/stores/mix-reference';
 import { FilterRow } from './filter-row';
 import { FitsDeck } from './fits-deck';
-import { FoldersDialog } from './folders-dialog';
 import { handleListKey } from './list-keys';
 import { Sources } from './sources';
 import { TrackList } from './track-list';
@@ -154,7 +146,7 @@ export function LibraryPanel() {
   const toggleFilters = useLibraryStore((s) => s.toggleFilters);
   const reference = useMixReference();
   const filtersOn = countFilters(filters);
-  const [foldersOpen, setFoldersOpen] = useState(false);
+  const showSettings = useSettingsStore((s) => s.show);
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const listed = useMemo(() => {
@@ -252,7 +244,7 @@ export function LibraryPanel() {
           variant="outline"
           className="h-9"
           onClick={() => {
-            setFoldersOpen(true);
+            showSettings('folders');
           }}
         >
           <Folder />
@@ -283,7 +275,6 @@ export function LibraryPanel() {
           </TrackList>
         </div>
       )}
-      <FoldersDialog open={foldersOpen} onOpenChange={setFoldersOpen} />
     </section>
   );
 }

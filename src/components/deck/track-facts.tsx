@@ -71,7 +71,8 @@ export function TrackFacts({ deck, letter }: DeckProps) {
     <div className="deck-facts" aria-busy={waiting}>
       <span className="deck-fact">
         <span className="deck-fact-label">BPM</span>
-        <output aria-label={`Deck ${letter} tempo`} title={tempoHint}>
+        {/* Not read out by itself: it changes all the time while the pitch moves. */}
+        <output aria-live="off" aria-label={`Deck ${letter} tempo`} title={tempoHint}>
           {playing ?? none}
         </output>
       </span>

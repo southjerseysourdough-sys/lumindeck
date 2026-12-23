@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { useKeysStore } from '@/stores/keys';
-import { KeyMap } from './key-map';
+import { useSettingsStore } from '@/stores/settings';
+import { Settings } from './settings';
 
 const press = (code: string, key = code) => {
   fireEvent.keyDown(document.activeElement ?? document.body, { code, key });
@@ -16,12 +17,12 @@ const keysOf = (id: 'loop' | 'sync' | 'cut') => useKeysStore.getState().bindings
 
 beforeEach(() => {
   useKeysStore.getState().reset();
-  useKeysStore.getState().setOpen(true);
-  render(<KeyMap />);
+  useSettingsStore.getState().show('keys');
+  render(<Settings />);
 });
 afterEach(() => {
   useKeysStore.getState().reset();
-  useKeysStore.getState().setOpen(false);
+  useSettingsStore.getState().close();
 });
 
 it('gives a command another key and says which one lost it', () => {
@@ -49,15 +50,32 @@ it('ends a change with Escape, and closes with the next one', () => {
   click('Change Q, Loop on or off');
   press('Escape');
   expect(screen.queryByText('Press a key')).toBeNull();
-  expect(useKeysStore.getState().open).toBe(true);
+  expect(useSettingsStore.getState().open).toBe(true);
   press('Escape');
-  expect(useKeysStore.getState().open).toBe(false);
+  expect(useSettingsStore.getState().open).toBe(false);
 });
 
 it('shows what a pressed key does', () => {
-  fireEvent.keyDown(screen.getByRole('dialog'), { code: 'KeyV', key: 'v' });
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'Keyboard' }), { code: 'KeyV', key: 'v' });
   const lit = document.querySelector<HTMLElement>('[data-pressed]');
   expect(lit && within(lit).getByText('Spinback')).toBeTruthy();
   press('Slash', '/');
-  expect(useKeysStore.getState().open).toBe(false);
+  expect(useSettingsStore.getState().open).toBe(false);
+});
+
+it('goes from page to page with the arrows, and opens where it was', async () => {
+  const tab = (name: string) => screen.getByRole('tab', { name });
+  act(() => {
+    tab('Keyboard').focus();
+  });
+  fireEvent.keyDown(tab('Keyboard'), { code: 'ArrowUp', key: 'ArrowUp' });
+  expect(await screen.findByRole('heading', { name: 'Platters' })).toBeTruthy();
+  act(() => {
+    useSettingsStore.getState().close();
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  act(() => {
+    useSettingsStore.getState().show();
+  });
+  expect(tab('Platters').getAttribute('aria-selected')).toBe('true');
 });

@@ -6,9 +6,11 @@ import { errorMessage } from '@/lib/engine/client';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { applyOutput } from '@/stores/output';
+import { useSettingsStore } from '@/stores/settings';
 
 /** Tells the user when audio could not start, has stopped, or runs on another device than saved. */
-export function OutputAlert({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function OutputAlert() {
+  const showSettings = useSettingsStore((s) => s.show);
   const output = useEngineStore((s) => s.appInfo?.output ?? null);
   const lost = useEngineStore((s) => s.stats?.streamLost ?? false);
   const [retrying, setRetrying] = useState(false);
@@ -55,7 +57,12 @@ export function OutputAlert({ onOpenSettings }: { onOpenSettings: () => void }) 
           {retrying ? 'Restarting…' : 'Restart audio'}
         </Button>
       )}
-      <Button variant="secondary" onClick={onOpenSettings}>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          showSettings('sound');
+        }}
+      >
         Audio settings
       </Button>
     </div>

@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { exportMapping, importMapping, replaceMapping } from '@/lib/midi/files';
 import { LEVEL_IDS, LEVELS } from '@/lib/midi/levels';
 import {
@@ -13,8 +12,9 @@ import {
 import { presetFor } from '@/lib/midi/presets';
 import { COMMAND_IDS, COMMANDS } from '@/lib/performance/keymap';
 import { cn } from '@/lib/utils';
-import { useKeysStore } from '@/stores/keys';
 import { changeBinding, clearTarget, deviceMapping, useMidiStore } from '@/stores/midi';
+import { useSettingsStore } from '@/stores/settings';
+import { SettingsFooter, SettingsHeader } from './settings-page';
 
 /** What to do with the control that is to be found. */
 function askFor(target: Target): string {
@@ -140,17 +140,33 @@ function Change({ device, mapping }: { device: string; mapping: Mapping }) {
   );
 }
 
-export function MidiDialog({ tabs }: { tabs: ReactNode }) {
+/** What the controls of a MIDI controller do, and the place to change it. */
+export function MidiSettings() {
+  const close = useSettingsStore((s) => s.close);
   const devices = useMidiStore((s) => s.devices);
   const learning = useMidiStore((s) => s.learning);
   const learn = useMidiStore((s) => s.learn);
-  const setOpen = useKeysStore((s) => s.setOpen);
   const [chosen, setChosen] = useState<string | null>(null);
   const device = devices.find(({ name }) => name === chosen) ?? devices[0];
   const mapping = useMidiStore((s) => deviceMapping(s, device?.name ?? ''));
 
   const empty = Object.keys(mapping).length === 0;
   const preset = device && presetFor(device.name);
+
+  // Before the dialog, which would close.
+  useEffect(() => {
+    if (!learning) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      learn('', null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [learning, learn]);
 
   // The controller goes back to work when the dialog closes.
   useEffect(
@@ -161,22 +177,13 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
   );
 
   return (
-    <DialogContent
-      className="w-[min(1000px,calc(100vw-2rem))]"
-      onEscapeKeyDown={(event) => {
-        if (!learning) return;
-        event.preventDefault();
-        learn('', null);
-      }}
-    >
-      <header className="flex flex-col gap-1 border-b border-line p-4 pr-14">
-        <DialogTitle className="sr-only">MIDI controller</DialogTitle>
-        {tabs}
-        <DialogDescription>
+    <>
+      <SettingsHeader title="MIDI controller">
+        <p className="text-sm text-fg-muted">
           {device
             ? 'Click a field, then move the knob or press the button it should have. A knob or fader takes over once it reaches the value on the screen, so nothing jumps.'
             : 'No controller found. Connect one and it shows up here by itself.'}
-        </DialogDescription>
+        </p>
         {devices.length > 1 && (
           <select
             aria-label="Controller"
@@ -194,7 +201,7 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
         )}
         {device && devices.length === 1 && <p className="text-sm text-fg">{device.name}</p>}
         {device?.error != null && <p className="text-sm text-warn">{device.error}.</p>}
-      </header>
+      </SettingsHeader>
       {device && preset && empty && !learning && (
         <div className="flex items-center gap-4 border-b border-line p-4 text-sm text-fg-muted">
           <p className="flex-1">
@@ -211,42 +218,44 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
       {device && (
-        <div className="min-h-0 columns-2 gap-8 overflow-auto p-4">
-          {GROUPS.map((group) => (
-            <section key={group.name} className="mb-4 break-inside-avoid">
-              <h3 className="mb-1 flex gap-1 px-1.5 text-xs font-semibold text-fg-subtle">
-                <span className="flex-1">{group.name}</span>
-                {group.rows.some((row) => row.targets.length > 1) &&
-                  ['A', 'B'].map((letter) => (
-                    <span key={letter} className="w-24 text-center">
-                      Deck {letter}
-                    </span>
-                  ))}
-              </h3>
-              <ul>
-                {group.rows.map((row) => (
-                  <li
-                    key={row.name}
-                    className="flex min-h-7 items-center gap-1 px-1.5 text-sm text-fg-muted"
-                  >
-                    <span className="flex-1">{row.name}</span>
-                    {row.targets.map((target) => (
-                      <Cell
-                        key={target.deck ?? 'all'}
-                        row={row}
-                        target={target}
-                        mapping={mapping}
-                        device={device.name}
-                      />
+        <div className="min-h-0 overflow-auto p-4">
+          <div className="columns-2 gap-8">
+            {GROUPS.map((group) => (
+              <section key={group.name} className="mb-4 break-inside-avoid">
+                <h4 className="mb-1 flex gap-1 px-1.5 text-xs font-semibold text-fg-subtle">
+                  <span className="flex-1">{group.name}</span>
+                  {group.rows.some((row) => row.targets.length > 1) &&
+                    ['A', 'B'].map((letter) => (
+                      <span key={letter} className="w-24 text-center">
+                        Deck {letter}
+                      </span>
                     ))}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+                </h4>
+                <ul>
+                  {group.rows.map((row) => (
+                    <li
+                      key={row.name}
+                      className="flex min-h-7 items-center gap-1 px-1.5 text-sm text-fg-muted"
+                    >
+                      <span className="flex-1">{row.name}</span>
+                      {row.targets.map((target) => (
+                        <Cell
+                          key={target.deck ?? 'all'}
+                          row={row}
+                          target={target}
+                          mapping={mapping}
+                          device={device.name}
+                        />
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       )}
-      <footer className="flex items-center gap-2 border-t border-line p-4">
+      <SettingsFooter>
         {device && !learning && (
           <>
             <Button
@@ -270,14 +279,8 @@ export function MidiDialog({ tabs }: { tabs: ReactNode }) {
         )}
         {device && <Change device={device.name} mapping={mapping} />}
         <span className="flex-1" />
-        <Button
-          onClick={() => {
-            setOpen(false);
-          }}
-        >
-          Done
-        </Button>
-      </footer>
-    </DialogContent>
+        <Button onClick={close}>Done</Button>
+      </SettingsFooter>
+    </>
   );
 }

@@ -179,7 +179,7 @@ export function PositionBar({ deck, disabled, compact = false, onSeek }: Positio
       ref={canvasRef}
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      aria-label="Track position"
+      aria-label={`Deck ${deck === 1 ? 'B' : 'A'} track position`}
       aria-valuemin={0}
       aria-disabled={disabled}
       className={cn(

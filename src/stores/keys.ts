@@ -15,9 +15,6 @@ interface KeysState {
   bindings: Bindings;
   /** What the keys of this keyboard have printed on them. */
   layout: ReadonlyMap<string, string>;
-  /** The overview of all keys is open. */
-  open: boolean;
-  setOpen: (open: boolean) => void;
   bind: (id: CommandId, code: string, old?: string) => void;
   unbind: (id: CommandId, code: string) => void;
   reset: () => void;
@@ -46,10 +43,6 @@ export const useKeysStore = create<KeysState>()(
     (set) => ({
       bindings: DEFAULT_BINDINGS,
       layout: new Map(),
-      open: false,
-      setOpen: (open) => {
-        set({ open });
-      },
       bind: (id, code, old) => {
         set((s) => ({ bindings: bind(s.bindings, id, code, old) }));
       },

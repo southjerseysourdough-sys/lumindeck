@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
+import { rise } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
@@ -24,9 +25,10 @@ function DialogContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
       <DialogPrimitive.Content
+        ref={rise}
         onOpenAutoFocus={focusChosen}
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[min(560px,calc(100vw-2rem))] -translate-1/2 flex-col rounded-lg border border-line-strong bg-surface-1 shadow-2xl',
+          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[min(560px,calc(100vw-2rem))] -translate-1/2 flex-col rounded-lg border border-line-strong bg-surface-1 shadow-2xl outline-none',
           className,
         )}
         {...props}

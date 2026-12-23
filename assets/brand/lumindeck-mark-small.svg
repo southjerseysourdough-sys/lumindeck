@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- For 16 to 32 px: no glow, a heavier ring and a larger dot. -->
+  <defs>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd38a"/>
+      <stop offset="100%" stop-color="#ff8a3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="200" fill="#0c0b0a"/>
+  <circle cx="512" cy="512" r="336" fill="none" stroke="#4a4038" stroke-width="128"/>
+  <circle cx="512" cy="512" r="336" fill="none" stroke="url(#ring)" stroke-width="128"
+          stroke-dasharray="1583 528" transform="rotate(-90 512 512)"/>
+  <circle cx="512" cy="512" r="104" fill="#ffd38a"/>
+</svg>

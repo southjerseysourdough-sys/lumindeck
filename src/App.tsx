@@ -8,9 +8,10 @@ import { DragGhost } from '@/components/library/drag-ghost';
 import { LibraryPanel } from '@/components/library/library-panel';
 import { FxBar } from '@/components/mixer/fx-bar';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
-import { AudioSettings } from '@/components/shell/audio-settings';
-import { KeyMap } from '@/components/shell/key-map';
-import { PlatterSettings } from '@/components/shell/platter-settings';
+import { Announcer } from '@/components/shell/announcer';
+import { Settings } from '@/components/shell/settings';
+import { Splash } from '@/components/shell/splash';
+import { Welcome } from '@/components/shell/welcome';
 import { OutputAlert } from '@/components/shell/output-alert';
 import { StatsPanel } from '@/components/shell/stats-panel';
 import { TopBar } from '@/components/shell/top-bar';
@@ -31,6 +32,7 @@ import { startLibrary, useLibraryStore } from '@/stores/library';
 import { startMidi } from '@/stores/midi';
 import { startMixReference } from '@/stores/mix-reference';
 import { startPitchFollow } from '@/stores/pitch';
+import { startWelcome } from '@/stores/welcome';
 import { startMotorSync } from '@/stores/platter';
 
 function isAudioPath(path: string): boolean {
@@ -44,8 +46,8 @@ export function App() {
   const ingest = useEngineStore((s) => s.ingest);
   const load = useTracksStore((s) => s.load);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [plattersOpen, setPlattersOpen] = useState(false);
+  /** The engine has answered, whatever it said. */
+  const [started, setStarted] = useState(false);
   const [dropping, setDropping] = useState(false);
   const browsing = useLibraryStore((s) => s.open);
   const moves = useLibraryStore((s) => s.moves);
@@ -62,6 +64,7 @@ export function App() {
   useEffect(() => startPitchFollow(), []);
   useEffect(() => startMotorSync(), []);
   useEffect(() => startLibrary(), []);
+  useEffect(() => startWelcome(), []);
   useEffect(() => startHistory(), []);
   useEffect(() => startRecordingNews(), []);
   useEffect(() => {
@@ -92,6 +95,9 @@ export function App() {
       })
       .catch((error: unknown) => {
         toast.error('Could not reach the engine', { description: errorMessage(error) });
+      })
+      .finally(() => {
+        if (!cancelled) setStarted(true);
       });
     return () => {
       cancelled = true;
@@ -125,9 +131,6 @@ export function App() {
   }, [engineUp, load]);
 
   const deckCount = appInfo?.deckCount ?? 0;
-  const openSettings = () => {
-    setSettingsOpen(true);
-  };
 
   return (
     <TooltipProvider delayDuration={400}>
@@ -137,10 +140,6 @@ export function App() {
           onToggleStats={() => {
             setStatsOpen((v) => !v);
           }}
-          onOpenSettings={openSettings}
-          onOpenPlatters={() => {
-            setPlattersOpen(true);
-          }}
         />
         <main
           data-browsing={browsing || undefined}
@@ -149,7 +148,7 @@ export function App() {
             dropping && 'bg-surface-1',
           )}
         >
-          <OutputAlert onOpenSettings={openSettings} />
+          <OutputAlert />
           {deckCount > 0 && <WaveformBand deckCount={deckCount} />}
           {deckCount > 0 && !browsing && <FxBar deckCount={deckCount} />}
           {deckCount > 0 && (
@@ -172,9 +171,10 @@ export function App() {
           {statsOpen && <StatsPanel />}
         </main>
       </div>
-      <AudioSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <PlatterSettings open={plattersOpen} onOpenChange={setPlattersOpen} />
-      <KeyMap />
+      <Settings />
+      <Welcome />
+      <Announcer deckCount={deckCount} />
+      <Splash name={appInfo?.name ?? ''} ready={started} />
       <DragGhost />
       <Toaster position="bottom-right" />
     </TooltipProvider>

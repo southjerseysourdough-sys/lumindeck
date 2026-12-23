@@ -1366,3 +1366,15 @@
     padding-block: 6px 4px;
   }
 }
+
+/* With a contrast theme Windows takes away backgrounds, and with them the marks on knobs, the grips of
+   faders and the lights. The gear keeps its own colours, which are light on dark already. */
+@media (forced-colors: active) {
+  .gear-mixer,
+  .gear-plinth,
+  .gear-pads,
+  .gear-loop-row,
+  .gear-key-row {
+    forced-color-adjust: none;
+  }
+}

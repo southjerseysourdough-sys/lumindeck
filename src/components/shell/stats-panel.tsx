@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { engine, errorMessage } from '@/lib/engine/client';
+import { rise } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { gapExceededQueue } from '@/lib/engine/health';
 import { StressTest } from '@/components/shell/stress-test';
@@ -29,6 +30,7 @@ function Metric({
 /** The decks fill most windows, so the panel opens below what can be seen. */
 function showPanel(panel: HTMLElement | null) {
   panel?.scrollIntoView({ block: 'nearest' });
+  rise(panel);
 }
 
 /** Real-time health of the audio callback: load, dropouts and timing. */

@@ -121,7 +121,9 @@ Labels are uppercase with `tracking-wider` only at 11 to 12 px.
 
 ## Motion
 
-- UI state changes: 120 ms ease-out (colour, opacity). Panels: 180 ms.
+- UI state changes: 120 ms ease-out (colour, opacity). Panels, dialogs and the title of a loaded track: 180 ms, by
+  `rise` and `slideIn` in `src/lib/motion.ts`. A pad that takes a hot cue: 260 ms, by `pulse`.
+- The splash lasts about a second, or until the engine is ready. A key or click ends it.
 - Nothing that represents audio animates with CSS or Anime.js; audio-synced visuals are drawn
   with `requestAnimationFrame` from interpolated engine time.
 - `prefers-reduced-motion`: disable non-essential transitions.

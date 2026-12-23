@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { Repeat } from 'lucide-react';
 import { formatTime } from '@/lib/format';
+import { pulse } from '@/lib/motion';
 import { useEngineStore } from '@/stores/engine';
 import { useKeyLabels } from '@/stores/keys';
 import type { CommandId } from '@/lib/performance/keymap';
@@ -14,6 +16,15 @@ interface CuePadsProps {
 function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
   const cue = useCuesStore((s) => s.decks[deck]?.cues[slot] ?? null);
   const ready = useCuesStore((s) => s.decks[deck] !== undefined);
+  const trackId = useCuesStore((s) => s.decks[deck]?.trackId);
+  const pad = useRef<HTMLButtonElement>(null);
+  const before = useRef({ trackId, set: cue !== null });
+  const set = cue !== null;
+  // Only what is set by hand, not the cues a track brings along.
+  useEffect(() => {
+    if (set && !before.current.set && before.current.trackId === trackId) pulse(pad.current);
+    before.current = { trackId, set };
+  }, [set, trackId]);
   const number = String(slot + 1);
   const { names, hint, aria } = useKeyLabels()(`hotCue${number}` as CommandId);
   const clearKeys = names[0] === undefined ? 'Right-click' : `Ctrl+${names[0]} or right-click`;
@@ -33,6 +44,7 @@ function HotCuePad({ deck, letter, slot }: CuePadsProps & { slot: number }) {
   );
   return (
     <button
+      ref={pad}
       type="button"
       className="gear-pad"
       style={{ '--cue': `var(--cue-${number})` } as React.CSSProperties}

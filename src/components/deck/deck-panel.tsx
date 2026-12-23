@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { AUDIO_EXTENSIONS, engine, errorMessage } from '@/lib/engine/client';
 import { formatChannels, formatRate } from '@/lib/format';
+import { slideIn } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
 import { useKeyLabels } from '@/stores/keys';
@@ -108,7 +109,7 @@ export function DeckPanel({ deck, compact = false }: DeckPanelProps) {
         </div>
         {track && <Cover path={track.info.path} className="size-9 rounded-md" />}
         {focused && <span className="sr-only">Keyboard focus deck</span>}
-        <div className="min-w-0 flex-1">
+        <div key={track?.trackId ?? 0} ref={track ? slideIn : null} className="min-w-0 flex-1">
           {track ? (
             <>
               <h2 className="truncate text-base font-semibold text-fg" title={track.info.path}>

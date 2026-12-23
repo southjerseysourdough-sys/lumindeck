@@ -54,6 +54,7 @@ export function PitchControls({ deck, letter }: PitchControlsProps) {
 
       <div className="gear-pitch">
         <output
+          aria-live="off"
           className="gear-pitch-value"
           title={`Bend while held: slower${keys('bendDown').hint}, faster${keys('bendUp').hint}. Step the pitch: down${keys('pitchDown').hint}, up${keys('pitchUp').hint}.`}
           aria-label={`Deck ${letter} pitch percent`}

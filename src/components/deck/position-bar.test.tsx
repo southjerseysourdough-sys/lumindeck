@@ -42,7 +42,7 @@ it('updates the accessible duration on replacement and clears the position on ej
   const onSeek = vi.fn();
   useEngineStore.setState({ decks: [track] });
   const { rerender } = render(<PositionBar deck={0} disabled={false} onSeek={onSeek} />);
-  const slider = screen.getByRole('slider', { name: 'Track position' });
+  const slider = screen.getByRole('slider', { name: 'Deck A track position' });
 
   act(() => {
     vi.advanceTimersToNextFrame();

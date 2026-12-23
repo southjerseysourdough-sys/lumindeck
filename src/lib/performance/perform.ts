@@ -19,7 +19,7 @@ import {
   useLoopsStore,
 } from '@/stores/loops';
 import { toggleFx } from '@/stores/fx';
-import { useKeysStore } from '@/stores/keys';
+import { useSettingsStore } from '@/stores/settings';
 import { useLibraryStore } from '@/stores/library';
 import { glideDirection, usePerformanceStore } from '@/stores/performance';
 import { deckPitch, setPitchPercent } from '@/stores/pitch';
@@ -236,7 +236,7 @@ export const press = (action: PerformanceAction, code: string) => {
       break;
     case 'help':
       releaseKeys();
-      useKeysStore.getState().setOpen(true);
+      useSettingsStore.getState().show('keys');
       break;
     case 'releaseAll':
       releaseEverything();

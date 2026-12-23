@@ -19,15 +19,25 @@ versions follow [Semantic Versioning](https://semver.org/).
   from the side you nudge, and on a stopped deck you find a cue in fine steps. In CDJ mode it only nudges.
 - Key lock and a channel in the headphones can have a key.
 - A track or file can be dropped on a deck's waveform, and an empty deck says so.
+- A welcome on the first start: where the sound comes out, where your music is, and the first keys to know. Not
+  if you have music in the library already. You can see it again from the settings, under Display.
+- A splash while the engine starts. Any key or click ends it.
+- Settings in one place, with the gear in the top bar: sound, platters, keyboard, MIDI controller, music folders
+  and display. The other buttons open the page they are about.
+- Panels, dialogs, loaded tracks and new hot cues move into place. Nothing moves, and there is no splash, if
+  animation effects are off in Windows.
+- Screen readers hear which track came onto a deck, and which deck a position belongs to.
 - Waveforms can have a colour for each band (lows red, mids green, highs white) instead of one for each deck: the
   palette next to the zoom.
 
 ### Changed
 
+- The app icon is clear in the taskbar and title bar, where the ring used to blur.
 - Small labels are brighter, and the slim keys on the decks and effects are easier to hit than they look.
 
 ### Fixed
 
+- With a contrast theme in Windows, knobs and faders lost their marks.
 - Engine stats came up below the edge of most windows. They now scroll into view.
 
 ## [0.6.0] - 2026-12-22

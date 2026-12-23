@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Choice, ChoiceGroup } from '@/components/ui/choice';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { engine, errorMessage } from '@/lib/engine/client';
 import { bufferChoices, fitToDevice, sameConfig, selectedDevice } from '@/lib/engine/output';
 import type { OutputConfig, OutputDevice, OutputMode, RecordingFormat } from '@/lib/engine/types';
@@ -9,6 +8,8 @@ import { formatRate } from '@/lib/format';
 import { useEngineStore } from '@/stores/engine';
 import { applyOutput } from '@/stores/output';
 import { useRecordingStore } from '@/stores/recording';
+import { useSettingsStore } from '@/stores/settings';
+import { SettingsFooter, SettingsHeader } from './settings-page';
 
 /** What is running right now, measured by the engine. */
 function CurrentOutput() {
@@ -63,7 +64,8 @@ function RecordingChoice() {
   );
 }
 
-function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: () => void }) {
+function SettingsForm({ current }: { current: OutputConfig }) {
+  const close = useSettingsStore((s) => s.close);
   const running = useEngineStore((s) => s.appInfo?.output.info?.device ?? null);
   const [devices, setDevices] = useState<OutputDevice[] | null>(null);
   const [draft, setDraft] = useState(current);
@@ -130,13 +132,9 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
 
   return (
     <>
-      <header className="flex flex-col gap-1 border-b border-line p-4 pr-14">
-        <DialogTitle>Audio output</DialogTitle>
-        <DialogDescription className="sr-only">
-          Choose the output device, how it is shared, and the buffer size.
-        </DialogDescription>
+      <SettingsHeader title="Sound">
         <CurrentOutput />
-      </header>
+      </SettingsHeader>
 
       <div className="flex min-h-0 flex-col gap-5 overflow-auto p-4">
         <ChoiceGroup legend="Device">
@@ -223,38 +221,21 @@ function SettingsForm({ current, onClose }: { current: OutputConfig; onClose: ()
         )}
       </div>
 
-      <footer className="flex items-center justify-end gap-2 border-t border-line p-4">
+      <SettingsFooter>
         <p className="mr-auto text-xs text-fg-muted">Applying pauses the sound for a moment.</p>
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" onClick={close}>
           Close
         </Button>
         <Button onClick={apply} disabled={!changed || applying || devices === null}>
           {applying ? 'Applying…' : 'Apply'}
         </Button>
-      </footer>
+      </SettingsFooter>
     </>
   );
 }
 
-interface AudioSettingsProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
 /** Output device, sharing mode and buffer. The form starts fresh each time it opens. */
-export function AudioSettings({ open, onOpenChange }: AudioSettingsProps) {
+export function AudioSettings() {
   const config = useEngineStore((s) => s.appInfo?.output.config ?? null);
-  if (!config) return null;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <SettingsForm
-          current={config}
-          onClose={() => {
-            onOpenChange(false);
-          }}
-        />
-      </DialogContent>
-    </Dialog>
-  );
+  return config && <SettingsForm current={config} />;
 }

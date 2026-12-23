@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { engine } from '@/lib/engine/client';
 import { startMotorSync, usePlatterStore } from '@/stores/platter';
+import { useSettingsStore } from '@/stores/settings';
+import { Settings } from './settings';
 import { PlatterSettings } from './platter-settings';
 
 vi.mock('@/lib/engine/client', () => ({
@@ -20,7 +22,7 @@ it('changes stroke and motor at once and resets them', async () => {
   await waitFor(() => {
     expect(engine.setMotor).toHaveBeenLastCalledWith(0, 0.9);
   });
-  render(<PlatterSettings open onOpenChange={vi.fn()} />);
+  render(<PlatterSettings />);
   const reset = screen.getByRole<HTMLButtonElement>('button', { name: 'Reset to defaults' });
   expect(reset.disabled).toBe(true);
 
@@ -48,12 +50,13 @@ it('changes stroke and motor at once and resets them', async () => {
 
 it('opens on the direction that is chosen', () => {
   usePlatterStore.getState().change({ axis: 'horizontal' });
-  render(<PlatterSettings open onOpenChange={vi.fn()} />);
+  useSettingsStore.getState().show('platters');
+  render(<Settings />);
   expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Left and right/ }));
 });
 
 it('turns the test record with the setting and says how far', () => {
-  render(<PlatterSettings open onOpenChange={vi.fn()} />);
+  render(<PlatterSettings />);
   fireEvent.pointerDown(screen.getByRole('img', { name: 'Test record' }), { button: 0 });
   const event = new MouseEvent('onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove');
   Object.defineProperties(event, { movementX: { value: 0 }, movementY: { value: -400 } });

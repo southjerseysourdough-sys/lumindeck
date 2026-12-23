@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Choice, ChoiceGroup } from '@/components/ui/choice';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
 import { useLockedDrag } from '@/hooks/use-locked-drag';
 import { SECONDS_PER_TURN } from '@/lib/performance/platter';
 import { strokeSeconds, type StrokeAxis } from '@/lib/performance/scratch';
 import { useKeyLabels } from '@/stores/keys';
 import { DEFAULT_PLATTER, usePlatterStore } from '@/stores/platter';
+import { useSettingsStore } from '@/stores/settings';
+import { SettingsFooter, SettingsHeader } from './settings-page';
 
 const AXES: { axis: StrokeAxis; title: string; detail: string }[] = [
   { axis: 'vertical', title: 'Up and down', detail: 'Away from you is forward.' },
@@ -101,7 +102,9 @@ function SliderRow({
   );
 }
 
-function SettingsForm({ onClose }: { onClose: () => void }) {
+/** How the platters feel under the mouse, and how fast their motors start and stop. */
+export function PlatterSettings() {
+  const close = useSettingsStore((s) => s.close);
   const { axis, degrees, startSeconds, brakeSeconds, change, reset } = usePlatterStore();
   const brakeKeys = useKeyLabels()('brake').hint;
   const changed =
@@ -111,10 +114,9 @@ function SettingsForm({ onClose }: { onClose: () => void }) {
     brakeSeconds !== DEFAULT_PLATTER.brakeSeconds;
   return (
     <>
-      <header className="flex flex-col gap-1 border-b border-line p-4 pr-14">
-        <DialogTitle>Platters</DialogTitle>
-        <DialogDescription>For both decks. Changes work right away.</DialogDescription>
-      </header>
+      <SettingsHeader title="Platters">
+        <p className="text-sm text-fg-muted">For both decks. Changes work right away.</p>
+      </SettingsHeader>
       <div className="flex min-h-0 flex-col gap-5 overflow-auto p-4">
         <ChoiceGroup legend="Mouse direction">
           <div className="grid grid-cols-2 gap-2">
@@ -178,32 +180,13 @@ function SettingsForm({ onClose }: { onClose: () => void }) {
           </div>
         </ChoiceGroup>
       </div>
-      <footer className="flex items-center justify-between gap-2 border-t border-line p-4">
+      <SettingsFooter>
         <Button variant="ghost" onClick={reset} disabled={!changed}>
           Reset to defaults
         </Button>
-        <Button onClick={onClose}>Done</Button>
-      </footer>
+        <span className="flex-1" />
+        <Button onClick={close}>Done</Button>
+      </SettingsFooter>
     </>
-  );
-}
-
-interface PlatterSettingsProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-/** How the platters feel under the mouse, and how fast their motors start and stop. */
-export function PlatterSettings({ open, onOpenChange }: PlatterSettingsProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <SettingsForm
-          onClose={() => {
-            onOpenChange(false);
-          }}
-        />
-      </DialogContent>
-    </Dialog>
   );
 }

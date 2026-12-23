@@ -50,7 +50,7 @@ function answer(change: OutputChange) {
 }
 
 async function openSettings() {
-  render(<AudioSettings open onOpenChange={vi.fn()} />);
+  render(<AudioSettings />);
   await screen.findByLabelText(/Bluetooth/);
 }
 
@@ -133,7 +133,7 @@ describe('AudioSettings', () => {
 
 describe('OutputAlert', () => {
   it('stays away while audio runs and offers a restart when it cannot', async () => {
-    const { rerender } = render(<OutputAlert onOpenSettings={vi.fn()} />);
+    const { rerender } = render(<OutputAlert />);
     expect(screen.queryByRole('alert')).toBeNull();
 
     answer({ output: outputState, tracks: [], refusal: null });
@@ -142,7 +142,7 @@ describe('OutputAlert', () => {
         appInfo: { ...appInfo, output: { ...outputState, info: null, error: 'no device' } },
       });
     });
-    rerender(<OutputAlert onOpenSettings={vi.fn()} />);
+    rerender(<OutputAlert />);
     expect(screen.getByRole('alert').textContent).toContain('no device');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Restart audio' }));

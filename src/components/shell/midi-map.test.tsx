@@ -1,10 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Dialog } from '@/components/ui/dialog';
 import type { MidiMessage } from '@/lib/engine/types';
 import { receive, useMidiStore } from '@/stores/midi';
 import { usePerformanceStore } from '@/stores/performance';
-import { MidiDialog } from './midi-map';
+import { MidiSettings } from './midi-map';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
@@ -17,12 +16,7 @@ const note = (number: number, value: number): MidiMessage => ({
 });
 const mapping = () => useMidiStore.getState().mappings.Pad ?? {};
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const show = () =>
-  render(
-    <Dialog open>
-      <MidiDialog tabs={null} />
-    </Dialog>,
-  );
+const show = () => render(<MidiSettings />);
 
 beforeEach(() => {
   vi.useFakeTimers();

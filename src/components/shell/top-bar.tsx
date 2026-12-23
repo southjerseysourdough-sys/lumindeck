@@ -1,9 +1,10 @@
-import { Activity, Disc3, LibraryBig } from 'lucide-react';
+import { Activity, LibraryBig, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEngineStore } from '@/stores/engine';
-import { useKeyLabels, useKeysStore } from '@/stores/keys';
+import { useKeyLabels } from '@/stores/keys';
 import { useLibraryStore } from '@/stores/library';
 import { usePerformanceStore } from '@/stores/performance';
+import { useSettingsStore } from '@/stores/settings';
 import { useSnapStore } from '@/stores/snap';
 import { EngineStatus } from './engine-status';
 import { RecordButton } from './record-button';
@@ -11,11 +12,9 @@ import { RecordButton } from './record-button';
 interface TopBarProps {
   statsOpen: boolean;
   onToggleStats: () => void;
-  onOpenSettings: () => void;
-  onOpenPlatters: () => void;
 }
 
-export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatters }: TopBarProps) {
+export function TopBar({ statsOpen, onToggleStats }: TopBarProps) {
   const name = useEngineStore((s) => s.appInfo?.name ?? '');
   const engineUp = useEngineStore((s) => s.appInfo?.output.info != null);
   const deckCount = useEngineStore((s) => s.appInfo?.deckCount ?? 0);
@@ -25,12 +24,12 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
   const libraryOpen = useLibraryStore((s) => s.open);
   const toggleLibrary = useLibraryStore((s) => s.toggle);
   const keys = useKeyLabels();
-  const openKeys = useKeysStore((s) => s.setOpen);
+  const showSettings = useSettingsStore((s) => s.show);
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface-1 px-4 whitespace-nowrap max-[1250px]:gap-2.5">
       <div className="flex items-center gap-2">
         <span className="size-2.5 rounded-full bg-lumen shadow-glow" aria-hidden />
-        <span className="text-sm font-semibold tracking-wide text-fg">{name}</span>
+        <h1 className="text-sm font-semibold tracking-wide text-fg">{name}</h1>
       </div>
       {deckCount > 0 && (
         <button
@@ -59,7 +58,7 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
             aria-haspopup="dialog"
             aria-keyshortcuts={keys('help').aria}
             onClick={() => {
-              openKeys(true);
+              showSettings('keys');
             }}
             className="hit flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 transition-colors duration-120 hover:border-line-strong"
             data-deck-color={focusDeck === 1 ? 'B' : 'A'}
@@ -94,15 +93,18 @@ export function TopBar({ statsOpen, onToggleStats, onOpenSettings, onOpenPlatter
       {deckCount > 0 && (
         <button
           type="button"
-          onClick={onOpenPlatters}
-          aria-label="Platter settings"
-          title="Platter settings: mouse direction, sensitivity, motor"
+          aria-haspopup="dialog"
+          onClick={() => {
+            showSettings();
+          }}
+          aria-label="Settings"
+          title="Settings: sound, platters, keys, MIDI, music folders and display"
           className="hit grid size-8 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-fg-muted transition-colors duration-120 hover:text-fg"
         >
-          <Disc3 className="size-4" aria-hidden />
+          <Settings className="size-4" aria-hidden />
         </button>
       )}
-      <EngineStatus onOpenSettings={onOpenSettings} />
+      <EngineStatus />
       {engineUp && (
         <button
           type="button"
