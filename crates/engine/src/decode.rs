@@ -25,6 +25,9 @@ const RESAMPLE_CHUNK: usize = 1024;
 /// Files with a lower rate than this are brought up to [`HEARD_RATE`] by [`hear_track`].
 const LOWEST_HEARD_RATE: u32 = 44_100;
 const HEARD_RATE: u32 = 48_000;
+/// No real file is outside of this. A damaged one can state any rate, and resampling from a few
+/// samples per second would make hours out of seconds.
+const REAL_RATES: std::ops::RangeInclusive<u32> = 4_000..=768_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DecodeError {
@@ -39,6 +42,8 @@ pub enum DecodeError {
     NoAudioTrack,
     #[error("the audio track does not state its sample rate")]
     UnknownSampleRate,
+    #[error("the file is damaged: it says it has {0} samples per second")]
+    OddSampleRate(u32),
     #[error("the audio track has no channels")]
     NoChannels,
     #[error("{0}")]
@@ -111,6 +116,9 @@ fn probe(path: &Path) -> Result<Probed, DecodeError> {
         .and_then(|p| p.audio())
         .ok_or(DecodeError::NoAudioTrack)?;
     let sample_rate = params.sample_rate.ok_or(DecodeError::UnknownSampleRate)?;
+    if !REAL_RATES.contains(&sample_rate) {
+        return Err(DecodeError::OddSampleRate(sample_rate));
+    }
     let channels = params.channels.as_ref().map_or(0, |c| c.count());
     if channels == 0 {
         return Err(DecodeError::NoChannels);

@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use lumindeck_engine::{DecodeError, decode_file, load_track};
+use lumindeck_engine::{DecodeError, decode_file, hear_track, load_track};
 
 const RATE: u32 = 44_100;
 const FRAMES: usize = 88_200;
@@ -127,5 +127,54 @@ fn every_format_keeps_length_timing_channels_and_level() {
     assert!(matches!(refused, DecodeError::UnsupportedCodec(_)));
     assert_eq!(refused.to_string(), "Opus audio is not supported");
 
+    let names = cases.iter().map(|case| case.0);
+    damaged_files_end(&dir, names.chain(["cover.mp3", "cover.m4a", "raw.aac"]));
+
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Damages each file in many ways. Whatever comes of it, reading has to end soon. A fault in a
+/// decoder is fine here: the app catches those where it reads files. `DAMAGE_ROUNDS` sets how
+/// often, for a longer search by hand.
+fn damaged_files_end<'a>(dir: &Path, names: impl Iterator<Item = &'a str>) {
+    let rounds = std::env::var("DAMAGE_ROUNDS").map_or(25, |n| n.parse().unwrap());
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut random = move |below: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % below as u64) as usize
+    };
+    for name in names {
+        let whole = std::fs::read(dir.join(name)).unwrap();
+        for round in 0..rounds {
+            let mut bytes = whole.clone();
+            // The headers matter most: sizes and counts are in there.
+            let reach = if round % 3 == 0 { bytes.len() } else { 512 };
+            for _ in 0..=random(12) {
+                let at = random(reach);
+                bytes[at] = [0, 0xff, 0x7f, random(256) as u8][random(4)];
+            }
+            if round % 5 == 0 {
+                bytes.truncate(random(whole.len()));
+            }
+            let path = dir.join(format!("damaged-{round}-{name}"));
+            std::fs::write(&path, &bytes).unwrap();
+            let (done, ended) = std::sync::mpsc::channel::<()>();
+            let file = path.clone();
+            std::thread::spawn(move || {
+                // Dropped by a panic too, which also counts as an end.
+                let _done = done;
+                let _ = hear_track(&file, |_| |_: &[f32]| ());
+            });
+            let end = ended.recv_timeout(std::time::Duration::from_secs(20));
+            assert_eq!(
+                end,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected),
+                "{} is read without an end",
+                path.display()
+            );
+            std::fs::remove_file(&path).unwrap();
+        }
+    }
 }

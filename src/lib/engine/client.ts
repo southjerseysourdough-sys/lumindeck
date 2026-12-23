@@ -103,6 +103,16 @@ export const engine = {
   stopRecording: () => invoke<null>('stop_recording'),
   /** Shows a recording in Explorer. */
   showRecording: (path: string) => invoke<null>('show_recording', { path }),
+  /** Shows the licenses of the open source software in the app in Explorer. */
+  showLicenses: () => invoke<null>('show_licenses'),
+  /** Closes the app without asking. */
+  quit: () => invoke<null>('quit'),
+  /** The answer to `close-asked` was no. */
+  stayOpen: () => invoke<null>('stay_open'),
+  /** The newer version, if there is one. */
+  findUpdate: () => invoke<string | null>('find_update'),
+  /** Does not come back when it works: the app closes and starts again. */
+  installUpdate: () => invoke<null>('install_update'),
   subscribe: (onEvent: (event: EngineEvent) => void) => {
     const channel = new Channel<EngineEvent>();
     channel.onmessage = onEvent;

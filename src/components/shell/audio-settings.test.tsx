@@ -28,6 +28,7 @@ const appInfo: AppInfo = {
   output: outputState,
   deckCount: 2,
   libraryError: null,
+  updates: false,
 };
 const track: LoadedTrack = {
   deck: 0,

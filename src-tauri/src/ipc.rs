@@ -22,6 +22,8 @@ pub struct AppInfo {
     pub deck_count: usize,
     /// Why nothing is remembered about tracks, if the library could not be opened.
     pub library_error: Option<String>,
+    /// Whether this build can update itself.
+    pub updates: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -509,6 +511,7 @@ mod tests {
                 output: output.clone(),
                 deck_count: 2,
                 library_error: None,
+                updates: false,
             },
             "trackFacts": facts,
             "midiDevices": [MidiDeviceDto {

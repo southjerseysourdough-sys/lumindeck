@@ -9,6 +9,7 @@ import { LibraryPanel } from '@/components/library/library-panel';
 import { FxBar } from '@/components/mixer/fx-bar';
 import { MixerPanel } from '@/components/mixer/mixer-panel';
 import { Announcer } from '@/components/shell/announcer';
+import { CloseQuestion } from '@/components/shell/close-question';
 import { Settings } from '@/components/shell/settings';
 import { Splash } from '@/components/shell/splash';
 import { Welcome } from '@/components/shell/welcome';
@@ -173,6 +174,7 @@ export function App() {
       </div>
       <Settings />
       <Welcome />
+      <CloseQuestion />
       <Announcer deckCount={deckCount} />
       <Splash name={appInfo?.name ?? ''} ready={started} />
       <DragGhost />

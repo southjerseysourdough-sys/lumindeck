@@ -255,29 +255,31 @@ license), `bpm-key` (too young).
 
 ### 3.2 npm
 
-| Package                                                                                                                        | Version                 | License           | Updated           | Use                                    |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ----------------- | ----------------- | -------------------------------------- |
-| react / react-dom                                                                                                              | 19.3.1                  | MIT               | 2026-12           | UI                                     |
-| vite / @vitejs/plugin-react                                                                                                    | 8.4.4 / 6.3.1           | MIT               | 2026-12           | Build                                  |
-| typescript                                                                                                                     | 6.0.3 (pinned)          | Apache-2.0        | 2026              | Types                                  |
-| tailwindcss / @tailwindcss/vite                                                                                                | 4.3.5                   | MIT               | 2026-12           | Styling                                |
-| shadcn (CLI)                                                                                                                   | 4.24.1                  | MIT               | 2026-12           | Component generator                    |
-| radix-ui                                                                                                                       | 1.9.1                   | MIT               | 2026-12           | Primitives behind shadcn/ui            |
-| class-variance-authority                                                                                                       | 0.7.1                   | Apache-2.0        | 2024-11           | shadcn variants                        |
-| clsx / tailwind-merge                                                                                                          | 2.1.1 / 3.7.3           | MIT               | 2026              | Class helpers                          |
-| cmdk / sonner                                                                                                                  | 1.1.1 / 2.0.8           | MIT               | 2025-08 / 2026-08 | Command palette, toasts                |
-| zustand                                                                                                                        | 5.1.0                   | MIT               | 2026-11           | UI state                               |
-| lucide-react                                                                                                                   | 1.94.0                  | ISC               | 2026-12           | Icons                                  |
-| animejs                                                                                                                        | 5.1.0                   | MIT               | 2026-12           | UI motion (never audio synced)         |
-| @tauri-apps/api / @tauri-apps/cli                                                                                              | 2.13.0 / 2.13.1         | MIT OR Apache-2.0 | 2026-12           | Tauri bridge, CLI                      |
-| pixi.js                                                                                                                        | 8.24.0                  | MIT               | 2026-12           | Only if WebGL2 hand code is not enough |
-| @tanstack/react-virtual                                                                                                        | 3.15.4                  | MIT               | 2026              | Track list: only the rows in view      |
-| vitest / @testing-library/react / jsdom                                                                                        | 5.1.2 / 16.3.3 / 31.3.0 | MIT               | 2026              | Tests                                  |
-| eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, eslint-config-prettier, globals | see package.json        | MIT               | 2026              | Lint                                   |
-| prettier                                                                                                                       | 3.10.3                  | MIT               | 2026-12           | Format                                 |
-| lefthook                                                                                                                       | 2.3.3                   | MIT               | 2026-12           | Pre-commit hook                        |
-| generate-license-file                                                                                                          | 4.2.5                   | ISC               | 2026-08           | npm side of THIRD_PARTY_LICENSES.md    |
-| @tauri-apps/plugin-dialog                                                                                                      | 2.9.0                   | MIT OR Apache-2.0 | 2026-11           | File picker (phase 1)                  |
+| Package                                                                                                                        | Version                 | License           | Updated           | Use                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ----------------- | ----------------- | -------------------------------------------------------------------------------- |
+| react / react-dom                                                                                                              | 19.3.1                  | MIT               | 2026-12           | UI                                                                               |
+| vite / @vitejs/plugin-react                                                                                                    | 8.4.4 / 6.3.1           | MIT               | 2026-12           | Build                                                                            |
+| typescript                                                                                                                     | 6.0.3 (pinned)          | Apache-2.0        | 2026              | Types                                                                            |
+| tailwindcss / @tailwindcss/vite                                                                                                | 4.3.5                   | MIT               | 2026-12           | Styling                                                                          |
+| shadcn (CLI)                                                                                                                   | 4.24.1                  | MIT               | 2026-12           | Component generator                                                              |
+| radix-ui                                                                                                                       | 1.9.1                   | MIT               | 2026-12           | Primitives behind shadcn/ui                                                      |
+| class-variance-authority                                                                                                       | 0.7.1                   | Apache-2.0        | 2024-11           | shadcn variants                                                                  |
+| clsx / tailwind-merge                                                                                                          | 2.1.1 / 3.7.3           | MIT               | 2026              | Class helpers                                                                    |
+| cmdk / sonner                                                                                                                  | 1.1.1 / 2.0.8           | MIT               | 2025-08 / 2026-08 | Command palette, toasts                                                          |
+| zustand                                                                                                                        | 5.1.0                   | MIT               | 2026-11           | UI state                                                                         |
+| lucide-react                                                                                                                   | 1.94.0                  | ISC               | 2026-12           | Icons                                                                            |
+| animejs                                                                                                                        | 5.1.0                   | MIT               | 2026-12           | UI motion (never audio synced)                                                   |
+| tauri-plugin-single-instance / tauri-plugin-updater                                                                            | 2.5.5 / 2.14.1          | MIT OR Apache-2.0 | 2026-12           | One copy at a time; updates, off without a key                                   |
+| rfd                                                                                                                            | 0.18.0                  | MIT               | 2026-12           | Says why the app cannot start. Was in the tree already through the dialog plugin |
+| @tauri-apps/api / @tauri-apps/cli                                                                                              | 2.13.0 / 2.13.1         | MIT OR Apache-2.0 | 2026-12           | Tauri bridge, CLI                                                                |
+| pixi.js                                                                                                                        | 8.24.0                  | MIT               | 2026-12           | Only if WebGL2 hand code is not enough                                           |
+| @tanstack/react-virtual                                                                                                        | 3.15.4                  | MIT               | 2026              | Track list: only the rows in view                                                |
+| vitest / @testing-library/react / jsdom                                                                                        | 5.1.2 / 16.3.3 / 31.3.0 | MIT               | 2026              | Tests                                                                            |
+| eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, eslint-config-prettier, globals | see package.json        | MIT               | 2026              | Lint                                                                             |
+| prettier                                                                                                                       | 3.10.3                  | MIT               | 2026-12           | Format                                                                           |
+| lefthook                                                                                                                       | 2.3.3                   | MIT               | 2026-12           | Pre-commit hook                                                                  |
+| generate-license-file                                                                                                          | 4.2.5                   | ISC               | 2026-08           | npm side of THIRD_PARTY_LICENSES.md                                              |
+| @tauri-apps/plugin-dialog                                                                                                      | 2.9.0                   | MIT OR Apache-2.0 | 2026-11           | File picker (phase 1)                                                            |
 
 **npm overrides (phase 1):** `generate-license-file` pulls old `tar`, `glob` and `minimatch`
 versions with known advisories (1 high, 4 moderate, dev only). `package.json` overrides them to
@@ -890,6 +892,22 @@ the welcome.
 
 NSIS installer for Windows, release workflow on version tags, code signing
 notes, updater configured but disabled until a signing key exists, README.
+
+**Built (2026-12-22):**
+
+- **Installer:** NSIS only, for the current user. The licenses are installed with it. No `.msi`: one kind is enough,
+  and only NSIS updates without an administrator.
+- **Release workflow** (`release.yml`): a tag builds, installs twice, starts, uninstalls and publishes. It stops if
+  the versions differ or CI has not passed on the commit. `scripts/check-installer.ps1`, `release-notes.mjs`.
+- **Updater:** `updates.rs`, off while `plugins.updater.pubkey` is empty. Tried with a throwaway key and two real
+  installers: found, refused while a deck played, installed, started again. It uses the encryption of Windows
+  (`native-tls`). How to switch it on is in `docs/RELEASING.md`. Open for the owner: a key, and a public place
+  for the files, because the repository is private.
+- **For real use:** asks before closing, one copy at a time, crash log, error screen, no browser keys.
+- **Damaged files:** `formats.rs` damages every format in many ways and wants reading to end. It found the one fault
+  in the changelog. 6,800 files here, and 3,600 with damaged tags and covers, had no other.
+- **Not signed:** Windows warns before the installer. See `docs/RELEASING.md`.
+- The owner tests from 1.0 on (decided 2026-12-22). Until then nobody has heard it with real music.
 
 ---
 

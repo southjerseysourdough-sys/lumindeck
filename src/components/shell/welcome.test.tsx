@@ -34,6 +34,7 @@ beforeEach(() => {
       output: outputState,
       deckCount: 2,
       libraryError: null,
+      updates: false,
     },
   });
   useWelcomeStore.setState({ seen: false, open: false });

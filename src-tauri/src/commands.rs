@@ -1,7 +1,8 @@
 //! Tauri commands: the only way the webview talks to the engine.
 
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use lumindeck_engine::mixer::PhonesOutput;
 use lumindeck_engine::{
@@ -40,6 +41,7 @@ pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> CmdResult<AppInfo
         output: state.output_state()?,
         deck_count: VISIBLE_DECKS.min(MAX_DECKS),
         library_error: state.library_error(),
+        updates: crate::updates::enabled(app.config()),
     })
 }
 
@@ -560,9 +562,40 @@ pub fn show_recording(app: AppHandle, path: PathBuf) -> CmdResult<()> {
     if path.parent() != Some(&folder) || !path.is_file() {
         return Err("That recording is not there any more".into());
     }
+    select_in_explorer(&path)
+}
+
+fn select_in_explorer(path: &Path) -> CmdResult<()> {
     std::process::Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())
+}
+
+/// Shows the licenses of the open source software in the app, which are installed next to it.
+#[tauri::command(async)]
+pub fn show_licenses(app: AppHandle) -> CmdResult<()> {
+    let folder = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let path = folder.join("Third party licenses.txt");
+    if !path.is_file() {
+        return Err(
+            "The file with the licenses is missing. Installing again brings it back".into(),
+        );
+    }
+    // Windows adds this in front of some paths, and Explorer does not know it.
+    let plain = path.to_string_lossy().replace(r"\\?\", "");
+    select_in_explorer(Path::new(&plain))
+}
+
+/// Closes the app, after the page asked whether to.
+#[tauri::command]
+pub fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+/// The answer was no, so the next try to close asks again.
+#[tauri::command]
+pub fn stay_open(state: State<'_, AppState>) {
+    state.asked_to_close.store(false, Ordering::Relaxed);
 }

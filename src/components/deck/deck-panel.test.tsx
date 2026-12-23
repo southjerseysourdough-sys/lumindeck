@@ -20,6 +20,7 @@ const appInfo: AppInfo = {
   output: outputState,
   deckCount: 1,
   libraryError: null,
+  updates: false,
 };
 
 const playing: DeckSnapshot = {

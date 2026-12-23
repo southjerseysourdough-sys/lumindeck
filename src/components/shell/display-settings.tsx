@@ -2,10 +2,10 @@ import { Button } from '@/components/ui/button';
 import { Choice, ChoiceGroup } from '@/components/ui/choice';
 import type { KeyNotation } from '@/lib/performance/key';
 import type { WaveColors } from '@/lib/waveform/draw';
-import { useEngineStore } from '@/stores/engine';
 import { useSettingsStore } from '@/stores/settings';
 import { useNotationStore, useWaveColorStore } from '@/stores/waveforms';
 import { useWelcomeStore } from '@/stores/welcome';
+import { About } from './about';
 import { SettingsFooter, SettingsHeader } from './settings-page';
 
 const COLORS: { colors: WaveColors; title: string; detail: string }[] = [
@@ -20,7 +20,6 @@ const NOTATIONS: { notation: KeyNotation; title: string; detail: string }[] = [
 
 /** How waveforms and keys look, and what version this is. */
 export function DisplaySettings() {
-  const app = useEngineStore((s) => s.appInfo);
   const colors = useWaveColorStore((s) => s.colors);
   const notation = useNotationStore((s) => s.notation);
   const close = useSettingsStore((s) => s.close);
@@ -63,6 +62,7 @@ export function DisplaySettings() {
             ))}
           </div>
         </ChoiceGroup>
+        <About />
       </div>
       <SettingsFooter>
         <Button
@@ -74,7 +74,7 @@ export function DisplaySettings() {
         >
           Show the welcome again
         </Button>
-        <p className="flex-1 text-xs text-fg-muted">{app && `${app.name} ${app.version}`}</p>
+        <span className="flex-1" />
         <Button onClick={close}>Done</Button>
       </SettingsFooter>
     </>

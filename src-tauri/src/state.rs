@@ -216,6 +216,8 @@ impl Performance {
 
 #[derive(Default)]
 pub struct AppState {
+    /// The page was asked whether to close, and has not said no.
+    pub asked_to_close: AtomicBool,
     engine: EngineSlot,
     /// Locked for the whole of a switch, so two cannot overlap. Lock order: output, then tracks.
     output: Mutex<Output>,
@@ -444,6 +446,14 @@ impl AppState {
     /// Ends the recording and waits until the file is complete.
     pub fn stop_recording(&self) {
         self.recorder.stop();
+    }
+
+    /// Whether closing now would cut something off: a deck that plays, or a recording.
+    pub fn busy(&self) -> bool {
+        self.recorder.snapshot().is_some()
+            || self.engine.get().is_some_and(|engine| {
+                (0..VISIBLE_DECKS).any(|deck| engine.deck(deck).is_some_and(|now| now.playing))
+            })
     }
 
     pub fn output_state(&self) -> Result<OutputState, String> {

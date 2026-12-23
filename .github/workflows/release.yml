@@ -1,0 +1,65 @@
+name: Release
+
+# A version tag builds the installer, tries it, and puts it on the release page.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  installer:
+    name: Windows installer
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      # The tag, the version in the files and the changelog have to agree.
+      - name: Release notes
+        run: node scripts/release-notes.mjs $env:GITHUB_REF_NAME > notes.md
+
+      # Only what has passed the checks before it was tagged.
+      - name: Checks have passed
+        run: |
+          $passed = gh run list --commit $env:GITHUB_SHA --workflow ci.yml --status success --json databaseId --jq length
+          if ([int]$passed -eq 0) { throw "CI has not passed on $env:GITHUB_SHA" }
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build the installer
+        run: npx tauri build
+
+      - name: Install, start and uninstall
+        run: ./scripts/check-installer.ps1 -Folder target/release/bundle/nsis
+
+      - name: Checksum
+        run: |
+          $file = Get-Item target/release/bundle/nsis/*-setup.exe
+          "$((Get-FileHash $file).Hash.ToLower())  $($file.Name)" | Set-Content "$($file.FullName).sha256"
+
+      - name: Publish
+        run: |
+          $files = Get-Item target/release/bundle/nsis/*-setup.exe, target/release/bundle/nsis/*.sha256
+          gh release create $env:GITHUB_REF_NAME $files --verify-tag --title $env:GITHUB_REF_NAME --notes-file notes.md

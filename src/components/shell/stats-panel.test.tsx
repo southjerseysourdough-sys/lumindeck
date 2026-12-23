@@ -33,6 +33,7 @@ it('comes into view when it opens, and stays put while the numbers change', () =
       output: outputState,
       deckCount: 2,
       libraryError: null,
+      updates: false,
     },
     stats: stats as never,
   });

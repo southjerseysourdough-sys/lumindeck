@@ -55,6 +55,8 @@ export interface AppInfo {
   deckCount: number;
   /** Why nothing is remembered about tracks, if the library could not be opened. */
   libraryError: string | null;
+  /** Whether this build can update itself. */
+  updates: boolean;
 }
 
 export interface TrackInfo {

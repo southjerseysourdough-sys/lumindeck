@@ -3,17 +3,30 @@
 mod analysis;
 mod commands;
 mod covers;
+mod crash;
 mod ipc;
 mod mapping;
 mod queue;
 mod settings;
 mod state;
+mod updates;
 
-use tauri::{Emitter, Manager, RunEvent};
+use std::sync::atomic::Ordering;
+
+use tauri::{App, Emitter, Manager, RunEvent, WindowEvent};
 
 pub fn run() {
+    let context: tauri::Context = tauri::generate_context!();
+    let name = context.package_info().name.clone();
     let covers = covers::Covers::default();
     let result = tauri::Builder::default()
+        // Has to be the first. Two at once would share the library, the settings and the output.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(state::AppState::default())
         .register_asynchronous_uri_scheme_protocol(
@@ -21,46 +34,18 @@ pub fn run() {
             move |context, request, responder| covers.answer(&context, &request, responder),
         )
         .setup(|app| {
-            // Not the roaming folder: this grows, and belongs to the files on this computer.
-            let local = app.path().app_local_data_dir().ok();
-            let state = app.state::<state::AppState>();
-            state.open_library(local.map(|folder| folder.join("library.db")));
-            let handle = app.handle().clone();
-            state.watch_library(move || {
-                // Without a page there is nobody to tell: it looks for itself when it starts.
-                let _ = handle.emit("library-changed", ());
-            });
-            let handle = app.handle().clone();
-            state.analyse_library(Box::new(move |progress| {
-                let _ = handle.emit("library-analysis", progress);
-            }));
-            let (devices, messages) = (app.handle().clone(), app.handle().clone());
-            let midi = state.midi.start(
-                move |now| {
-                    let now: Vec<ipc::MidiDeviceDto> = now.into_iter().map(Into::into).collect();
-                    let _ = devices.emit("midi-devices", now);
-                },
-                move |batch| {
-                    let batch: Vec<ipc::MidiMessageDto> =
-                        batch.into_iter().map(Into::into).collect();
-                    let _ = messages.emit("midi", batch);
-                },
-            );
-            if let Err(e) = midi {
-                eprintln!("MIDI: {e}");
+            start(app).inspect_err(|e| crash::tell(&app.package_info().name, &e.to_string()))
+        })
+        .on_window_event(|window, event| {
+            let WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            let state = window.state::<state::AppState>();
+            // Asks once. If the page does not answer, the second try closes the app.
+            if state.busy() && !state.asked_to_close.swap(true, Ordering::Relaxed) {
+                api.prevent_close();
+                let _ = window.emit("close-asked", ());
             }
-            if let Some(folder) = commands::recordings(app.handle()) {
-                // Before there can be a new one.
-                lumindeck_engine::recording::rescue(&folder);
-            }
-            let settings = app.path().app_config_dir().ok();
-            state.start(settings.map(|folder| folder.join("settings.json")))?;
-            // The window title comes from the product name, the one place the name is set.
-            let name = app.package_info().name.clone();
-            if let Some(window) = app.get_webview_window("main") {
-                window.set_title(&name)?;
-            }
-            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -118,8 +103,13 @@ pub fn run() {
             commands::start_recording,
             commands::stop_recording,
             commands::show_recording,
+            commands::show_licenses,
+            commands::quit,
+            commands::stay_open,
+            updates::find_update,
+            updates::install_update,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .map(|app| {
             app.run(|app, event| {
                 if let RunEvent::Exit = event {
@@ -129,7 +119,53 @@ pub fn run() {
             });
         });
     if let Err(e) = result {
-        eprintln!("Lumindeck failed to start: {e}");
+        crash::tell(&name, &e.to_string());
         std::process::exit(1);
     }
+}
+
+fn start(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    if let Ok(folder) = app.path().app_local_data_dir() {
+        crash::log_to(&folder, &app.package_info().version.to_string());
+    }
+    updates::start(app.handle())?;
+    // Not the roaming folder: this grows, and belongs to the files on this computer.
+    let local = app.path().app_local_data_dir().ok();
+    let state = app.state::<state::AppState>();
+    state.open_library(local.map(|folder| folder.join("library.db")));
+    let handle = app.handle().clone();
+    state.watch_library(move || {
+        // Without a page there is nobody to tell: it looks for itself when it starts.
+        let _ = handle.emit("library-changed", ());
+    });
+    let handle = app.handle().clone();
+    state.analyse_library(Box::new(move |progress| {
+        let _ = handle.emit("library-analysis", progress);
+    }));
+    let (devices, messages) = (app.handle().clone(), app.handle().clone());
+    let midi = state.midi.start(
+        move |now| {
+            let now: Vec<ipc::MidiDeviceDto> = now.into_iter().map(Into::into).collect();
+            let _ = devices.emit("midi-devices", now);
+        },
+        move |batch| {
+            let batch: Vec<ipc::MidiMessageDto> = batch.into_iter().map(Into::into).collect();
+            let _ = messages.emit("midi", batch);
+        },
+    );
+    if let Err(e) = midi {
+        eprintln!("MIDI: {e}");
+    }
+    if let Some(folder) = commands::recordings(app.handle()) {
+        // Before there can be a new one.
+        lumindeck_engine::recording::rescue(&folder);
+    }
+    let settings = app.path().app_config_dir().ok();
+    state.start(settings.map(|folder| folder.join("settings.json")))?;
+    // The window title comes from the product name, the one place the name is set.
+    let name = app.package_info().name.clone();
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_title(&name)?;
+    }
+    Ok(())
 }

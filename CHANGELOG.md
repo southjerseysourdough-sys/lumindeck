@@ -5,6 +5,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- An installer for Windows. It needs no administrator, and a newer version goes over the old one. Uninstalling
+  leaves your music and recordings alone.
+- Closing the window asks first while a deck plays or a recording runs.
+- Starting the app a second time brings the first one to the front.
+- If the app cannot start, it says why. What went wrong is also kept in `crash.log`.
+- If the screen has a problem, it says so and can be brought back while the music plays on.
+- The licenses of the open source software in the app, in the settings under Display.
+- Updates from inside the app are built, but switched off until there is a key to sign them with. The app asks
+  nobody for anything.
+
+### Changed
+
+- The keys and the menu of the built-in browser are off. F5 or a right-click could reload the screen in the
+  middle of a mix.
+
+### Fixed
+
+- A damaged file that states an impossible sample rate kept a deck loading, or the library analysis busy, without
+  an end.
+
 ## [0.8.0] - 2026-12-22
 
 Phases 7 and 8 together; there was no 0.7.0.
